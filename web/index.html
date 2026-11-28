@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Klypix — студия в браузере</title>
+  <meta name="description" content="Нарезка, расшифровка Whisper и субтитры в браузере. Видео не уходит с устройства." />
+  <meta name="theme-color" content="#0d0d0d" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <script>
+    window.coi = {
+      coepCredentialless: function () { return true; },
+      coepDegrade: function () { return true; },
+      quiet: true
+    };
+  </script>
+  <script src="./coi-serviceworker.js"></script>
+</head>
+<body data-phase="boot" data-isolated="no">
+  <header class="nav">
+    <nav class="nav-pill" aria-label="Студия">
+      <a class="brand" href="../">Klypix</a>
+      <button type="button" id="tab-studio" aria-selected="true">Студия</button>
+      <button type="button" id="tab-projects" aria-selected="false">Проекты</button>
+      <button type="button" id="tab-settings" aria-selected="false">Настройки</button>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section id="view-studio">
+      <div class="hero">
+        <h1>Klypix</h1>
+        <p class="lead">Студия в браузере: обрезка по таймкоду, кадр 9:16 / 1:1 / 3:4, расшифровка Whisper и вшитые субтитры. Файл остаётся на устройстве.</p>
+      </div>
+      <p class="note">Ссылку YouTube, TikTok, Twitch или Reels здесь скачать нельзя — для этого нужен сервер. Загрузите видео с устройства. Ниже можно запросить только превью YouTube (oEmbed), без самого ролика.</p>
+      <div id="drop" class="drop" tabindex="0" role="button">
+        <strong>Загрузить видео</strong>
+        <span>Перетащите файл или нажмите, чтобы выбрать</span>
+      </div>
+      <input id="file" type="file" accept="video/*,.mp4,.webm,.mov,.mkv" hidden />
+      <div class="linkrow">
+        <input id="link" type="url" placeholder="Ссылка YouTube — только название и обложка" autocomplete="off" />
+        <button type="button" id="link-btn" class="btn secondary">Превью</button>
+      </div>
+      <div id="oembed" class="oembed" hidden></div>
+      <section id="editor" hidden>
+        <div class="preview-card">
+          <div class="stage"><canvas id="preview" width="720" height="1280"></canvas></div>
+          <div class="transport">
+            <button type="button" id="play" class="btn secondary">Пуск</button>
+            <span id="clock">0:00.00 / 0:00.00</span>
+          </div>
+          <div class="sliders">
+            <input id="range-start" type="range" min="0" max="1" step="0.01" value="0" aria-label="Начало" />
+            <input id="range-end" type="range" min="0" max="1" step="0.01" value="1" aria-label="Конец" />
+          </div>
+          <div class="trim">
+            <label>Начало <input id="trim-start" type="text" value="0:00.00" /></label>
+            <label>Конец <input id="trim-end" type="text" value="0:00.00" /></label>
+          </div>
+          <p class="note">Кадр</p>
+          <div class="choices" id="aspects">
+            <button type="button" data-aspect="9:16" aria-pressed="true">9:16</button>
+            <button type="button" data-aspect="1:1" aria-pressed="false">1:1</button>
+            <button type="button" data-aspect="3:4" aria-pressed="false">3:4</button>
+          </div>
+          <p class="note">Кадрирование</p>
+          <div class="choices" id="crops">
+            <button type="button" data-crop="center" aria-pressed="true">Центр</button>
+            <button type="button" data-crop="blur" aria-pressed="false">Размытие</button>
+            <button type="button" data-crop="face" aria-pressed="false">Лицо</button>
+          </div>
+          <p class="note">Субтитры</p>
+          <div class="choices" id="styles"></div>
+          <div class="trim">
+            <label>Язык речи
+              <select id="lang">
+                <option value="ru">Русский</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label>Whisper
+              <select id="whisper">
+                <option value="tiny">tiny</option>
+                <option value="base">base</option>
+              </select>
+            </label>
+            <label>Клипов
+              <input id="clip-count" type="number" min="1" max="8" value="3" />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" id="transcribe" class="btn">Расшифровать</button>
+            <button type="button" id="find" class="btn secondary">Найти клипы</button>
+            <button type="button" id="export" class="btn">Скачать MP4</button>
+            <button type="button" id="save" class="btn secondary">Сохранить проект</button>
+          </div>
+          <p id="face-note" class="note" hidden></p>
+          <ol id="highlights" class="list"></ol>
+          <div id="transcript" class="transcript"></div>
+          <p id="status" role="status"></p>
+          <pre id="log"></pre>
+          <a id="download" hidden>Скачать ещё раз</a>
+        </div>
+      </section>
+    </section>
+    <section id="view-projects" hidden>
+      <h2>Проекты в этом браузере</h2>
+      <p class="lead">Метаданные и исходник лежат в IndexedDB. Готовый ролик скачивается файлом и никуда не загружается.</p>
+      <div id="projects" class="card-grid"></div>
+    </section>
+    <section id="view-settings" hidden>
+      <form id="settings-form" autocomplete="off">
+      <h2>Ключ модели</h2>
+      <p class="lead">Ключ нужен только для подбора клипов. Он пишется в localStorage и уходит одним запросом в выбранный API. Расшифровка Whisper идёт на устройстве и ключ не использует.</p>
+      <div class="field"><span>Провайдер</span>
+        <select id="set-provider">
+          <option value="gemini">Gemini</option>
+          <option value="groq">Groq</option>
+          <option value="openai">OpenAI-совместимый</option>
+        </select>
+      </div>
+      <div class="field"><span>Ключ API</span><input id="set-key" type="password" autocomplete="off" spellcheck="false" /></div>
+      <div class="field"><span>Модель</span><input id="set-model" type="text" /></div>
+      <div class="field" id="set-base-row"><span>Базовый URL</span><input id="set-base" type="url" /></div>
+      <div class="field"><span>Язык заголовков</span>
+        <select id="set-lang">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <p class="note">Gemini обычно принимает запрос прямо из браузера. Groq и OpenAI часто закрывают CORS: страница покажет ошибку и не отправит ключ никуда ещё. Промпты те же, что в серверной студии: хук, законченная мысль, 15–60 секунд, без приветствий и рекламы.</p>
+      <button type="submit" id="set-save" class="btn">Сохранить в браузере</button>
+      </form>
+    </section>
+  </main>
+  <footer class="foot">
+    <span id="isolation">Проверяю изоляцию страницы…</span>
+    <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a>
+    <a href="https://github.com/villenxromovv-debug/luna">Исходный код</a>
+    <a href="../">На главную</a>
+  </footer>
+  <video id="source" playsinline muted></video>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

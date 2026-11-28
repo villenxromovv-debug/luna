@@ -1,0 +1,30 @@
+{
+  "name": "klypix-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Klypix browser studio: trim, transcribe, burn subtitles and export MP4 on the device.",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "build:site": "vite build && node scripts/assemble-site.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "^0.12.6",
+    "@ffmpeg/core-mt": "^0.12.6",
+    "@ffmpeg/ffmpeg": "^0.12.10",
+    "@ffmpeg/util": "^0.12.2",
+    "@fontsource/inter": "^5.2.5",
+    "@fontsource/sora": "^5.2.6",
+    "@huggingface/transformers": "^3.7.2",
+    "mp4-muxer": "^5.2.1"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.10.2",
+    "vite": "^6.3.5",
+    "vite-plugin-static-copy": "^2.3.1"
+  }
+}

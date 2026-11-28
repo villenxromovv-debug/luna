@@ -171,6 +171,8 @@ Inside a container, the Settings folder picker and Open Folder button cannot rea
 | Local Whisper transcription | None for transcription | Install `requirements-whisper.txt` and set `LOCAL_TRANSCRIBE_PROVIDER=whisper` |
 | Cookies for restricted videos | None | Optional upload in Settings for age- or login-gated sources (`cookies.txt`) |
 
+Браузерная студия в `web/` собирается в статику и не требует Python: файл загружается с устройства, Whisper и MP4 считаются в Chrome. Локально: `cd web && npm ci && npm run dev`. Публичные страницы: [лендинг](https://villenxromovv-debug.github.io/luna/) и [студия](https://villenxromovv-debug.github.io/luna/studio/). Подробности в `web/README.md`. Серверное приложение в `luna/` от этого не меняется.
+
 ## Update
 
 Open **Settings > Check for Updates** to update directly inside Luna. It works for both Git clones and archive installs, installs updated dependencies when `requirements.txt` changes, restarts the server in place in the same terminal, and keeps your `.env`, `cookies.txt`, and media untouched.
