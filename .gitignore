@@ -64,3 +64,11 @@ desktop.ini
 build/
 dist/
 packaging/vendor/
+
+# Klypix deployment artifacts: local cloudflared binary, logs, runtime database.
+/bin/
+/deploy/logs/
+/data/
+
+# Local test output
+/test_output.txt

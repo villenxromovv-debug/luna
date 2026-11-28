@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{page_title}}</title>
+  <meta name="description" content="{{meta_description}}">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/svg+xml" href="/assets/site/klypix-favicon.svg">
+  <link rel="stylesheet" href="/assets/fonts/medeo.css?v={{asset_version}}">
+  <link rel="stylesheet" href="/assets/site/site.css?v={{asset_version}}">
+</head>
+<body class="site-body">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="site-bg" aria-hidden="true"></div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <header class="pill-nav-container">
+    <nav class="pill-nav site-pill-nav" aria-label="Навигация">
+      <a class="nav-brand" href="/" aria-label="Klypix, на главную">
+        <img src="/assets/site/klypix-logo-cut.png" alt="Klypix" class="nav-logo-wordmark" height="22">
+      </a>
+      <span class="pill-divider" aria-hidden="true"></span>
+      <a class="site-pill-link" href="/login">Войти</a>
+      <a class="site-pill-cta" href="/register">Создать аккаунт</a>
+    </nav>
+  </header>
+
+  <main id="main" class="notfound">
+    <div>
+      <h1 class="notfound-code">4<span>0</span>4</h1>
+      <p>Такой страницы нет. Можно вернуться на главную или в студию после входа.</p>
+      <a class="btn btn-ghost" href="/">На главную</a>
+      <a class="btn btn-primary" href="/app" style="margin-left: 8px;">В студию</a>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p class="footer-meta">© {{year}} Klypix</p>
+    </div>
+  </footer>
+</body>
+</html>

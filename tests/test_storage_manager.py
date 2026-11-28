@@ -19,7 +19,7 @@ class TestStorageManager(unittest.TestCase):
 
     def test_constants(self):
         """Verify required constants and category mapping."""
-        expected_default = r"D:\Luna-Media" if os.name == "nt" else storage_manager.FALLBACK_PATH
+        expected_default = r"D:\Klypix-Media" if os.name == "nt" else storage_manager.FALLBACK_PATH
         self.assertEqual(storage_manager.DEFAULT_D_PATH, expected_default)
         self.assertEqual(
             storage_manager.FALLBACK_PATH,
@@ -31,6 +31,7 @@ class TestStorageManager(unittest.TestCase):
             "instagram_video": "03-Instagram-Reels",
             "tiktok_video": "04-TikTok-Clean",
             "youtube_audio": "05-Audio-MP3",
+            "twitch_video": "06-Twitch",
         }
         self.assertEqual(storage_manager.CATEGORY_MAP, expected_category_map)
 
@@ -118,7 +119,7 @@ class TestStorageManager(unittest.TestCase):
             if "MEDIA_STORAGE_DIR" in os.environ:
                 del os.environ["MEDIA_STORAGE_DIR"]
 
-            # If D:\Luna-Media is not writable, must return FALLBACK_PATH
+            # If D:\Klypix-Media is not writable, must return FALLBACK_PATH
             if not storage_manager.is_writable(storage_manager.DEFAULT_D_PATH):
                 root = storage_manager.get_storage_root()
                 self.assertEqual(root, os.path.abspath(storage_manager.FALLBACK_PATH))

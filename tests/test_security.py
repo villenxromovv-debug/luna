@@ -33,6 +33,17 @@ class TestUrlFilter(unittest.TestCase):
         self.assertEqual(detect_platform("https://evil.example/?u=youtube.com"), "unknown")
         self.assertEqual(detect_platform("https://youtube.com.evil.example/"), "unknown")
 
+    def test_twitch_hosts_are_recognised_by_suffix(self):
+        for url in (
+            "https://www.twitch.tv/name",
+            "https://m.twitch.tv/videos/123456789",
+            "https://clips.twitch.tv/SomeClipSlug",
+            "https://player.twitch.tv/?channel=name",
+        ):
+            self.assertEqual(detect_platform(url), "twitch", url)
+        self.assertEqual(detect_platform("https://evil.example/?twitch.tv"), "unknown")
+        self.assertEqual(detect_platform("https://twitch.tv.evil.example/"), "unknown")
+
     def test_unsupported_sites_are_rejected_before_resolving(self):
         with patch("socket.getaddrinfo") as resolve:
             self.assertIsNotNone(external_url_problem("http://localtest.me:8000/"))

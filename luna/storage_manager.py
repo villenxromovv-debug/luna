@@ -20,7 +20,7 @@ _DATA_DIR = (
     if getattr(sys, "frozen", False)
     else BASE_DIR
 )
-DEFAULT_D_PATH = r"D:\Luna-Media" if os.name == "nt" else os.path.join(_DATA_DIR, "output")
+DEFAULT_D_PATH = r"D:\Klypix-Media" if os.name == "nt" else os.path.join(_DATA_DIR, "output")
 FALLBACK_PATH = os.path.join(_DATA_DIR, "output")
 
 # Resolving the root probes the disk, so cache it per (target, default, fallback).
@@ -40,6 +40,7 @@ CATEGORY_MAP = {
     "instagram_video": "03-Instagram-Reels",
     "tiktok_video": "04-TikTok-Clean",
     "youtube_audio": "05-Audio-MP3",
+    "twitch_video": "06-Twitch",
 }
 
 ACTION_CATEGORY_MAP = {
@@ -63,6 +64,8 @@ ACTION_CATEGORY_MAP = {
     "mp3": "05-Audio-MP3",
     "audio_mp3": "05-Audio-MP3",
     "youtube_audio": "05-Audio-MP3",
+    "type_twitch_video": "06-Twitch",
+    "twitch_video": "06-Twitch",
 }
 
 WORKSPACE_SUBDIRS = frozenset({*CATEGORY_MAP.values(), "01-AI-Clipper"})
@@ -110,7 +113,7 @@ def invalidate_storage_root_cache() -> None:
 
 
 def get_storage_root() -> str:
-    """Return writable path: tries D:\\Luna-Media (or MEDIA_STORAGE_DIR), falls back to output/."""
+    """Return writable path: tries D:\\Klypix-Media (or MEDIA_STORAGE_DIR), falls back to output/."""
     target_path = os.getenv("MEDIA_STORAGE_DIR") or DEFAULT_D_PATH
     key = (
         os.path.abspath(target_path),

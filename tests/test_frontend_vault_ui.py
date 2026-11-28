@@ -1,18 +1,19 @@
 import unittest
 from fastapi.testclient import TestClient
 from luna.app import app
-from tests import page_source
+from tests import login_test_user, page_source
 
 
 class TestFrontendVaultUI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
-        cls.response = cls.client.get("/")
+        login_test_user(cls.client)
+        cls.response = cls.client.get("/app")
         cls.source = page_source(cls.client)
 
     def test_index_renders_http_200(self):
-        """GET / should render HTTP 200 with HTML content."""
+        """GET /app should render HTTP 200 with HTML content for a logged-in user."""
         self.assertEqual(self.response.status_code, 200)
         self.assertIn("text/html", self.response.headers.get("content-type", ""))
 

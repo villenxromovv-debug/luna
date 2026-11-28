@@ -1,0 +1,56 @@
+/* Medeo 1.1 — SIL OFL 1.1. Files from https://github.com/DNFDEVS/medeo-font */
+
+@font-face {
+  font-family: "Medeo Sans";
+  src: url("./fonts/MedeoSans/webfonts/MedeoSansVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Medeo Sans";
+  src: url("./fonts/MedeoSans/webfonts/MedeoSansVariable-Italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Medeo Mono";
+  src: url("./fonts/MedeoMono/webfonts/MedeoMonoVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Medeo Mono";
+  src: url("./fonts/MedeoMono/webfonts/MedeoMonoVariable-Italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Medeo Serif";
+  src: url("./fonts/MedeoSerif/webfonts/MedeoSerif-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Medeo Pixel";
+  src: url("./fonts/MedeoPixel/webfonts/MedeoPixelVariable.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: "Medeo Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Medeo Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --font-serif: "Medeo Serif", ui-serif, Georgia, serif;
+  --font-pixel: "Medeo Pixel", var(--font-mono);
+}

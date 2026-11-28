@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{page_title}}</title>
+  <meta name="description" content="{{meta_description}}">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/svg+xml" href="/assets/site/klypix-favicon.svg">
+  <link rel="stylesheet" href="/assets/fonts/medeo.css?v={{asset_version}}">
+  <link rel="stylesheet" href="/assets/site/site.css?v={{asset_version}}">
+</head>
+<body class="site-body site-body--marketing">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="site-bg" aria-hidden="true"></div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <header class="marketing-header">
+    <div class="marketing-header__inner wrap">
+      <a class="nav-brand" href="/" aria-label="Klypix, на главную">
+        <img src="/assets/site/klypix-logo-cut.png" alt="Klypix" class="nav-logo-wordmark" height="22">
+      </a>
+      <div class="marketing-header__tools">
+        <a class="btn btn-cta-light" href="/register">Начать бесплатно</a>
+        <button type="button" class="marketing-menu" id="marketingMenu" aria-expanded="false" aria-controls="marketingDrawer" aria-label="Меню">
+          <span class="marketing-menu__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="marketing-drawer" id="marketingDrawer" hidden>
+      <nav class="marketing-drawer__nav" aria-label="Разделы">
+        <a href="/#demo">Как режет</a>
+        <a href="/login">Войти</a>
+        <a href="/register">Регистрация</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="auth-main">
+    <section class="auth-card opus-card" aria-labelledby="auth-title">
+      <div class="alert alert-error" role="alert">{{error}}</div>
+      <div class="alert alert-success" role="alert">{{success}}</div>
+
+      <h1 id="auth-title">Создать аккаунт</h1>
+      <p class="auth-intro">После входа — тот же экран студии: вставляете ссылку и запускаете нарезку.</p>
+
+      <form class="auth-form" action="/register" method="post">
+        <input type="hidden" name="next" value="{{next}}">
+
+        <div class="field">
+          <label for="email">Электронная почта</label>
+          <input id="email" name="email" type="email" value="{{email}}" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
+        </div>
+
+        <div class="field">
+          <label for="password">Пароль</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="1024" aria-describedby="password-hint" required>
+          <p class="field-hint" id="password-hint">Не меньше 10 символов.</p>
+        </div>
+
+        <div class="field">
+          <label for="password-confirm">Повтор пароля</label>
+          <input id="password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="10" maxlength="1024" required>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit">Создать и открыть студию</button>
+      </form>
+
+      <div class="auth-alt">
+        <p class="auth-divider"><span>или</span></p>
+        <div class="auth-providers">{{providers}}</div>
+      </div>
+
+      <p class="auth-switch">Уже есть аккаунт? <a href="/login">Войти</a></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p class="footer-meta">© {{year}} Klypix</p>
+      <nav class="footer-nav" aria-label="Аккаунт">
+        <a href="/">На главную</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/site/landing.js?v={{asset_version}}"></script>
+</body>
+</html>

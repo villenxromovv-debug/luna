@@ -5,7 +5,7 @@ var currentActiveProjectId = null;
 var vaultItems = [];
 var vaultProjects = [];
 var nextWorkspaceIndex = 1;
-var vaultStats = { storage_root: 'D:\\Luna-Media', total_files: 0, total_bytes: 0, total_mb: 0, total_gb: 0 };
+var vaultStats = { storage_root: 'D:\\Klypix-Media', total_files: 0, total_bytes: 0, total_mb: 0, total_gb: 0 };
 var currentVaultFilter = 'all';
 var currentVaultModeFilter = 'all';
 var currentVaultSort = 'newest';
@@ -19,6 +19,7 @@ var currentPlatform = 'youtube';
 var currentYtSub = 'type_yt_ai_clip';
 var currentIgSub = 'type_ig_reels';
 var currentTtSub = 'type_tt_video';
+var currentTwSub = 'type_twitch_video';
 
 var selectedRatio = '9:16';
 var selectedClipCount = 5;
@@ -513,6 +514,9 @@ const SUB_FEATURES = {
   tiktok: [
     { id: 'type_tt_video', label: 'Видео MP4', desc: 'HD-видео MP4', icon: 'film', btnText: 'Скачать', drawer: null },
     { id: 'type_tt_mp3', label: 'Аудио MP3', desc: 'Трек или саундтрек из TikTok', icon: 'music', btnText: 'Скачать', drawer: null }
+  ],
+  twitch: [
+    { id: 'type_twitch_video', label: 'Видео / VOD', desc: 'VOD, клип или запись стрима', icon: 'film', btnText: 'Скачать', drawer: 'quality' }
   ]
 };
 
@@ -564,6 +568,7 @@ function formatPlatformName(platform) {
   if (p.includes('youtube')) return 'YouTube';
   if (p.includes('tiktok')) return 'TikTok';
   if (p.includes('instagram') || p.includes('reels')) return 'Instagram';
+  if (p.includes('twitch')) return 'Twitch';
   return platform.charAt(0).toUpperCase() + platform.slice(1);
 }
 
@@ -579,7 +584,7 @@ function isYoutubeShortUrl(url) {
   }
 }
 
-const SUPPORTED_MEDIA_DOMAINS = ['youtube.com', 'youtu.be', 'instagram.com', 'instagr.am', 'tiktok.com'];
+const SUPPORTED_MEDIA_DOMAINS = ['youtube.com', 'youtu.be', 'instagram.com', 'instagr.am', 'tiktok.com', 'twitch.tv'];
 const QUALITY_LABELS = { '1080': '1080p FHD', '720': '720p HD', '480': '480p SD', '360': '360p SD' };
 
 function isSupportedMediaHost(hostname) {
@@ -623,6 +628,13 @@ function extractVideoInfoInstant(url) {
       platform: 'Instagram',
       thumbnail: null,
       title: 'Загружаем название Reels...'
+    };
+  }
+  if (host === 'twitch.tv' || host.endsWith('.twitch.tv')) {
+    return {
+      platform: 'Twitch',
+      thumbnail: null,
+      title: 'Загружаем название...'
     };
   }
   return null;
@@ -838,6 +850,11 @@ function detectUrlPlatform(url) {
     switchPlatform('tiktok', false);
     return;
   }
+  if (host === 'twitch.tv' || host.endsWith('.twitch.tv') || (!host && checkHost.includes('twitch.tv'))) {
+    isYoutubeShortLocked = false;
+    switchPlatform('twitch', false);
+    return;
+  }
   if (host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am' || host.endsWith('.instagr.am') || (!host && (checkHost.includes('instagram.com') || checkHost.includes('instagr.am')))) {
     isYoutubeShortLocked = false;
     switchPlatform('instagram', false);
@@ -887,7 +904,7 @@ function fetchVideoInfo(url, delay = 150) {
       debounceTimer = setTimeout(() => {
         if (mainUrlInput.value.trim() !== cleanUrl) return;
         showUnavailablePreview(
-          'Неверная ссылка. Вставьте ссылку, начинающуюся с https://, с YouTube, Instagram или TikTok.',
+          'Неверная ссылка. Вставьте ссылку, начинающуюся с https://, с YouTube, Instagram, TikTok или Twitch.',
           cleanUrl,
           false
         );
@@ -905,7 +922,7 @@ function fetchVideoInfo(url, delay = 150) {
       debounceTimer = setTimeout(() => {
         if (mainUrlInput.value.trim() !== cleanUrl) return;
         showUnavailablePreview(
-          'Неподдерживаемая ссылка. Поддерживаются только ссылки YouTube, Instagram и TikTok.',
+          'Неподдерживаемая ссылка. Поддерживаются только ссылки YouTube, Instagram, TikTok и Twitch.',
           cleanUrl,
           true
         );
@@ -955,7 +972,7 @@ function fetchVideoInfo(url, delay = 150) {
           );
         }
       } else {
-        let detailMsg = 'Не удалось прочитать ссылку. Убедитесь, что это поддерживаемая ссылка YouTube, Instagram или TikTok.';
+        let detailMsg = 'Не удалось прочитать ссылку. Убедитесь, что это поддерживаемая ссылка YouTube, Instagram, TikTok или Twitch.';
         try {
           const errData = await res.json();
           if (errData && errData.detail) detailMsg = errData.detail;
@@ -1099,12 +1116,14 @@ function switchPlatform(plat, manualSwitch = false) {
   const labels = {
     youtube: 'YouTube',
     instagram: 'Reels',
-    tiktok: 'TikTok'
+    tiktok: 'TikTok',
+    twitch: 'Twitch'
   };
   const icons = {
     youtube: '/assets/youtube-logo.svg?v=3',
     instagram: '/assets/instagram-logo.svg?v=3',
-    tiktok: '/assets/tiktok-logo.svg?v=3'
+    tiktok: '/assets/tiktok-logo.svg?v=3',
+    twitch: '/assets/twitch-logo.svg?v=3'
   };
 
   const labelEl = document.getElementById('currentPlatformLabel');
@@ -1122,14 +1141,14 @@ function switchPlatform(plat, manualSwitch = false) {
   populateSubFeatureMenu(plat);
 
   // Select default sub-feature
-  const defaultSub = plat === 'youtube' ? currentYtSub : (plat === 'instagram' ? currentIgSub : currentTtSub);
+  const defaultSub = plat === 'youtube' ? currentYtSub : (plat === 'instagram' ? currentIgSub : (plat === 'twitch' ? currentTwSub : currentTtSub));
   selectSubFeature(defaultSub, false);
   syncYoutubeShortLockUI();
 
   // Handle sub-feature chevron and interactivity for single-option platforms (Reels)
   const subChev = document.getElementById('subChevron');
   const subBtn = document.getElementById('subFeatureDropdownBtn');
-  if (plat === 'instagram') {
+  if (plat === 'instagram' || plat === 'twitch') {
     if (subChev) subChev.classList.add('hidden');
     if (subBtn) subBtn.style.cursor = 'default';
   } else {
@@ -1141,6 +1160,7 @@ function switchPlatform(plat, manualSwitch = false) {
   if (plat === 'youtube') mainUrlInput.placeholder = 'Вставьте ссылку YouTube';
   else if (plat === 'instagram') mainUrlInput.placeholder = 'Вставьте ссылку на Reels';
   else if (plat === 'tiktok') mainUrlInput.placeholder = 'Вставьте ссылку TikTok';
+  else if (plat === 'twitch') mainUrlInput.placeholder = 'Вставьте ссылку Twitch';
 }
 
 function populateSubFeatureMenu(plat) {
@@ -1177,6 +1197,7 @@ function selectSubFeature(subId, closeMenu = true) {
   if (currentPlatform === 'youtube') currentYtSub = subId;
   else if (currentPlatform === 'instagram') currentIgSub = subId;
   else if (currentPlatform === 'tiktok') currentTtSub = subId;
+  else if (currentPlatform === 'twitch') currentTwSub = subId;
 
   const features = SUB_FEATURES[currentPlatform] || [];
   const feat = features.find(f => f.id === subId) || features[0];
@@ -1198,13 +1219,13 @@ function selectSubFeature(subId, closeMenu = true) {
     item.classList.toggle('active', isAct);
     if (iconEl) {
       iconEl.classList.toggle('text-white', isAct);
-      iconEl.classList.toggle('text-[#a1a1aa]', !isAct);
-      iconEl.classList.remove('text-white', 'text-[#71717a]');
+      iconEl.classList.toggle('text-[#d0d0d0]', !isAct);
+      iconEl.classList.remove('text-white', 'text-[#c4c4c4]');
     }
     if (titleEl) {
       titleEl.classList.toggle('text-white', isAct);
       titleEl.classList.toggle('text-[#d4d4d8]', !isAct);
-      titleEl.classList.remove('text-[#a1a1aa]');
+      titleEl.classList.remove('text-[#d0d0d0]');
     }
   });
 
@@ -1432,8 +1453,8 @@ function selectFaceDetectFromMenu(val, label) {
     item.classList.toggle('active', isAct);
     if (icon) {
       icon.classList.toggle('text-white', isAct);
-      icon.classList.toggle('text-[#a1a1aa]', !isAct);
-      icon.classList.remove('text-white', 'text-[#71717a]');
+      icon.classList.toggle('text-[#d0d0d0]', !isAct);
+      icon.classList.remove('text-white', 'text-[#c4c4c4]');
     }
   });
 
@@ -1763,6 +1784,27 @@ const TASK_CONFIGS = {
         { label: 'Сохранение в медиатеку', meta: 'Ожидание' }
       ]
     }
+  ],
+
+  type_twitch_video: [
+    {
+      key: 'download',
+      label: 'Скачивание Twitch',
+      amount: 'VOD / клип',
+      details: [
+        { label: 'VOD, клип или запись стрима с начала', meta: 'yt-dlp' },
+        { label: 'Проверка целостности MP4', meta: 'Проверен' }
+      ]
+    },
+    {
+      key: 'vault',
+      label: 'Сохраняем в медиатеку',
+      amount: 'Ожидание',
+      details: [
+        { label: 'Сохранение в папку Twitch', meta: 'Ожидание' },
+        { label: 'Файл готов к использованию', meta: 'Готово' }
+      ]
+    }
   ]
 };
 
@@ -1788,6 +1830,9 @@ function initTaskRows(action, qualityOverride) {
     let amount = t.amount;
     if (currentActionType === 'type_yt_video' && t.key === 'download') {
       label = `Скачивание видео ${activeTaskQuality}p`;
+      amount = qualityBadge;
+    } else if (currentActionType === 'type_twitch_video' && t.key === 'download') {
+      label = `Скачивание Twitch ${activeTaskQuality}p`;
       amount = qualityBadge;
     } else if (currentActionType === 'type_yt_ai_clip' && t.key === 'ingest') {
       amount = qualityBadge;
@@ -2136,6 +2181,7 @@ function getPipelineLabel(act) {
   if (act === 'type_yt_clip') return 'Ручная нарезка видео';
   if (act === 'type_ig_reels') return 'Instagram Reels Full HD';
   if (act === 'type_tt_video') return 'TikTok без водяного знака';
+  if (act === 'type_twitch_video') return `Twitch (${selectedQuality}p)`;
   return 'Скачивание медиа';
 }
 
@@ -2288,7 +2334,7 @@ async function triggerAction() {
     mainUrlInput.focus();
     mainUrlInput.classList.add('ring-2', 'ring-red-500/60');
     setTimeout(() => mainUrlInput.classList.remove('ring-2', 'ring-red-500/60'), 1500);
-    showNoticeModal('Нужна ссылка', 'Вставьте ссылку на видео YouTube, Instagram или TikTok.');
+    showNoticeModal('Нужна ссылка', 'Вставьте ссылку на видео YouTube, Instagram, TikTok или Twitch.');
     return;
   }
 
@@ -2304,6 +2350,7 @@ async function triggerAction() {
   if (currentPlatform === 'youtube') action = currentYtSub;
   else if (currentPlatform === 'instagram') action = currentIgSub;
   else if (currentPlatform === 'tiktok') action = currentTtSub;
+  else if (currentPlatform === 'twitch') action = currentTwSub;
 
   if (action === 'type_yt_ai_clip' || action === 'type_ig_ai_clip' || action === 'ai_clip') {
     const keyCheck = await checkAiClipApiKeysBeforeGenerate();
@@ -2602,6 +2649,7 @@ async function executeActualProcess(workspaceName) {
     if (currentPlatform === 'youtube') action = currentYtSub;
     else if (currentPlatform === 'instagram') action = currentIgSub;
     else if (currentPlatform === 'tiktok') action = currentTtSub;
+    else if (currentPlatform === 'twitch') action = currentTwSub;
 
     if (action === 'type_yt_ai_clip') {
       const origBtnText = mainBtnText ? mainBtnText.innerText : mainActionBtn.textContent;
@@ -3556,7 +3604,7 @@ function switchMainTab(tab, options = {}) {
         pill.style.width = '0px';
       }
 
-      document.title = 'Luna: Настройки';
+      document.title = 'Klypix: Настройки';
       try {
         if (typeof loadSettingsData === 'function') loadSettingsData();
       } catch (e) {
@@ -3581,7 +3629,7 @@ function switchMainTab(tab, options = {}) {
         pill.style.width = '0px';
       }
 
-      document.title = 'Luna: Справка';
+      document.title = 'Klypix: Справка';
       if (typeof initGuidePill === 'function') {
         requestAnimationFrame(() => initGuidePill());
       }
@@ -3600,11 +3648,11 @@ function switchMainTab(tab, options = {}) {
       if (tab === 'studio') {
         if (sectionStudio) sectionStudio.classList.remove('hidden');
         if (sectionVault) sectionVault.classList.add('hidden');
-        document.title = 'Luna: ИИ-нарезка видео и скачивание';
+        document.title = 'Klypix: ИИ-нарезка видео и скачивание';
       } else if (tab === 'vault') {
         if (sectionStudio) sectionStudio.classList.add('hidden');
         if (sectionVault) sectionVault.classList.remove('hidden');
-        document.title = 'Luna: Медиатека';
+        document.title = 'Klypix: Медиатека';
 
         if (!currentActiveProjectId && !document.body.classList.contains('in-workspace')) {
           const listView = document.getElementById('vaultProjectsListView');
@@ -5500,6 +5548,9 @@ function getProjectPlatformKey(record) {
   if (plat.includes('tiktok') || act.includes('tt_video') || act.includes('tt_mp3') || cat.includes('tiktok')) {
     return 'tiktok';
   }
+  if (plat.includes('twitch') || act.includes('twitch') || cat.includes('twitch')) {
+    return 'twitch';
+  }
   if (plat.includes('youtube') || act.startsWith('type_yt_') || cat.includes('youtube') || cat.includes('01-ai-clips')) {
     return 'youtube';
   }
@@ -5768,7 +5819,7 @@ function sortVaultProjects(list) {
 
 function updateVaultTabCounts() {
   const searched = vaultProjects.filter(p => matchesProjectSearch(p));
-  const counts = { all: searched.length, youtube: 0, instagram: 0, tiktok: 0 };
+  const counts = { all: searched.length, youtube: 0, instagram: 0, tiktok: 0, twitch: 0 };
   searched.forEach(proj => {
     const plat = getProjectPlatformKey(proj);
     if (plat in counts) counts[plat] += 1;
@@ -5779,6 +5830,7 @@ function updateVaultTabCounts() {
     youtube: 'vaultCountYoutube',
     instagram: 'vaultCountInstagram',
     tiktok: 'vaultCountTiktok',
+    twitch: 'vaultCountTwitch',
   };
   Object.keys(elMap).forEach(key => {
     const el = document.getElementById(elMap[key]);
@@ -5822,12 +5874,15 @@ function getProjectMeter(proj) {
     return { signal: 3, tone: '#ffffff', label: 'ИИ-клипы' };
   }
   if (act.includes('clip') || act.includes('trim')) {
-    return { signal: 3, tone: '#a1a1aa', label: 'Нарезка видео' };
+    return { signal: 3, tone: '#d0d0d0', label: 'Нарезка видео' };
   }
   // Match the platform before the action: "type_tt_video" contains "video", which
   // used to label TikTok workspaces as YouTube.
   if (plat.includes('tiktok')) {
-    return { signal: 3, tone: '#a1a1aa', label: 'TikTok' };
+    return { signal: 3, tone: '#d0d0d0', label: 'TikTok' };
+  }
+  if (plat.includes('twitch')) {
+    return { signal: 3, tone: '#9146ff', label: 'Twitch' };
   }
   if (plat.includes('instagram') || act.includes('reels')) {
     return { signal: 3, tone: '#ec4899', label: 'Instagram Reels' };
@@ -5838,7 +5893,7 @@ function getProjectMeter(proj) {
   if (act.includes('mp3') || plat.includes('audio')) {
     return { signal: 3, tone: '#f59e0b', label: 'Аудио MP3' };
   }
-  return { signal: 2, tone: '#a1a1aa', label: 'Медиатека' };
+  return { signal: 2, tone: '#d0d0d0', label: 'Медиатека' };
 }
 
 function renderVaultGallery() {
@@ -6577,7 +6632,7 @@ async function openProjectPage(projectId) {
   if (window.location.hash !== targetHash) {
     history.pushState(null, '', targetHash);
   }
-  document.title = `${proj.workspace_name} (${projectId}) | Luna`;
+  document.title = `${proj.workspace_name} (${projectId}) | Klypix`;
 
   const listView = document.getElementById('vaultProjectsListView');
   const detailView = document.getElementById('vaultProjectDetailView');
@@ -6859,7 +6914,7 @@ function closeProjectPage(options = {}) {
   if (!options.preserveHash) {
     syncLocationHash(currentMainTab === 'vault' ? '#vault' : '', { replace: true });
   }
-  document.title = currentMainTab === 'vault' ? 'Luna: Медиатека' : 'Luna: ИИ-нарезка видео и скачивание';
+  document.title = currentMainTab === 'vault' ? 'Klypix: Медиатека' : 'Klypix: ИИ-нарезка видео и скачивание';
 
   const listView = document.getElementById('vaultProjectsListView');
   const clipContainer = document.getElementById('clipperWorkflowContainer');
@@ -7526,8 +7581,8 @@ function isAiClipperProject(proj) {
   return isActClip || isCatClip || hasClipFiles;
 }
 
-const FLOW_SKY = "#a1a1aa";
-const FLOW_TEAL = "#a1a1aa";
+const FLOW_SKY = "#d0d0d0";
+const FLOW_TEAL = "#d0d0d0";
 const FLOW_AMBER = "#f59e0b";
 const FLOW_ROSE = "#f43f5e";
 const FLOW_EMERALD = "#ffffff";
@@ -8698,7 +8753,7 @@ async function submitRenameWorkspace() {
         if (clipperTitleEl) clipperTitleEl.innerText = newName;
         const breadcrumbEl = document.getElementById('detailViewBreadcrumb');
         if (breadcrumbEl) breadcrumbEl.innerText = `${idValue}`;
-        document.title = `${newName} (${idValue}) | Luna`;
+        document.title = `${newName} (${idValue}) | Klypix`;
       }
       await loadVaultItems();
     } else {
@@ -8815,6 +8870,8 @@ function getPlatformBadgeHtml(plat) {
     return `<span class="px-2 py-0.5 rounded-md bg-pink-500/20 backdrop-blur-md border border-pink-500/30 text-pink-300 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><img src="/assets/instagram-logo.svg?v=3" class="w-3 h-3 object-contain" /> Reels</span>`;
   } else if (p === 'tiktok') {
     return `<span class="px-2 py-0.5 rounded-md bg-zinc-800/80 backdrop-blur-md border border-white/10 text-zinc-200 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><img src="/assets/tiktok-logo.svg?v=3" class="w-3 h-3 object-contain" /> TikTok</span>`;
+  } else if (p === 'twitch') {
+    return `<span class="px-2 py-0.5 rounded-md bg-purple-500/20 backdrop-blur-md border border-purple-500/30 text-purple-300 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><img src="/assets/twitch-logo.svg?v=3" class="w-3 h-3 object-contain" /> Twitch</span>`;
   }
   return `<span class="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-md border border-white/20 text-zinc-300 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><i data-lucide="film" class="w-3 h-3"></i> Медиа</span>`;
 }
@@ -8999,8 +9056,8 @@ function openUpdateModal(data) {
     if (heading) heading.textContent = 'Доступно обновление';
     if (desc) {
       desc.textContent = data.reason === 'untracked_install'
-        ? 'Доступно обновление Luna. Обновление также синхронизирует локальный учёт версии.'
-        : 'Готова к установке новая версия Luna. Настройки и сохранённые медиафайлы не пострадают.';
+        ? 'Доступно обновление Klypix. Обновление также синхронизирует локальный учёт версии.'
+        : 'Готова к установке новая версия Klypix. Настройки и сохранённые медиафайлы не пострадают.';
     }
     if (meta) meta.classList.remove('hidden');
     if (shaEl) shaEl.textContent = data.latest_short_sha || '-';
@@ -9016,7 +9073,7 @@ function openUpdateModal(data) {
     if (heading) heading.textContent = 'Обновлений нет';
     if (desc) {
       const shaTag = data && data.current_short_sha ? ` (${data.current_short_sha})` : '';
-      desc.textContent = `Luna${shaTag}: уже установлена последняя версия.`;
+      desc.textContent = `Klypix${shaTag}: уже установлена последняя версия.`;
     }
     if (meta) meta.classList.add('hidden');
     if (laterBtn) laterBtn.classList.add('hidden');
@@ -9090,7 +9147,7 @@ async function waitForServerRestartAndReload() {
           lunaToast.update(__lunaUpdateToastId, {
             type: 'success',
             title: 'Обновление завершено',
-            description: 'Перезапускаем Luna...',
+            description: 'Перезапускаем Klypix...',
             indeterminate: false,
             timeout: 3000,
           });
@@ -9107,7 +9164,7 @@ async function waitForServerRestartAndReload() {
     lunaToast.update(__lunaUpdateToastId, {
       type: 'warning',
       title: 'Нужен перезапуск',
-      description: 'Обновление завершено. Обновите страницу или откройте Luna заново.',
+      description: 'Обновление завершено. Обновите страницу или откройте Klypix заново.',
       indeterminate: false,
       timeout: 5000,
     });
@@ -9122,7 +9179,7 @@ async function startLunaUpdate() {
 
   __lunaUpdateToastId = lunaToast.add({
     type: 'info',
-    title: 'Обновляем Luna',
+    title: 'Обновляем Klypix',
     description: 'Скачиваем обновление...',
     timeout: 0,
     closable: false,
@@ -9151,8 +9208,8 @@ async function startLunaUpdate() {
         // Connection reset during server restart — wait for the new process to come up.
         if (__lunaUpdateToastId) {
           lunaToast.update(__lunaUpdateToastId, {
-            title: 'Обновляем Luna',
-            description: 'Перезапускаем Luna...',
+            title: 'Обновляем Klypix',
+            description: 'Перезапускаем Klypix...',
             indeterminate: true,
           });
         }
@@ -9163,7 +9220,7 @@ async function startLunaUpdate() {
       if (st.status === 'updating') {
         if (__lunaUpdateToastId && st.message) {
           lunaToast.update(__lunaUpdateToastId, {
-            title: 'Обновляем Luna',
+            title: 'Обновляем Klypix',
             description: st.message,
             indeterminate: true,
           });
@@ -9174,8 +9231,8 @@ async function startLunaUpdate() {
       if (st.status === 'restarting') {
         if (__lunaUpdateToastId) {
           lunaToast.update(__lunaUpdateToastId, {
-            title: 'Обновляем Luna',
-            description: 'Перезапускаем Luna...',
+            title: 'Обновляем Klypix',
+            description: 'Перезапускаем Klypix...',
             indeterminate: true,
           });
         }
@@ -9189,7 +9246,7 @@ async function startLunaUpdate() {
           lunaToast.update(__lunaUpdateToastId, {
             type: 'success',
             title: 'Обновление завершено',
-            description: 'Luna обновлена до последней версии.',
+            description: 'Klypix обновлена до последней версии.',
             indeterminate: false,
             timeout: 3000,
           });
@@ -9208,13 +9265,13 @@ async function startLunaUpdate() {
       lunaToast.update(__lunaUpdateToastId, {
         type: 'error',
         title: 'Обновление не удалось',
-        description: err.message || 'Не удалось обновить Luna.',
+        description: err.message || 'Не удалось обновить Klypix.',
         indeterminate: false,
         timeout: 5500,
       });
       __lunaUpdateToastId = null;
     } else {
-      showToast(err.message || 'Не удалось обновить Luna.', true);
+      showToast(err.message || 'Не удалось обновить Klypix.', true);
     }
   }
 }
@@ -9387,7 +9444,7 @@ document.addEventListener('DOMContentLoaded', () => {
       lunaToast.add({
         type: 'success',
         title: 'Обновление завершено',
-        description: 'Luna обновлена до последней версии.',
+        description: 'Klypix обновлена до последней версии.',
         timeout: 3000,
       });
     }

@@ -3,11 +3,13 @@
   --color-obsidian: #09090b;
   --color-obsidian-card: #111113;
   --color-accent: #ffffff;
+  --color-ink-2: #d0d0d0;
+  --color-ink-3: #c4c4c4;
 
   /* Sliding tab bar tokens */
   --tabs-dur: 250ms;
   --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --tabs-text-muted: rgba(193, 193, 193, 0.8);
+  --tabs-text-muted: #d0d0d0;
   --tabs-text-active: #ffffff;
   --tabs-bar-bg: #202020;
   --tabs-pill-bg: #454545;
@@ -191,7 +193,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #71717a;
+  color: var(--color-ink-3);
   flex-shrink: 0;
 }
 
@@ -287,7 +289,7 @@ body {
 .quality-menu-item i {
   width: 12px !important;
   height: 12px !important;
-  color: #a1a1aa !important;
+  color: var(--color-ink-2) !important;
   flex-shrink: 0;
   transition: color 0.12s ease;
 }
@@ -387,7 +389,7 @@ body {
 .sub-menu-item.is-disabled .short-lock-icon,
 .sub-menu-item.is-disabled .short-lock-icon svg,
 .sub-menu-item.is-disabled:hover .short-lock-icon svg {
-  color: #71717a !important;
+  color: var(--color-ink-3) !important;
 }
 
 /* Hide redundant checkmarks in dropdown options. */
@@ -403,7 +405,7 @@ body {
 .platform-badge {
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -533,7 +535,7 @@ body {
 .pill-control:disabled {
   opacity: 0.58;
   cursor: not-allowed !important;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   background: rgba(255, 255, 255, 0.025);
   transform: none !important;
 }
@@ -541,7 +543,7 @@ body {
 .pill-control.is-locked:hover,
 .pill-control:disabled:hover {
   background: rgba(255, 255, 255, 0.025);
-  color: #a1a1aa;
+  color: var(--color-ink-2);
 }
 
 /* Segmented Pill Group (Frameless) */
@@ -564,7 +566,7 @@ body {
   font-size: 12px;
   font-weight: 500;
   font-family: 'Inter', sans-serif;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   transition: all 0.2s ease;
   cursor: pointer;
   border: none;
@@ -911,7 +913,7 @@ html[data-init-route="guide"] #section-guide {
 .plat-tab {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   transition: all 0.2s ease;
   cursor: pointer;
 }
@@ -950,7 +952,7 @@ html[data-init-route="guide"] #section-guide {
 .chip-btn {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   font-family: 'Inter', sans-serif;
   transition: all 0.2s ease;
   cursor: pointer;
@@ -989,8 +991,8 @@ html[data-init-route="guide"] #section-guide {
 :root {
   --task-line: rgba(255, 255, 255, 0.10);
   --task-ink: #ffffff;
-  --task-ink-2: #a1a1aa;
-  --task-ink-3: #71717a;
+  --task-ink-2: var(--color-ink-2);
+  --task-ink-3: var(--color-ink-3);
 }
 
 @keyframes fade-up {
@@ -1249,8 +1251,8 @@ html[data-init-route="guide"] #section-guide {
   --rec-border-line: rgba(255, 255, 255, 0.08);
   --rec-border-line-hover: rgba(255, 255, 255, 0.16);
   --rec-ink: #f4f4f5;
-  --rec-ink-2: #a1a1aa;
-  --rec-ink-3: #71717a;
+  --rec-ink-2: var(--color-ink-2);
+  --rec-ink-3: var(--color-ink-3);
   --rec-btn-sec-bg: #262626;
   --rec-btn-sec-hover: #303030;
   --rec-btn-pri-bg: #ffffff;
@@ -1400,7 +1402,7 @@ html[data-init-route="guide"] #section-guide {
   padding: 2px 0;
   background: transparent;
   border: none;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 13px;
   font-weight: 400;
@@ -1647,7 +1649,7 @@ html[data-init-route="guide"] #section-guide {
 .t-card-btn-delete {
   background: transparent;
   border: 1px solid transparent;
-  color: #71717a;
+  color: var(--color-ink-3);
   border-radius: 9px;
   width: 30px;
   height: 30px;
@@ -1673,7 +1675,7 @@ html[data-init-route="guide"] #section-guide {
 
 .t-card-btn-delete .t-btn-icon {
   transition: transform 180ms ease, color 180ms ease;
-  color: #71717a;
+  color: var(--color-ink-3);
 }
 
 .t-card-btn-delete:hover .t-btn-icon {
@@ -3148,7 +3150,7 @@ button:not(:disabled),
   box-shadow: none;
   outline: none;
   background: transparent;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   font-size: 12.5px;
   font-weight: 400;
   text-align: left;
@@ -3187,7 +3189,7 @@ button:not(:disabled),
   background: transparent !important;
   box-shadow: none !important;
   outline: none !important;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   font-size: 13px;
   font-weight: 400;
   transition: color 0.16s ease;
@@ -3215,7 +3217,7 @@ button:not(:disabled),
   border-radius: 8px;
   border: 0;
   background: rgba(255, 255, 255, 0.04);
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   font-size: 12px;
   font-weight: 400;
   cursor: pointer;
@@ -3482,7 +3484,7 @@ button:not(:disabled),
 .guide-docs-content #wfTiktokSummary {
   font-size: 14px;
   line-height: 1.65;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
 }
 
 .guide-docs-content #guidePageTitle,
@@ -3506,7 +3508,7 @@ button:not(:disabled),
 }
 
 .guide-docs-content #tab-modes table span.text-\[11px\] {
-  color: #a1a1aa;
+  color: var(--color-ink-2);
 }
 
 .guide-docs-content code:not(.subpage-cmd-code) {
@@ -3560,7 +3562,7 @@ button:not(:disabled),
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -3596,7 +3598,7 @@ button:not(:disabled),
   font-family: inherit;
   font-size: 12px;
   font-weight: 400;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -3813,7 +3815,7 @@ button:not(:disabled),
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
 }
 
 .luna-toast-card.has-title-layout .luna-toast-icon {
@@ -3861,7 +3863,7 @@ button:not(:disabled),
 
 .luna-toast-desc.has-title {
   font-size: 11.5px;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
 }
 
 .luna-toast-link {
@@ -3877,7 +3879,7 @@ button:not(:disabled),
   font-size: 11px;
   font-weight: 400;
   line-height: 1.25;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -3944,7 +3946,7 @@ button:not(:disabled),
   padding: 0;
   border-radius: 6px;
   background: transparent;
-  color: #a1a1aa;
+  color: var(--color-ink-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;

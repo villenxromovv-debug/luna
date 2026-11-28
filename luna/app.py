@@ -26,6 +26,7 @@ except Exception:
 import ipaddress
 import tempfile
 import time
+import traceback
 import urllib.parse
 import uuid
 import zipfile
@@ -39,6 +40,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_DIR = os.path.dirname(PACKAGE_DIR)
@@ -127,6 +129,8 @@ from .vault_service import (
     workspace_name_taken,
 )
 
+from . import accounts, analytics, limits, object_storage
+
 OUTPUT_DIR = os.path.join(DATA_DIR, "output")
 STATIC_DIR = os.path.join(DATA_DIR, "static")
 TEMPLATES_DIR = os.path.join(PACKAGE_DIR, "templates")
@@ -161,8 +165,8 @@ def _startup_banner() -> str:
     port = (_cli_value("--port") or os.getenv("LUNA_PORT", "8000")).strip() or "8000"
     host = (_cli_value("--host") or os.getenv("LUNA_HOST", "127.0.0.1")).strip().lower() or "127.0.0.1"
     if host in ("127.0.0.1", "localhost", "::1", "0.0.0.0", "::"):
-        return f"Luna запущена: http://127.0.0.1:{port}  или  http://localhost:{port}"
-    return f"Luna запущена: http://{host}:{port}  (или http://localhost:{port}, если это тот же компьютер)"
+        return f"Klypix запущена: http://127.0.0.1:{port}  или  http://localhost:{port}"
+    return f"Klypix запущена: http://{host}:{port}  (или http://localhost:{port}, если это тот же компьютер)"
 
 
 @asynccontextmanager
@@ -181,7 +185,7 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Luna: медиа-студия с ИИ-нарезкой клипов",
+    title="Klypix: медиа-студия с ИИ-нарезкой клипов",
     lifespan=_lifespan,
 )
 
@@ -268,6 +272,162 @@ job_requests: Dict[str, Dict] = {}
 JOB_FILE = "job.json"
 INTERRUPTED_ERROR = "Interrupted by a server restart. Retry to continue from what was already downloaded."
 
+# Ownership is stored on the job dict and on vault metadata. None means a record
+# created in local single-user mode (no session), which stays visible to everyone.
+JOB_NOT_FOUND = "Задание не найдено"
+PROJECT_NOT_FOUND = "Проект не найден"
+ITEM_NOT_FOUND = "Файл не найден"
+
+_MISSING = object()
+
+
+def _record_user_id(value: Any) -> Optional[int]:
+    """Owner id read from JSON can arrive as int, numeric string or nothing."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def _owner_visible(owner: Optional[int], user: Optional[accounts.User]) -> bool:
+    """Whether ``user`` may see/touch a record owned by ``owner``.
+
+    Legacy records without an owner stay usable by everyone. Anonymous callers
+    only reach owner-less records; a set owner means that account or an admin.
+    """
+    if owner is None:
+        return True
+    if user is None:
+        return False
+    return user.id == owner or accounts.user_is_admin(user)
+
+
+def _visible_job(job_id: str, user: Optional[accounts.User]) -> Optional[Dict[str, Any]]:
+    """The job when it exists and the caller may see it, else None."""
+    job = jobs.get(job_id)
+    if job is None or not _owner_visible(_record_user_id(job.get("user_id")), user):
+        return None
+    return job
+
+
+def _job_owner(job_id: str) -> Optional[int]:
+    return _record_user_id((jobs.get(job_id) or {}).get("user_id"))
+
+
+def _find_vault_project(project_id: str) -> Optional[Dict[str, Any]]:
+    for project in list_vault_projects():
+        if project.get("project_id") == project_id:
+            return project
+    return None
+
+
+def _find_vault_item(item_id: str) -> Optional[Dict[str, Any]]:
+    for item in list_vault_items():
+        if item.get("id") == item_id:
+            return item
+    return None
+
+
+def _project_visible(project: Dict[str, Any], user: Optional[accounts.User]) -> bool:
+    return _owner_visible(_record_user_id(project.get("user_id")), user)
+
+
+def _item_visible(item: Dict[str, Any], user: Optional[accounts.User]) -> bool:
+    return _owner_visible(_record_user_id(item.get("user_id")), user)
+
+
+def _owner_from_meta(meta_path: str, target: str) -> Any:
+    """Owner recorded for ``target`` (or its folder) in one meta.json, else _MISSING."""
+    try:
+        with open(meta_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return _MISSING
+    entries = data if isinstance(data, list) else [data]
+    owners = set()
+    target = os.path.abspath(os.path.normpath(target))
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        entry_owner = _record_user_id(entry.get("user_id"))
+        owners.add(entry_owner)
+        candidates = [entry.get("folder_path"), entry.get("file_path"), entry.get("thumbnail_path")]
+        for record in [entry, *(entry.get("files") or [])]:
+            if isinstance(record, dict):
+                candidates.extend(
+                    [record.get("file_path"), record.get("thumbnail_path")]
+                )
+                if target == os.path.abspath(os.path.join(os.path.dirname(meta_path), str(record.get("filename") or ""))):
+                    return _record_user_id(record.get("user_id")) if "user_id" in record else entry_owner
+        for candidate in candidates:
+            if isinstance(candidate, str) and candidate and target == os.path.abspath(os.path.normpath(candidate)):
+                return entry_owner
+    return next(iter(owners)) if len(owners) == 1 else _MISSING
+
+
+def _vault_path_owner(target: str) -> Any:
+    """Owner for a vault path, resolved through the nearest meta.json above it."""
+    root = os.path.abspath(get_storage_root())
+    target = os.path.abspath(os.path.normpath(target))
+    if target != root and not _path_is_inside(target, [root]):
+        return _MISSING
+    current = target if os.path.isdir(target) else os.path.dirname(target)
+    while True:
+        owner = _owner_from_meta(os.path.join(current, "meta.json"), target)
+        if owner is not _MISSING:
+            return owner
+        if os.path.abspath(current) == root or os.path.dirname(current) == current:
+            return _MISSING
+        current = os.path.dirname(current)
+
+
+def _output_path_denied(path: str, user: Optional[accounts.User]) -> bool:
+    """True when a path inside OUTPUT_DIR belongs to another account's job."""
+    root = os.path.abspath(OUTPUT_DIR)
+    target = os.path.abspath(os.path.normpath(path))
+    try:
+        rel = os.path.relpath(target, root)
+    except ValueError:
+        return False
+    if rel == os.pardir or rel.startswith(os.pardir + os.sep):
+        return False
+    job = jobs.get(rel.split(os.sep)[0])
+    return job is not None and not _owner_visible(_record_user_id(job.get("user_id")), user)
+
+
+def _without_owner(record: Any) -> Any:
+    """Strip the stored owner id from API payloads: it is server bookkeeping."""
+    if isinstance(record, dict):
+        return {key: _without_owner(value) for key, value in record.items() if key != "user_id"}
+    if isinstance(record, list):
+        return [_without_owner(value) for value in record]
+    return record
+
+
+def _media_request_denied(path: str, user: accounts.User) -> bool:
+    """True when a signed-in caller asks for media written by another account."""
+    if path.startswith("/output/"):
+        parts = path.split("/")
+        if len(parts) > 2:
+            job = jobs.get(parts[2])
+            if job is not None:
+                return not _owner_visible(_record_user_id(job.get("user_id")), user)
+        return False
+    if path.startswith("/media-vault/"):
+        rel = urllib.parse.unquote(path[len("/media-vault/"):])
+        if not rel:
+            return False
+        root = get_storage_root()
+        target = os.path.abspath(os.path.join(root, rel))
+        if not _path_is_inside(target, [root]):
+            return False
+        owner = _vault_path_owner(target)
+        return owner is not _MISSING and not _owner_visible(owner, user)
+    return False
+
 
 def _save_job(job_id: str) -> None:
     """Write output/<job>/job.json. Write-then-rename, so a crash never leaves half a file."""
@@ -320,6 +480,8 @@ def _restore_jobs() -> int:
         job = data.get("job") if isinstance(data, dict) else None
         if not isinstance(job, dict) or job.get("id") != name:
             continue
+        # Files written before ownership existed have no key: they are legacy local jobs.
+        job["user_id"] = _record_user_id(job.get("user_id"))
         interrupted = job.get("status") in ("queued", "processing")
         if interrupted:
             job.update(status="failed", error=INTERRUPTED_ERROR, download_speed="", download_eta="")
@@ -418,7 +580,7 @@ def external_url_problem(url: str) -> Optional[str]:
     hostname_lower = hostname.lower().strip("[]")
     # yt-dlp would fetch any URL it is given, so only hand it the sites Luna supports.
     if detect_platform(url) == "unknown":
-        return "Only YouTube, TikTok and Instagram links are supported."
+        return "Only YouTube, TikTok, Instagram and Twitch links are supported."
     try:
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
     except ValueError:
@@ -467,10 +629,15 @@ def friendly_error_message(exc: BaseException) -> str:
         return "The download was interrupted. Check your internet connection and try again."
     if "sign in to confirm" in text or "not a bot" in text or "cookies" in text and "sign" in text:
         return "YouTube asked this request to sign in. Upload cookies in Settings, then try again."
+    if "subscriber" in text or "sub-only" in text:
+        return "This Twitch VOD is subscriber-only. Upload cookies from an account with access and try again."
     if "private video" in text or "video unavailable" in text or "this video is unavailable" in text:
         return "This video is private, deleted, or blocked in your region."
     if "empty media response" in text:
-        return "This link cannot be read anymore. Instagram and TikTok links expire, so copy a fresh link and try again."
+        return (
+            "This link cannot be read anymore. Instagram and TikTok links expire and "
+            "Twitch VODs can be removed, so copy a fresh link and try again."
+        )
     if "http error 404" in text or "not found" in text:
         return "The video could not be found. Check the link and try again."
     if "http error 403" in text or "forbidden" in text:
@@ -578,6 +745,7 @@ _PLATFORM_DOMAINS = {
     "tiktok.com": "tiktok",
     "instagram.com": "instagram",
     "instagr.am": "instagram",
+    "twitch.tv": "twitch",
 }
 
 
@@ -891,6 +1059,70 @@ def download_tiktok_video(url: str, output_dir: str, progress_hook: Optional[Cal
     raise RuntimeError("All TikTok download methods failed. Try another link.")
 
 
+def download_twitch_video(
+    url: str,
+    output_dir: str,
+    quality: str = "1080",
+    progress_hook: Optional[Callable] = None,
+    log: Optional[Callable[[str], None]] = None,
+) -> str:
+    """Download a Twitch VOD or clip, or record an ongoing live stream from its start.
+
+    The worker already runs in Starlette's threadpool, so this blocking yt-dlp call
+    never sits on the event loop.
+    """
+    h = {"1080": 1080, "720": 720, "480": 480, "360": 360}.get(quality, 1080)
+
+    # The live flag decides whether to record from the beginning; a failed probe
+    # must not fail the job, the download below still reports real errors.
+    is_live = False
+    try:
+        probe_opts = get_ytdl_base_opts({
+            "skip_download": True,
+            "noplaylist": True,
+            "socket_timeout": 15,
+        })
+        with create_youtube_dl(probe_opts) as ydl:
+            info = ydl.extract_info(url, download=False) or {}
+        is_live = bool(info.get("is_live"))
+    except Exception as e:
+        print(f"[Twitch] live check failed, trying a normal download: {e}", flush=True)
+
+    base_opts = {
+        "format": (
+            f"bestvideo[height<={h}]+bestaudio/"
+            f"best[height<={h}]/best"
+        ),
+        "outtmpl": os.path.join(output_dir, "twitch.%(ext)s"),
+        "merge_output_format": "mp4",
+        "noplaylist": True,
+    }
+    if is_live:
+        # yt-dlp keeps reading the live HLS playlist until the broadcast ends, with
+        # live_from_start it starts at zero instead of at the current moment.
+        base_opts["live_from_start"] = True
+        message = "Стрим идёт: Klypix запишет его с начала до конца трансляции."
+        print(f"[Twitch] {message}", flush=True)
+        if log:
+            log(message)
+    if progress_hook:
+        base_opts["progress_hooks"] = [progress_hook]
+    opts = get_ytdl_base_opts(base_opts)
+    with create_youtube_dl(opts) as ydl:
+        info = ydl.extract_info(url, download=True)
+        title = info.get("title", "twitch")
+        clean = sanitize_title(title)
+        for ext in ["mp4", "mkv", "webm", "ts"]:
+            candidate = os.path.join(output_dir, f"twitch.{ext}")
+            if os.path.exists(candidate):
+                dst = os.path.join(output_dir, f"{clean}.{ext}")
+                if os.path.exists(dst):
+                    os.remove(dst)
+                os.rename(candidate, dst)
+                return dst
+        return ydl.prepare_filename(info)
+
+
 def _trim_thumbnail_borders(cover_path: str) -> None:
     """Strip symmetric YouTube pillarbox/letterbox bars baked into thumbnails."""
     try:
@@ -1147,6 +1379,7 @@ class ProcessRequest(BaseModel):
         "type_yt_ai_clip", "type_ig_ai_clip", "type_yt_video", "type_yt_short", "type_yt_mp3",
         "type_ig_reels", "ig_reels", "type_tt_video", "tt_video",
         "type_tt_mp3", "type_yt_clip", "ai_clip", "mp3", "manual_clip",
+        "type_twitch_video", "twitch_video",
     ]
     num_clips: int = Field(5, ge=1, le=20)
     aspect_ratio: str = "9:16"
@@ -1243,22 +1476,699 @@ def _html_headers() -> Dict[str, str]:
 
 
 def _asset_version() -> str:
-    """Changes whenever a UI file changes, so browsers never pair new HTML with cached JS."""
-    ui_dir = os.path.join(ASSETS_DIR, "ui")
+    """Changes whenever a UI or public-site file changes, so browsers drop stale CSS/JS."""
+    stamps = []
+    for folder in ("ui", "site", "fonts"):
+        path = os.path.join(ASSETS_DIR, folder)
+        try:
+            stamps.extend(
+                os.path.getmtime(os.path.join(path, name)) for name in os.listdir(path)
+            )
+        except OSError:
+            continue
     try:
-        return str(int(max(os.path.getmtime(os.path.join(ui_dir, n)) for n in os.listdir(ui_dir))))
-    except (OSError, ValueError):
+        return str(int(max(stamps))) if stamps else "0"
+    except ValueError:
         return "0"
 
 
+_SITE_TEMPLATE_WARNINGS: set = set()
+
+_SITE_FALLBACK_STYLE = """
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d1014;
+       color: #e8ecf1; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { width: min(92vw, 420px); padding: 32px; background: #151a21; border: 1px solid #26303b;
+       border-radius: 16px; }
+h1 { margin: 0 0 8px; font-size: 24px; }
+p { margin: 0 0 16px; color: #a9b4c0; }
+a { color: #7cc4ff; }
+label { display: block; margin: 14px 0 6px; font-size: 14px; }
+input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c3845;
+        background: #0d1014; color: #e8ecf1; font: inherit; }
+button { width: 100%; margin-top: 18px; padding: 11px 14px; border: 0; border-radius: 8px;
+         background: #4a9eff; color: #06101c; font: 600 15px inherit; cursor: pointer; }
+.error { padding: 10px 12px; border-radius: 8px; background: #3a1518; color: #ffb4b4; }
+.success { padding: 10px 12px; border-radius: 8px; background: #12301d; color: #a8f0c0; }
+.provider-list { display: grid; gap: 10px; margin-top: 16px; }
+.provider-button { display: block; padding: 11px 14px; border: 1px solid #2c3845; border-radius: 8px;
+                   text-align: center; color: #e8ecf1; text-decoration: none; }
+"""
+
+
+def _esc(value: Any) -> str:
+    return html.escape(str(value if value is not None else ""), quote=True)
+
+
+def _fallback_site_html(name: str, values: Dict[str, Any]) -> str:
+    """Self-contained page used while the real site templates are absent."""
+    title = _esc(values.get("page_title") or "Klypix")
+    error = str(values.get("error") or "")
+    success = str(values.get("success") or "")
+    email = _esc(values.get("email") or "")
+    next_path = _esc(values.get("next") or "/app")
+    providers = str(values.get("providers") or "")  # generated markup, already escaped
+    notice = ""
+    if error:
+        notice += f'<p class="error" role="alert">{_esc(error)}</p>'
+    if success:
+        notice += f'<p class="success">{_esc(success)}</p>'
+    if name == "login":
+        body = f"""
+        <h1>Вход в Klypix</h1>
+        <p>Войдите, чтобы открыть медиастудию.</p>
+        {notice}
+        <form method="post" action="/login">
+          <input type="hidden" name="next" value="{next_path}">
+          <label for="email">Почта</label>
+          <input id="email" name="email" type="email" autocomplete="email" required value="{email}">
+          <label for="password">Пароль</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="submit">Войти</button>
+        </form>
+        {providers}
+        <p style="margin-top:18px">Нет аккаунта? <a href="/register?next={next_path}">Зарегистрироваться</a></p>
+        """
+    elif name == "register":
+        body = f"""
+        <h1>Регистрация в Klypix</h1>
+        <p>Создайте аккаунт медиастудии.</p>
+        {notice}
+        <form method="post" action="/register">
+          <input type="hidden" name="next" value="{next_path}">
+          <label for="email">Почта</label>
+          <input id="email" name="email" type="email" autocomplete="email" required value="{email}">
+          <label for="password">Пароль</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+          <label for="password_confirm">Пароль ещё раз</label>
+          <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="10" required>
+          <button type="submit">Создать аккаунт</button>
+        </form>
+        {providers}
+        <p style="margin-top:18px">Уже есть аккаунт? <a href="/login?next={next_path}">Войти</a></p>
+        """
+    elif name == "404":
+        body = f"""
+        <h1>Страница не найдена</h1>
+        <p>{notice or "Такой страницы нет или она переехала."}</p>
+        <p><a href="/">На главную</a> · <a href="/app">В студию</a></p>
+        """
+    else:
+        body = f"""
+        <h1>Klypix</h1>
+        <p>Медиастудия с ИИ-нарезкой клипов.</p>
+        {notice}
+        <p><a href="/login">Войти</a> · <a href="/register">Создать аккаунт</a></p>
+        """
+    return (
+        '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{title}</title><style>{_SITE_FALLBACK_STYLE}</style></head>"
+        f"<body><main>{body}</main></body></html>"
+    )
+
+
+def render_site_template(name: str, values: Dict[str, Any]) -> str:
+    """Fill a site template, HTML-escaping every value except generated markup.
+
+    Templates are read as plain text; there is deliberately no Jinja dependency.
+    """
+    path = os.path.join(TEMPLATES_DIR, "site", f"{name}.html")
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            template = handle.read()
+    except OSError:
+        if name not in _SITE_TEMPLATE_WARNINGS:
+            _SITE_TEMPLATE_WARNINGS.add(name)
+            logger.warning("site template is missing, using built-in fallback: %s", path)
+        return _fallback_site_html(name, values)
+    raw_placeholders = {"providers", "registration_methods"}
+    for key, value in values.items():
+        replacement = str(value if value is not None else "")
+        if key not in raw_placeholders:
+            replacement = html.escape(replacement, quote=True)
+        template = template.replace("{{" + key + "}}", replacement)
+    return template
+
+
+def _site_html_headers() -> Dict[str, str]:
+    """CSP for the public site: same-origin assets, plus the Telegram login widget."""
+    headers = _html_headers()
+    headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://telegram.org; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' data: https://fonts.gstatic.com; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' https://telegram.org; "
+        "frame-src https://oauth.telegram.org https://telegram.org; "
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    )
+    return headers
+
+
+def _safe_next(value: Optional[str]) -> str:
+    """Only local absolute paths are valid post-login destinations."""
+    candidate = (value or "").strip()
+    if not candidate or not candidate.startswith("/") or candidate.startswith("//"):
+        return "/app"
+    if "\\" in candidate or any(char in candidate for char in "\r\n\t"):
+        return "/app"
+    parsed = urllib.parse.urlsplit(candidate)
+    if parsed.scheme or parsed.netloc:
+        return "/app"
+    return candidate
+
+
+def _request_base_url(request: Request) -> str:
+    scheme = "https" if accounts.request_is_https(request) else request.url.scheme
+    host = request.headers.get("host") or request.url.netloc
+    return f"{scheme}://{host}"
+
+
+def _site_values(
+    request: Request,
+    *,
+    page_title: str,
+    meta_description: str = "",
+    error: str = "",
+    success: str = "",
+    email: str = "",
+    next_path: str = "/app",
+) -> Dict[str, str]:
+    next_clean = _safe_next(next_path)
+    return {
+        "page_title": page_title,
+        "meta_description": meta_description,
+        "error": error,
+        "success": success,
+        "email": email,
+        "next": next_clean,
+        "providers": accounts.providers_html(next_clean, _request_base_url(request)),
+        "registration_methods": accounts.registration_methods_html(
+            next_clean, _request_base_url(request)
+        ),
+        "year": str(time.gmtime().tm_year),
+        "asset_version": _asset_version(),
+    }
+
+
+def _auth_page(
+    request: Request,
+    name: str,
+    *,
+    page_title: str,
+    status_code: int = 200,
+    error: str = "",
+    success: str = "",
+    email: str = "",
+    next_path: str = "/app",
+) -> HTMLResponse:
+    values = _site_values(
+        request,
+        page_title=page_title,
+        error=error,
+        success=success,
+        email=email,
+        next_path=next_path,
+    )
+    return HTMLResponse(
+        render_site_template(name, values),
+        status_code=status_code,
+        headers=_site_html_headers(),
+    )
+
+
+def _session_user(request: Request) -> Optional[accounts.User]:
+    cached = getattr(request.state, "klypix_user", None)
+    if cached is not None:
+        return cached
+    user = accounts.get_session_user(request.cookies.get(accounts.SESSION_COOKIE))
+    try:
+        request.state.klypix_user = user
+    except Exception:
+        pass
+    return user
+
+
+def _form_value(form: Any, key: str) -> str:
+    value = form.get(key)
+    return value if isinstance(value, str) else ""
+
+
+def _start_session(response: Any, request: Request, user: accounts.User) -> Any:
+    token = accounts.create_session(user.id)
+    accounts.mark_login(user.id)
+    accounts.set_session_cookie(response, token, accounts.request_is_https(request))
+    return response
+
+
+# Paths that stay reachable without a session when KLYPIX_LOCK_API=1.
+_PUBLIC_API_PATHS = ("/api/health",)
+
+
+@app.middleware("http")
+async def _require_session_for_public_mode(request: Request, call_next):
+    """In public mode every job endpoint and media file needs a session.
+
+    Local single-user runs leave the env var unset, so the desktop app and the
+    test suite keep their existing behaviour. Ownership is checked for signed-in
+    callers in both modes: another account's media never leaves the server.
+    """
+    path = request.url.path
+    public_mode = os.getenv("KLYPIX_LOCK_API", "").strip() in ("1", "true", "yes")
+    user = _session_user(request) if request.cookies.get(accounts.SESSION_COOKIE) else None
+    if public_mode:
+        guarded = path.startswith("/api/") or path.startswith("/output/") or path.startswith("/media-vault/")
+        if guarded and path not in _PUBLIC_API_PATHS and user is None:
+            if path.startswith("/api/"):
+                return JSONResponse(status_code=401, content={"detail": "Требуется вход в Klypix."})
+            return RedirectResponse(url="/login?next=/app", status_code=303)
+    if user is not None and _media_request_denied(path, user):
+        return JSONResponse(status_code=404, content={"detail": ITEM_NOT_FOUND})
+    return await call_next(request)
+
+
 @app.get("/", response_class=HTMLResponse)
-async def index():
+async def landing_page(request: Request):
+    values = _site_values(
+        request,
+        page_title="Klypix — ИИ-нарезка длинных видео в вертикальные клипы",
+        meta_description="ИИ-нарезка YouTube, Twitch, Reels и TikTok в вертикальные клипы 9:16. Личный кабинет, студия и медиатека.",
+    )
+    return HTMLResponse(render_site_template("landing", values), headers=_site_html_headers())
+
+
+@app.get("/register", response_class=HTMLResponse)
+async def register_page(request: Request):
+    if _session_user(request) is not None:
+        return RedirectResponse("/app", status_code=303)
+    next_path = _safe_next(request.query_params.get("next") or "/app")
+    return _auth_page(
+        request, "register", page_title="Регистрация в Klypix", next_path=next_path
+    )
+
+
+@app.post("/register", response_class=HTMLResponse)
+async def register_submit(request: Request):
+    form = await request.form()
+    email = accounts.normalize_email(_form_value(form, "email"))
+    password = _form_value(form, "password")
+    password_confirm = _form_value(form, "password_confirm")
+    next_path = _safe_next(_form_value(form, "next") or "/app")
+    error = ""
+    if not accounts.valid_email(email):
+        error = "Введите корректный адрес почты."
+    elif len(password) < 10:
+        error = "Пароль должен быть не короче 10 символов."
+    elif len(password) > 1024:
+        error = "Пароль слишком длинный."
+    elif password != password_confirm:
+        error = "Пароли не совпадают."
+    if error:
+        return _auth_page(
+            request,
+            "register",
+            page_title="Регистрация в Klypix",
+            status_code=400,
+            error=error,
+            email=email,
+            next_path=next_path,
+        )
+    try:
+        user = accounts.create_user(email, password)
+    except accounts.DuplicateUser:
+        return _auth_page(
+            request,
+            "register",
+            page_title="Регистрация в Klypix",
+            status_code=400,
+            error="Аккаунт с такой почтой уже существует.",
+            email=email,
+            next_path=next_path,
+        )
+    except ValueError:
+        return _auth_page(
+            request,
+            "register",
+            page_title="Регистрация в Klypix",
+            status_code=400,
+            error="Не удалось создать аккаунт. Проверьте почту и пароль.",
+            email=email,
+            next_path=next_path,
+        )
+    analytics.record_event(user.id, "auth", "register", {"provider": "local"})
+    response = RedirectResponse(next_path or "/app", status_code=303)
+    return _start_session(response, request, user)
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request):
+    if _session_user(request) is not None:
+        return RedirectResponse("/app", status_code=303)
+    next_path = _safe_next(request.query_params.get("next") or "/app")
+    success = "Аккаунт создан. Теперь войдите." if request.query_params.get("registered") else ""
+    return _auth_page(
+        request,
+        "login",
+        page_title="Вход в Klypix",
+        success=success,
+        next_path=next_path,
+    )
+
+
+@app.post("/login", response_class=HTMLResponse)
+async def login_submit(request: Request):
+    form = await request.form()
+    email = accounts.normalize_email(_form_value(form, "email"))
+    password = _form_value(form, "password")
+    next_path = _safe_next(_form_value(form, "next") or "/app")
+    if not accounts.valid_email(email) or not password:
+        return _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=400,
+            error="Введите почту и пароль.",
+            email=email,
+            next_path=next_path,
+        )
+    if accounts.auth_rate_limited(email):
+        return _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=429,
+            error="Слишком много неудачных попыток. Попробуйте через 15 минут.",
+            email=email,
+            next_path=next_path,
+        )
+    user = accounts.authenticate(email, password)
+    if user is None:
+        accounts.record_auth_failure(email)
+        return _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=401,
+            error="Неверная почта или пароль.",
+            email=email,
+            next_path=next_path,
+        )
+    accounts.clear_auth_failures(email)
+    analytics.record_event(user.id, "auth", "login", {"provider": "local"})
+    response = RedirectResponse(next_path or "/app", status_code=303)
+    return _start_session(response, request, user)
+
+
+@app.post("/logout")
+async def logout(request: Request):
+    user = _session_user(request)
+    token = request.cookies.get(accounts.SESSION_COOKIE)
+    accounts.delete_session(token)
+    if user is not None:
+        analytics.record_event(user.id, "auth", "logout")
+    response = RedirectResponse("/", status_code=303)
+    accounts.clear_session_cookie(response)
+    return response
+
+
+@app.get("/app", response_class=HTMLResponse)
+async def studio_page(request: Request):
+    if _session_user(request) is None:
+        return RedirectResponse("/login?next=/app", status_code=303)
     html_path = os.path.join(TEMPLATES_DIR, "index.html")
     if os.path.exists(html_path):
         with open(html_path, "r", encoding="utf-8") as f:
             content = f.read().replace("{{ASSET_VERSION}}", _asset_version())
         return HTMLResponse(content=content, headers=_html_headers())
     return HTMLResponse("<h1>Templates not found.</h1>", status_code=404)
+
+
+@app.get("/auth/google")
+async def auth_google(request: Request):
+    next_path = _safe_next(request.query_params.get("next") or "/app")
+    if not accounts.google_configured():
+        return _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=404,
+            error="Вход через Google не настроен.",
+            next_path=next_path,
+        )
+    redirect_uri = accounts.google_redirect_uri(_request_base_url(request))
+    state, cookie_value = accounts.new_oauth_state(next_path)
+    response = RedirectResponse(
+        accounts.google_authorization_url(redirect_uri, state), status_code=303
+    )
+    accounts.set_oauth_state_cookie(
+        response, cookie_value, accounts.request_is_https(request)
+    )
+    return response
+
+
+@app.get("/auth/google/callback")
+async def auth_google_callback(request: Request):
+    cookie_value = request.cookies.get(accounts.OAUTH_STATE_COOKIE)
+    state = request.query_params.get("state") or ""
+    next_path = _safe_next(accounts.checked_oauth_next(cookie_value, state) or "/app")
+    if not accounts.google_configured():
+        return _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=404,
+            error="Вход через Google не настроен.",
+            next_path=next_path,
+        )
+    if request.query_params.get("error"):
+        response = _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=400,
+            error="Вход через Google отменён.",
+            next_path=next_path,
+        )
+        accounts.clear_oauth_state_cookie(response)
+        return response
+    code = request.query_params.get("code") or ""
+    if not code or accounts.checked_oauth_next(cookie_value, state) is None:
+        response = _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=400,
+            error="Сессия входа через Google истекла. Попробуйте снова.",
+            next_path=next_path,
+        )
+        accounts.clear_oauth_state_cookie(response)
+        return response
+    redirect_uri = accounts.google_redirect_uri(_request_base_url(request))
+    try:
+        provider_id, email = await asyncio.to_thread(
+            accounts.exchange_google_code, code, redirect_uri
+        )
+        user = accounts.link_provider_user("google", provider_id, email)
+    except accounts.ProviderConflict as exc:
+        response = _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=400,
+            error=str(exc),
+            next_path=next_path,
+        )
+        accounts.clear_oauth_state_cookie(response)
+        return response
+    except accounts.ProviderError as exc:
+        response = _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=400,
+            error=str(exc),
+            next_path=next_path,
+        )
+        accounts.clear_oauth_state_cookie(response)
+        return response
+    analytics.record_event(user.id, "auth", "login", {"provider": "google"})
+    response = RedirectResponse(next_path or "/app", status_code=303)
+    accounts.clear_oauth_state_cookie(response)
+    return _start_session(response, request, user)
+
+
+@app.get("/auth/telegram")
+async def auth_telegram(request: Request):
+    if not accounts.telegram_configured():
+        return _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=404,
+            error="Вход через Telegram не настроен.",
+            next_path="/app",
+        )
+    try:
+        payload = accounts.verify_telegram_login(dict(request.query_params))
+        user = accounts.link_provider_user("telegram", payload["id"], "")
+    except (accounts.ProviderError, accounts.ProviderConflict) as exc:
+        return _auth_page(
+            request,
+            "login",
+            page_title="Вход в Klypix",
+            status_code=400,
+            error=str(exc),
+            next_path="/app",
+        )
+    analytics.record_event(user.id, "auth", "login", {"provider": "telegram"})
+    response = RedirectResponse("/app", status_code=303)
+    return _start_session(response, request, user)
+
+
+def _admin_html(user: accounts.User, data: Dict[str, Any]) -> str:
+    registration_rows = "".join(
+        f"<tr><td>{_esc(day)}</td><td>{int(count)}</td></tr>"
+        for day, count in data["registrations"]
+    )
+    event_rows = "".join(
+        f"<tr><td>{_esc(name)}</td><td>{int(count)}</td></tr>"
+        for name, count in data["top_events"]
+    ) or '<tr><td colspan="2">Пока нет событий.</td></tr>'
+    platform_labels = {
+        "youtube": "YouTube",
+        "twitch": "Twitch",
+        "tiktok": "TikTok",
+        "instagram": "Instagram",
+    }
+    platform_rows = "".join(
+        f"<tr><td>{_esc(platform_labels.get(name, name))}</td><td>{int(count)}</td></tr>"
+        for name, count in data.get("platforms", [])
+    ) or '<tr><td colspan="2">Пока нет задач.</td></tr>'
+    error_rows = ""
+    for item in data["errors"]:
+        traceback_text = str(item.get("traceback") or "")
+        if len(traceback_text) > 600:
+            traceback_text = "..." + traceback_text[-600:]
+        error_rows += (
+            f"<tr><td>{_esc(item['created_at'])}</td>"
+            f"<td>{_esc(item['method'])} {_esc(item['path'])}</td>"
+            f"<td>{_esc(item['message'])}</td>"
+            f"<td><pre>{_esc(traceback_text)}</pre></td></tr>"
+        )
+    if not error_rows:
+        error_rows = '<tr><td colspan="4">Ошибок нет.</td></tr>'
+    return f"""<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Админка Klypix</title>
+<style>
+body {{ margin: 0; padding: 24px; background: #0d1014; color: #e8ecf1;
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }}
+h1 {{ font-size: 24px; margin: 0 0 4px; }}
+h2 {{ font-size: 18px; margin: 32px 0 10px; }}
+p.muted {{ color: #a9b4c0; margin: 0 0 16px; }}
+a {{ color: #7cc4ff; }}
+table {{ width: 100%; border-collapse: collapse; background: #151a21; }}
+th, td {{ padding: 8px 10px; border-bottom: 1px solid #26303b; text-align: left; vertical-align: top; }}
+th {{ color: #a9b4c0; font-weight: 600; }}
+pre {{ margin: 0; max-width: 620px; overflow: auto; color: #ffb4b4; font-size: 12px; }}
+.stats {{ display: flex; gap: 16px; flex-wrap: wrap; }}
+.stat {{ padding: 14px 18px; background: #151a21; border: 1px solid #26303b; border-radius: 10px; }}
+.stat strong {{ display: block; font-size: 26px; }}
+form.logout {{ margin-top: 16px; }}
+button {{ padding: 8px 12px; border: 1px solid #2c3845; border-radius: 8px;
+          background: #151a21; color: #e8ecf1; cursor: pointer; }}
+</style></head><body>
+<h1>Админка Klypix</h1>
+<p class="muted">Вы вошли как {_esc(user.email)} · <a href="/app">Студия</a></p>
+<p class="muted">{_esc(object_storage.explain())}</p>
+<div class="stats">
+  <div class="stat"><strong>{int(data['total_users'])}</strong>Всего пользователей</div>
+  <div class="stat"><strong>{int(data['active_7d'])}</strong>Активны за 7 дней</div>
+</div>
+<h2>Регистрации по дням (14 дней)</h2>
+<table><thead><tr><th>День</th><th>Регистраций</th></tr></thead>
+<tbody>{registration_rows}</tbody></table>
+<h2>Топ событий за 7 дней</h2>
+<table><thead><tr><th>Событие</th><th>Раз</th></tr></thead>
+<tbody>{event_rows}</tbody></table>
+<h2>Задачи по площадкам за 7 дней</h2>
+<table><thead><tr><th>Площадка</th><th>Задач</th></tr></thead>
+<tbody>{platform_rows}</tbody></table>
+<h2>Последние ошибки</h2>
+<table><thead><tr><th>Когда</th><th>Запрос</th><th>Сообщение</th><th>Трейс</th></tr></thead>
+<tbody>{error_rows}</tbody></table>
+<form class="logout" method="post" action="/logout"><button type="submit">Выйти</button></form>
+</body></html>"""
+
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_page(request: Request):
+    user = _session_user(request)
+    if user is None:
+        return RedirectResponse("/login?next=/admin", status_code=303)
+    if not accounts.user_is_admin(user):
+        return HTMLResponse(
+            "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
+            "<title>Доступ запрещён</title><h1>Доступ запрещён</h1>"
+            "<p>Эта страница доступна только администратору.</p>",
+            status_code=403,
+            headers=_site_html_headers(),
+        )
+    data = analytics.dashboard()
+    return HTMLResponse(_admin_html(user, data), headers=_site_html_headers())
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """Render the site 404 page, but keep JSON semantics for API clients."""
+    if exc.status_code == 404:
+        if request.url.path.startswith("/api/"):
+            return JSONResponse(
+                {"detail": exc.detail or "Not Found"},
+                status_code=404,
+                headers=exc.headers,
+            )
+        values = _site_values(
+            request,
+            page_title="Страница не найдена — Klypix",
+            next_path="/app",
+        )
+        return HTMLResponse(
+            render_site_template("404", values),
+            status_code=404,
+            headers=_site_html_headers(),
+        )
+    return JSONResponse(
+        {"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers
+    )
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception):
+    """Record the failure for /admin and still answer with a normal 500."""
+    try:
+        user = _session_user(request)
+        user_id = user.id if user is not None else None
+    except Exception:  # pragma: no cover - analytics must never mask the original error
+        user_id = None
+    analytics.record_error(
+        user_id,
+        request.url.path,
+        request.method,
+        f"{type(exc).__name__}: {exc}",
+        traceback.format_exc(),
+    )
+    logger.error(
+        "Unhandled error on %s %s",
+        request.method,
+        request.url.path,
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
+    return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 
 
 @app.get("/guide")
@@ -1498,7 +2408,7 @@ async def api_info(req: InfoRequest):
     # 2. Extract full info with yt-dlp asynchronously if duration is still missing
     def _extract_ydl():
         opts = get_ytdl_base_opts({"skip_download": True, "noplaylist": True})
-        opts["socket_timeout"] = 10 if platform in ("tiktok", "instagram") else 6
+        opts["socket_timeout"] = 10 if platform in ("tiktok", "instagram", "twitch") else 6
         if platform == "tiktok":
             opts["http_headers"] = _TIKTOK_BROWSER_HEADERS
         with create_youtube_dl(opts) as ydl:
@@ -1506,10 +2416,10 @@ async def api_info(req: InfoRequest):
 
     try:
         ydl_task = asyncio.to_thread(_extract_ydl)
-        timeout_sec = 12.0 if platform in ("tiktok", "instagram") else 8.0
+        timeout_sec = 12.0 if platform in ("tiktok", "instagram") else (18.0 if platform == "twitch" else 8.0)
         info = await asyncio.wait_for(ydl_task, timeout=timeout_sec)
         dur = info.get("duration") or fast_duration or 0
-        default_channel = "TikTok" if platform == "tiktok" else ("Instagram" if platform == "instagram" else "YouTube")
+        default_channel = {"tiktok": "TikTok", "instagram": "Instagram", "twitch": "Twitch"}.get(platform, "YouTube")
         return {
             "title": info.get("title") or fast_title or "Video",
             "duration": dur,
@@ -1519,7 +2429,7 @@ async def api_info(req: InfoRequest):
         }
     except Exception as e:
         if fast_title:
-            default_channel = "TikTok" if platform == "tiktok" else ("Instagram" if platform == "instagram" else "YouTube")
+            default_channel = {"tiktok": "TikTok", "instagram": "Instagram", "twitch": "Twitch"}.get(platform, "YouTube")
             return {
                 "title": fast_title,
                 "duration": fast_duration,
@@ -1533,8 +2443,8 @@ async def api_info(req: InfoRequest):
             # Instagram/TikTok links are short-lived; an empty response usually means
             # the signed URL expired, not that the app is broken.
             warning = (
-                "This link cannot be read anymore. Instagram and TikTok links expire, "
-                "so copy a fresh link from the app and try again."
+                "This link cannot be read anymore. Instagram and TikTok links expire and "
+                "Twitch VODs can be removed, so copy a fresh link and try again."
             )
         else:
             warning = friendly_error_message(e)
@@ -1649,6 +2559,7 @@ def _save_single_media_to_vault(
     prefix: str = "",
     custom_title: Optional[str] = None,
     extra_meta: Optional[Dict] = None,
+    user_id: Optional[int] = None,
 ) -> Optional[Dict]:
     if not file_path or not os.path.exists(file_path):
         raise FileNotFoundError(f"Media file is missing: {file_path}")
@@ -1683,6 +2594,8 @@ def _save_single_media_to_vault(
             "action": action,
             "file_size": os.path.getsize(vault_file_path),
         }
+        if user_id is not None:
+            vault_item["user_id"] = int(user_id)
         if extra_meta:
             vault_item.update(extra_meta)
 
@@ -1703,28 +2616,75 @@ def _save_project_to_vault(
     channel: Optional[str] = None,
     transcribe_provider: Optional[str] = None,
     aspect_ratio: Optional[str] = None,
+    user_id: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Save all generated media files for a workspace into its dedicated folder,
     and persist project metadata with file list in meta.json.
     If workspace already exists, append new files to it without creating duplicates.
+    The project belongs to ``user_id``; a workspace with the same name that another
+    account already owns gets a numbered folder instead of receiving these files.
     """
     if not files_to_save:
         return None
     try:
+        owner = _record_user_id(user_id)
         ws_name = (workspace_name or "Workspace 01").strip()
         
-        # Check if an existing project with this name already exists in vault
+        # Check if an existing project with this name and owner already exists in vault
         all_existing_projects = list_vault_projects()
+
+        def _same_project(project: Dict[str, Any], name: str) -> bool:
+            return (
+                (project.get("workspace_name") or "").strip().lower() == name.lower()
+                and _record_user_id(project.get("user_id")) == owner
+            )
+
         matched_proj = next(
-            (p for p in all_existing_projects if (p.get("workspace_name") or "").strip().lower() == ws_name.lower()),
+            (p for p in all_existing_projects if _same_project(p, ws_name)),
             None
         )
         
         if matched_proj and matched_proj.get("folder_path") and os.path.exists(matched_proj.get("folder_path")):
             target_vault_dir = matched_proj["folder_path"]
         else:
-            target_vault_dir = get_workspace_folder(action, ws_name)
+            def _folder_free(folder: str) -> bool:
+                folder_abs = os.path.abspath(folder)
+                return not any(
+                    isinstance(p.get("folder_path"), str)
+                    and p.get("folder_path")
+                    and os.path.abspath(p["folder_path"]) == folder_abs
+                    and _record_user_id(p.get("user_id")) != owner
+                    for p in all_existing_projects
+                )
+
+            candidate_name = ws_name
+            target_vault_dir = get_workspace_folder(action, candidate_name)
+            suffix = 2
+            while not _folder_free(target_vault_dir):
+                candidate_name = f"{ws_name} ({suffix})"
+                target_vault_dir = get_workspace_folder(action, candidate_name)
+                suffix += 1
+                if suffix > 999:
+                    raise ValueError("Too many workspaces with this name")
+            ws_name = candidate_name
+            # Reuse the account's own project even when its name already grew a suffix.
+            target_abs = os.path.abspath(target_vault_dir)
+            matched_proj = next(
+                (
+                    p for p in all_existing_projects
+                    if isinstance(p.get("folder_path"), str)
+                    and p.get("folder_path")
+                    and os.path.abspath(p["folder_path"]) == target_abs
+                    and _record_user_id(p.get("user_id")) == owner
+                ),
+                None
+            )
+            if matched_proj is None:
+                matched_proj = next(
+                    (p for p in all_existing_projects if _same_project(p, ws_name)),
+                    None
+                )
 
         storage_root_path = get_storage_root()
         # folder_path comes from meta.json, which may be stale or edited by hand.
@@ -1758,6 +2718,8 @@ def _save_project_to_vault(
                     "platform": platform,
                     "action": action,
                 }
+                if owner is not None:
+                    file_record["user_id"] = owner
                 for extra_k in ["score", "caption", "start_time", "end_time", "quality", "aspect_ratio", "thumbnail"]:
                     if extra_k in item and item[extra_k] not in (None, ""):
                         file_record[extra_k] = item[extra_k]
@@ -1816,6 +2778,12 @@ def _save_project_to_vault(
                     combined_files[idx] = sf
             existing_record["files"] = combined_files
             existing_record["updated_at"] = time.time()
+            existing_record["user_id"] = owner
+            if owner is not None:
+                # Files appended before ownership existed belong to the project owner too.
+                for stored_file in combined_files:
+                    if isinstance(stored_file, dict):
+                        stored_file.setdefault("user_id", owner)
             if ws_name:
                 existing_record["workspace_name"] = ws_name
             if not existing_record.get("source_title") and source_title:
@@ -1843,6 +2811,7 @@ def _save_project_to_vault(
                 "created_at": time.time(),
                 "folder_path": os.path.abspath(target_vault_dir),
                 "files": saved_files,
+                "user_id": owner,
             }
 
         save_project_metadata(target_vault_dir, project_record)
@@ -1856,6 +2825,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
     if is_youtube_short_url(req.url) and req.aspect_ratio != "original":
         req = req.model_copy(update={"aspect_ratio": "original"})
     cancel_event = job_cancel_events.get(job_id)
+    job_user_id = _job_owner(job_id)
 
     def _cancelled() -> bool:
         return bool(cancel_event and cancel_event.is_set()) or bool(jobs.get(job_id, {}).get("cancelled"))
@@ -1891,6 +2861,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
         "type_yt_video", "type_yt_short",
         "type_ig_reels", "ig_reels",
         "type_tt_video", "tt_video",
+        "type_twitch_video", "twitch_video",
     )
     finished_pct = (
         70.0 if needs_conversion
@@ -2051,6 +3022,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     channel=result.get("channel") if isinstance(result, dict) else None,
                     transcribe_provider=result.get("transcribe_provider") if isinstance(result, dict) else None,
                     aspect_ratio=req.aspect_ratio,
+                    user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
@@ -2117,6 +3089,64 @@ def _worker_process(job_id: str, req: ProcessRequest):
                         # it was rendered at without guessing from the pixels.
                         "aspect_ratio": req.aspect_ratio,
                     }],
+                    user_id=job_user_id,
+                )
+                if saved_proj:
+                    jobs[job_id]["project_id"] = saved_proj.get("project_id")
+                    jobs[job_id]["workspace_name"] = saved_proj.get("workspace_name")
+                jobs[job_id]["logs"].append(f"Saved to Workspace ({ws_name}).")
+            except Exception as v_err:
+                print(f"[Vault Error] {v_err}", flush=True)
+                jobs[job_id]["logs"].append(f"Workspace warning: {v_err}")
+
+            if not _cancelled():
+                jobs[job_id]["status"] = "completed"
+                jobs[job_id]["stage"] = "done"
+                jobs[job_id]["progress"] = 100.0
+
+        elif action in ("type_twitch_video", "twitch_video"):
+            if jobs.get(job_id, {}).get("cancelled"):
+                return
+            jobs[job_id]["stage"] = "downloading"
+            jobs[job_id]["logs"].append(f"Downloading Twitch video ({req.quality}p)...")
+
+            file_path = download_twitch_video(
+                url,
+                job_output_dir,
+                req.quality,
+                progress_hook=progress_hook,
+                log=jobs[job_id]["logs"].append,
+            )
+            if jobs.get(job_id, {}).get("cancelled"):
+                return
+            filename = os.path.basename(file_path)
+
+            jobs[job_id]["results"] = [{
+                "type": "video",
+                "title": filename,
+                "url": f"/output/{job_id}/{filename}",
+                "filename": filename,
+                "download_url": f"/api/download-file/{job_id}/{filename}",
+            }]
+
+            jobs[job_id]["stage"] = "saving"
+            jobs[job_id]["progress"] = 95.0
+
+            # Register to Media Vault
+            try:
+                saved_proj = _save_project_to_vault(
+                    workspace_name=ws_name,
+                    action=action,
+                    platform="twitch",
+                    source_title=filename,
+                    source_url=url,
+                    files_to_save=[{
+                        "file_path": file_path,
+                        "title": filename,
+                        "type": "video",
+                        "quality": req.quality,
+                    }],
+                    user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
@@ -2161,6 +3191,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     platform="instagram",
                     source_title=filename,
                     files_to_save=[{"file_path": file_path, "title": filename, "type": "video"}],
+                    user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
@@ -2205,6 +3236,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     platform="tiktok",
                     source_title=filename,
                     files_to_save=[{"file_path": file_path, "title": filename, "type": "video"}],
+                    user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
@@ -2281,6 +3313,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
                         "thumbnail_path": cover_path,
                         "thumbnail": cover_url,
                     }],
+                    user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
@@ -2420,6 +3453,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     channel=channel,
                     aspect_ratio=req.aspect_ratio,
                     files_to_save=files_to_save,
+                    user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
@@ -2498,7 +3532,7 @@ def _missing_ai_clip_api_keys() -> Optional[str]:
 
 
 @app.post("/api/process")
-async def api_process(req: ProcessRequest, background_tasks: BackgroundTasks):
+async def api_process(req: ProcessRequest, background_tasks: BackgroundTasks, request: Request):
     problem = external_url_problem(req.url)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
@@ -2526,10 +3560,25 @@ async def api_process(req: ProcessRequest, background_tasks: BackgroundTasks):
             if end_s <= start_s:
                 raise HTTPException(status_code=400, detail="End time must be after start time")
 
+    # The quota applies only to signed-in users (public mode); local single-user
+    # runs stay anonymous and unchanged. reservation records today's task start.
+    user = _session_user(request)
+    if user is not None:
+        try:
+            limits.reserve_task(user.id, req.action, platform=detect_platform(req.url))
+        except limits.QuotaExceeded as exc:
+            limits.record_refusal(user.id, exc.limit)
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"X-Luna-Error-Code": "DAILY_QUOTA_EXCEEDED"},
+            )
+
     _prune_old_jobs(50)
     job_id = str(uuid.uuid4())[:8]
     jobs[job_id] = {
         "id": job_id,
+        "user_id": user.id if user is not None else None,
         "url": req.url.strip(),
         "action": req.action,
         "quality": req.quality,
@@ -2561,10 +3610,11 @@ def _retryable(job_id: str) -> bool:
 
 
 @app.post("/api/retry/{job_id}")
-async def api_retry(job_id: str, background_tasks: BackgroundTasks):
+async def api_retry(job_id: str, background_tasks: BackgroundTasks, request: Request):
     """Run a failed job again in its own folder, so finished or partial downloads are reused."""
-    if job_id not in jobs:
-        raise HTTPException(status_code=404, detail="Job not found")
+    job = _visible_job(job_id, _session_user(request))
+    if job is None:
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
     if not _retryable(job_id):
         raise HTTPException(status_code=409, detail="Only a failed job can be retried")
     try:
@@ -2576,6 +3626,9 @@ async def api_retry(job_id: str, background_tasks: BackgroundTasks):
         raise HTTPException(status_code=400, detail=problem)
     req = _enforce_youtube_short_policy(req)
 
+    # Retrying never transfers ownership: the job stays with the account that
+    # created it, including a legacy owner-None job.
+    jobs[job_id]["user_id"] = _job_owner(job_id)
     jobs[job_id].update(
         quality=req.quality,
         status="queued", stage="queued", stage_detail="", progress=0.0,
@@ -2589,19 +3642,28 @@ async def api_retry(job_id: str, background_tasks: BackgroundTasks):
 
 
 @app.get("/api/status/{job_id}")
-async def api_status(job_id: str):
-    job = jobs.get(job_id)
+async def api_status(job_id: str, request: Request):
+    job = _visible_job(job_id, _session_user(request))
     if job is None:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
     # The worker thread mutates this dict continuously; copy before serializing.
-    return {**copy.deepcopy(job), "retryable": _retryable(job_id)}
+    payload = copy.deepcopy(job)
+    payload.pop("user_id", None)
+    return {**payload, "retryable": _retryable(job_id)}
 
 
 @app.get("/api/download-file/{job_id}/{filename}")
-async def api_download_file(job_id: str, filename: str):
+async def api_download_file(job_id: str, filename: str, request: Request):
+    job = jobs.get(job_id)
+    # An unknown job id keeps the old behaviour: the file path check decides. A known
+    # job that belongs to someone else is denied without confirming it exists.
+    if job is not None and not _owner_visible(
+        _record_user_id(job.get("user_id")), _session_user(request)
+    ):
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
     file_path = _safe_output_file(job_id, filename)
     if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
 
     # FileResponse already builds an RFC 5987 filename; the manual header we used to
     # add crashed with UnicodeEncodeError for any emoji/CJK title.
@@ -2613,8 +3675,13 @@ async def api_download_file(job_id: str, filename: str):
 
 
 @app.get("/api/download-zip/{job_id}")
-async def api_download_zip(job_id: str, background_tasks: BackgroundTasks):
-    if job_id not in jobs or jobs[job_id].get("status") != "completed":
+async def api_download_zip(job_id: str, background_tasks: BackgroundTasks, request: Request):
+    job = jobs.get(job_id)
+    if job is not None and not _owner_visible(
+        _record_user_id(job.get("user_id")), _session_user(request)
+    ):
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
+    if job is None or job.get("status") != "completed":
         raise HTTPException(status_code=400, detail="Job is not complete or was not found")
 
     _safe_output_job_dir(job_id)
@@ -2639,10 +3706,10 @@ async def api_download_zip(job_id: str, background_tasks: BackgroundTasks):
 
 
 @app.post("/api/cancel/{job_id}")
-async def api_cancel(job_id: str):
-    job = jobs.get(job_id)
+async def api_cancel(job_id: str, request: Request):
+    job = _visible_job(job_id, _session_user(request))
     if job is None:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
     if job.get("status") in ("completed", "failed", "cancelled"):
         # Cancelling a finished job used to delete its output folder, so every
@@ -2663,18 +3730,22 @@ async def api_cancel(job_id: str):
 
 # Media vault routes
 @app.get("/api/vault")
-async def api_get_vault():
+async def api_get_vault(request: Request):
     # Full-tree walks are blocking; keep them off the event loop.
+    user = _session_user(request)
     items = await asyncio.to_thread(list_vault_items)
+    items = [_without_owner(item) for item in items if _item_visible(item, user)]
     stats = await asyncio.to_thread(get_storage_stats)
     return {"items": items, "stats": stats}
 
 
 @app.get("/api/vault/projects")
-async def api_get_vault_projects():
+async def api_get_vault_projects(request: Request):
+    user = _session_user(request)
     projects = await asyncio.to_thread(list_vault_projects)
+    projects = [_without_owner(project) for project in projects if _project_visible(project, user)]
     stats = await asyncio.to_thread(get_storage_stats)
-    next_index = await asyncio.to_thread(get_next_workspace_index)
+    next_index = await asyncio.to_thread(get_next_workspace_index, projects)
     return {
         "projects": projects,
         "stats": stats,
@@ -2682,22 +3753,42 @@ async def api_get_vault_projects():
     }
 
 
+def _project_access(project_id: str, user: Optional[accounts.User]) -> Dict[str, Any]:
+    """The project when the caller may touch it; otherwise the 404 from the caller's view."""
+    project = _find_vault_project(project_id)
+    if project is None or not _project_visible(project, user):
+        raise HTTPException(status_code=404, detail=PROJECT_NOT_FOUND)
+    return project
+
+
+def _item_access(item_id: str, user: Optional[accounts.User]) -> Dict[str, Any]:
+    item = _find_vault_item(item_id)
+    if item is None or not _item_visible(item, user):
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
+    return item
+
+
 @app.patch("/api/vault/project/{project_id}/rename")
-async def api_rename_vault_project(project_id: str, req: RenameProjectRequest):
-    if await asyncio.to_thread(workspace_name_taken, req.new_name, project_id):
+async def api_rename_vault_project(project_id: str, req: RenameProjectRequest, request: Request):
+    user = _session_user(request)
+    await asyncio.to_thread(_project_access, project_id, user)
+    visible_projects = await asyncio.to_thread(list_vault_projects)
+    visible_projects = [p for p in visible_projects if _project_visible(p, user)]
+    if await asyncio.to_thread(workspace_name_taken, req.new_name, project_id, visible_projects):
         raise HTTPException(status_code=409, detail="Another workspace already uses that name")
     success = await asyncio.to_thread(rename_vault_project, project_id, req.new_name)
     if not success:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail=PROJECT_NOT_FOUND)
     return {"status": "renamed", "project_id": project_id, "new_name": req.new_name}
 
 
 @app.patch("/api/vault/item/{item_id}/rename")
-async def api_rename_vault_item(item_id: str, req: RenameProjectRequest):
+async def api_rename_vault_item(item_id: str, req: RenameProjectRequest, request: Request):
+    await asyncio.to_thread(_item_access, item_id, _session_user(request))
     result = await asyncio.to_thread(rename_vault_item, item_id, req.new_name, req.title_only)
     status = result.get("status")
     if status == "not_found":
-        raise HTTPException(status_code=404, detail="Media item not found")
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
     if status == "invalid":
         raise HTTPException(status_code=400, detail="Invalid filename")
     if status == "conflict":
@@ -2708,20 +3799,22 @@ async def api_rename_vault_item(item_id: str, req: RenameProjectRequest):
 
 
 @app.delete("/api/vault/project/{project_id}")
-async def api_delete_vault_project(project_id: str):
+async def api_delete_vault_project(project_id: str, request: Request):
+    await asyncio.to_thread(_project_access, project_id, _session_user(request))
     result = await asyncio.to_thread(delete_vault_project, project_id)
     if result == "not_found":
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail=PROJECT_NOT_FOUND)
     if result == "locked":
         raise HTTPException(status_code=409, detail="Some files are open elsewhere. Close them and try again.")
     return {"status": "deleted", "project_id": project_id}
 
 
 @app.delete("/api/vault/{item_id}")
-async def api_delete_vault(item_id: str):
+async def api_delete_vault(item_id: str, request: Request):
+    await asyncio.to_thread(_item_access, item_id, _session_user(request))
     result = await asyncio.to_thread(delete_vault_item, item_id)
     if result == "not_found":
-        raise HTTPException(status_code=404, detail="Item not found in Workspace")
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
     if result == "locked":
         raise HTTPException(status_code=409, detail="The file is open elsewhere. Close it and try again.")
     return {"status": "deleted", "item_id": item_id}
@@ -2792,12 +3885,18 @@ def _open_windows_explorer(args: List[str], target_hint: str = "") -> None:
 
 
 @app.post("/api/vault/open-file")
-async def api_vault_open_file(req: OpenFileRequest):
+async def api_vault_open_file(req: OpenFileRequest, request: Request):
     norm_path = os.path.abspath(os.path.normpath(req.file_path))
     if not os.path.exists(norm_path):
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
     if not _path_is_inside(norm_path, [get_storage_root(), OUTPUT_DIR]):
         raise HTTPException(status_code=400, detail="File is outside Workspace")
+    user = _session_user(request)
+    if _output_path_denied(norm_path, user):
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
+    owner = await asyncio.to_thread(_vault_path_owner, norm_path)
+    if owner is not _MISSING and not _owner_visible(owner, user):
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
 
     if sys.platform == "win32":
         try:
@@ -2809,7 +3908,7 @@ async def api_vault_open_file(req: OpenFileRequest):
 
 
 @app.post("/api/vault/open-folder")
-async def api_vault_open_folder(payload: Optional[Dict[str, Any]] = None):
+async def api_vault_open_folder(request: Request, payload: Optional[Dict[str, Any]] = None):
     folder_to_open = None
     if payload and isinstance(payload, dict):
         folder_to_open = payload.get("folder")
@@ -2819,6 +3918,12 @@ async def api_vault_open_folder(payload: Optional[Dict[str, Any]] = None):
     folder_to_open = os.path.abspath(os.path.normpath(str(folder_to_open).strip()))
     if not _path_is_inside(folder_to_open, [get_storage_root(), OUTPUT_DIR]):
         raise HTTPException(status_code=400, detail="Folder is outside Workspace")
+    user = _session_user(request)
+    if _output_path_denied(folder_to_open, user):
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
+    owner = await asyncio.to_thread(_vault_path_owner, folder_to_open)
+    if owner is not _MISSING and not _owner_visible(owner, user):
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
     os.makedirs(folder_to_open, exist_ok=True)
 
     try:
@@ -3400,7 +4505,7 @@ async def api_apply_update(req: ApplyUpdateRequest = ApplyUpdateRequest()):
                     _update_state.update({
                         "status": "restarting",
                         "stage": "restarting",
-                        "message": "Перезапускаем Luna...",
+                        "message": "Перезапускаем Klypix...",
                         "error": None,
                         "updated_sha": res.get("updated_sha", ""),
                         "updated_short_sha": res.get("updated_short_sha", ""),

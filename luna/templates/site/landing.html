@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ru" data-zcode-design>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{page_title}}</title>
+  <meta name="description" content="{{meta_description}}">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="icon" type="image/svg+xml" href="/assets/site/klypix-favicon.svg">
+  <link rel="stylesheet" href="/assets/fonts/medeo.css?v={{asset_version}}">
+  <style>
+    /* Klypix · лендинг «Ссылка»: герой — поле ссылки, вход появляется после неё. */
+    :root{
+      --bg:#0a0a0a;--surface:#121214;--surface-2:#1a1a1d;
+      --fg:#ededed;--fg-soft:#c8c6c0;--fg-muted:#9b9a95;
+      --line:rgba(244,241,234,.1);--line-strong:rgba(244,241,234,.44);
+      --accent:#ff6b54;--accent-ink:#0a0a0a;--accent-soft:rgba(255,107,84,.2);
+      --danger:#ffb4ab;--light:#f4f1ea;--on-light:#0a0a0a;
+      --font:"Medeo Sans","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+      --mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace;
+      --fs-display:clamp(38px,5vw,60px);--fs-h2:clamp(27px,3vw,36px);--fs-h3:21px;--fs-lead:20px;--fs-body:16px;--fs-btn:15px;--fs-small:14px;--fs-caption:12px;
+      --wrap:1160px;--gutter:24px;--section:clamp(64px,8vw,104px);
+      --radius:12px;--radius-lg:20px;--radius-pill:999px;
+      --dur-fast:120ms;--dur:200ms;--ease:cubic-bezier(.2,0,0,1);
+    }
+
+    *,*::before,*::after{box-sizing:border-box}
+    html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;color-scheme:dark}
+    body{margin:0;background:var(--bg);color:var(--fg);font:400 var(--fs-body)/1.6 var(--font);-webkit-font-smoothing:antialiased;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    img{display:block;max-width:100%;height:auto}
+    h1,h2,h3,p,ul,ol,figure{margin:0}
+    ul,ol{padding:0;list-style:none}
+    a{color:inherit}
+    button,input{font:inherit;color:inherit}
+    button{cursor:pointer}
+    ::selection{background:var(--accent);color:var(--accent-ink)}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+    .wrap{max-width:calc(var(--wrap) + 2*var(--gutter));margin:0 auto;padding:0 var(--gutter)}
+    .wrap.wrap{padding-left:var(--gutter);padding-right:var(--gutter)}
+    .mono{font-family:var(--mono);font-size:var(--fs-caption);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+    .skip{position:fixed;left:16px;top:0;z-index:10;margin-top:12px;padding:10px 16px;border-radius:8px;background:var(--light);color:var(--on-light);font-weight:500;text-decoration:none;transform:translateY(-200%);transition:transform var(--dur-fast) var(--ease)}
+    .skip:focus{transform:none}
+    [id]{scroll-margin-top:24px}
+
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 20px;border:1px solid transparent;border-radius:var(--radius-pill);font-size:var(--fs-btn);font-weight:500;letter-spacing:.02em;line-height:1;text-decoration:none;white-space:nowrap;transition:background-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease)}
+    .btn:active{transform:translateY(1px)}
+    .btn svg{flex:none;width:18px;height:18px}
+    .btn-primary{background:var(--accent);color:var(--accent-ink)}
+    .btn-primary:hover{background:#ff8370}
+    .btn-light{background:var(--light);color:var(--on-light)}
+    .btn-light:hover{background:#fbf9f5}
+    .btn-ghost{background:transparent;border-color:var(--line-strong);color:var(--fg)}
+    .btn-ghost:hover{background:var(--surface-2)}
+    .btn-sm{min-height:40px;padding:0 18px;font-size:var(--fs-small)}
+
+    .top{border-bottom:1px solid var(--line)}
+    .top__in{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:64px}
+    .logo{display:inline-flex;flex:none}
+    .logo img{height:28px;width:auto}
+    .top__nav{display:flex;align-items:center;gap:28px;margin-left:auto}
+    .top__links{display:flex;gap:28px}
+    .top__nav a{font-size:var(--fs-small);font-weight:500;letter-spacing:.02em;text-decoration:none;color:var(--fg-soft);transition:color var(--dur-fast) var(--ease)}
+    .top__nav a:hover{color:var(--fg)}
+    .top__nav a.btn-light,.top__nav a.btn-light:hover{color:var(--on-light)}
+    .top__cta{display:flex;align-items:center;gap:8px}
+
+    /* мобильное меню */
+    .mobmenu{position:relative;display:none}
+    .top__nav{margin-left:auto}
+    .mobmenu summary{display:grid;place-items:center;width:44px;height:44px;list-style:none;cursor:pointer;border:1px solid var(--line-strong);border-radius:var(--radius-pill);color:var(--fg);transition:background-color var(--dur-fast) var(--ease)}
+    .mobmenu summary::-webkit-details-marker{display:none}
+    .mobmenu summary:hover{background:var(--surface-2)}
+    .mobmenu summary svg{width:20px;height:20px}
+    .mobmenu__nav{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:230px;padding:8px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);overscroll-behavior:contain}
+    .mobmenu__nav a{display:block;padding:12px 14px;border-radius:8px;font-size:var(--fs-small);font-weight:500;letter-spacing:.02em;text-decoration:none;color:var(--fg-soft);transition:background-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+    .mobmenu__nav a:hover{background:var(--surface-2);color:var(--fg)}
+
+    .hero{padding:clamp(48px,7vw,88px) 0 clamp(40px,5vw,64px);text-align:center}
+    .hero h1{max-width:14ch;margin:0 auto;font-size:var(--fs-display);line-height:1.04;letter-spacing:-.025em;font-weight:600;text-wrap:balance}
+    .hero__lead{max-width:36em;margin:20px auto 0;font-size:var(--fs-lead);line-height:1.5;color:var(--fg-soft);text-wrap:pretty}
+    .linkbar{display:flex;gap:8px;max-width:760px;margin:28px auto 0;padding:8px;background:var(--surface);border:1px solid var(--line-strong);border-radius:20px;text-align:left;transition:border-color var(--dur-fast) var(--ease)}
+    .linkbar:focus-within{border-color:var(--fg)}
+    .linkbar.is-invalid{border-color:var(--danger)}
+    .linkbar input{flex:1;min-width:0;min-height:46px;padding:0 12px 0 16px;border:0;background:transparent;font-size:var(--fs-body);outline:none}
+    .linkbar input:focus-visible{outline:none}
+    .linkbar input::placeholder{color:var(--fg-muted)}
+    .form-error{max-width:760px;margin:12px auto 0;padding:0 12px;font-size:var(--fs-small);text-align:left;color:var(--danger)}
+    .hero__try{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px;margin:16px auto 0;font-size:var(--fs-small);color:var(--fg-muted)}
+    .chip{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-pill);background:transparent;color:var(--fg-soft);font-size:var(--fs-small);font-weight:500;letter-spacing:.02em;transition:border-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+    .chip:hover{border-color:var(--line-strong);color:var(--fg)}
+
+    .gate{max-width:760px;margin:20px auto 0;padding:28px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);text-align:left;opacity:0;transform:translateY(8px);transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
+    .gate.is-open{opacity:1;transform:none}
+    .gate[hidden]{display:none}
+    .gate__title{margin-top:0;font-size:var(--fs-h3);line-height:1.3;letter-spacing:-.01em;font-weight:600}
+    .gate__title:focus{outline:none}
+    .gate__note{margin-top:6px;font-size:var(--fs-small);color:var(--fg-soft)}
+    .auth{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+    .auth-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:12px}
+    .auth-form[hidden]{display:none}
+    .field label{display:block;margin-bottom:6px;font-size:var(--fs-small);font-weight:500;letter-spacing:.02em;color:var(--fg-soft)}
+    .field input{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--bg);color:var(--fg)}
+    .field-hint{grid-column:1/-1;font-size:var(--fs-small);color:var(--fg-muted)}
+    .auth .provider-list{display:contents}
+    .auth .provider-button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:1px solid var(--line-strong);border-radius:var(--radius-pill);font-size:var(--fs-btn);font-weight:500;letter-spacing:.02em;color:var(--fg);text-decoration:none;transition:background-color var(--dur-fast) var(--ease)}
+    .auth .provider-button:hover{background:var(--surface-2)}
+    .auth .provider-telegram-wrap{display:inline-flex;align-items:center}
+    .auth-status{min-height:1.6em;margin-top:12px;font-size:var(--fs-small);line-height:1.5;color:var(--fg-soft)}
+    .auth-status:empty{display:none}
+
+    .sec{padding:var(--section) 0;border-top:1px solid var(--line)}
+    .sec__head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px 48px;align-items:end;margin-bottom:40px}
+    .sec h2{font-size:var(--fs-h2);line-height:1.1;letter-spacing:-.02em;font-weight:600;text-wrap:balance}
+    .sec__lead{max-width:38em;justify-self:end;color:var(--fg-soft);text-wrap:pretty}
+
+    .result{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"src moments" "strip strip" "clips clips" "cap cap";gap:24px 36px;align-items:center;padding:28px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface)}
+    .result__src{grid-area:src;min-width:0}
+    .src__frame{position:relative;overflow:hidden;border-radius:var(--radius);background:var(--surface-2)}
+    .src__frame img{width:100%;height:auto}
+    .src__time{position:absolute;top:10px;left:10px;padding:2px 7px;border-radius:6px;background:rgba(10,10,10,.76);color:var(--fg)}
+    .result__label{margin-top:12px;color:var(--fg-muted)}
+    .moments{grid-area:moments;display:grid;align-content:center}
+    .moments li{display:grid;grid-template-columns:60px minmax(0,1fr);gap:16px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line);font-weight:500;line-height:1.4}
+    .moments li:first-child{border-top:0}
+    .moments .mono{color:var(--fg)}
+    .strip{grid-area:strip;min-width:0;overflow-x:auto}
+    .strip__in{min-width:640px}
+    .strip__thumbs{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+    .strip__thumbs img{width:100%;height:auto;border-radius:3px}
+    .strip__head{position:absolute;top:-6px;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:var(--fg)}
+    .strip__head .mono{position:absolute;top:8px;left:8px;padding:2px 7px;border-radius:6px;background:rgba(10,10,10,.84);color:var(--fg);white-space:nowrap}
+    .strip__ruler{position:relative;height:30px;margin-top:6px;border-top:1px solid var(--line-strong)}
+    .strip__tick{position:absolute;top:0;left:var(--x);width:0}
+    .strip__tick::before{content:"";position:absolute;top:-6px;left:-1px;width:2px;height:11px;border-radius:1px;background:var(--accent)}
+    .strip__tick .mono{position:absolute;top:7px;left:0;transform:translateX(-50%);white-space:nowrap;color:var(--fg-soft)}
+    .clips{grid-area:clips;display:flex;justify-content:center;gap:12px}
+    .clip{position:relative;width:clamp(104px,12.5vw,156px);aspect-ratio:9/16;border-radius:var(--radius);overflow:hidden;background:var(--surface-2)}
+    .clip img{width:100%;height:100%;object-fit:cover}
+    .clip__time{position:absolute;top:8px;left:8px;padding:2px 7px;border-radius:6px;background:rgba(10,10,10,.76);color:var(--fg)}
+    .clip__bar{position:absolute;right:8px;bottom:8px;left:8px;height:2px;border-radius:2px;background:rgba(244,241,234,.28)}
+    .clip__bar i{display:block;width:var(--p);height:100%;border-radius:2px;background:var(--accent)}
+    .result figcaption{grid-area:cap;padding-top:20px;border-top:1px solid var(--line);font-size:var(--fs-small);color:var(--fg-muted);text-wrap:pretty}
+
+    .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+    .step{padding:24px 28px 0 0}
+    .step + .step{padding-left:28px;border-left:1px solid var(--line)}
+    .step__n{display:block;color:var(--fg-muted)}
+    .step h3{margin-top:14px;font-size:var(--fs-h3);line-height:1.25;letter-spacing:-.01em;font-weight:600}
+    .step p{margin-top:8px;color:var(--fg-soft);text-wrap:pretty}
+    .note{display:flex;gap:12px;margin-top:32px;padding:16px 20px;border-radius:var(--radius);background:var(--surface);font-size:var(--fs-small);line-height:1.5;color:var(--fg-soft);text-wrap:pretty}
+    .note svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--fg)}
+
+    .feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--line)}
+    .feat{padding:24px 26px;background:var(--bg)}
+    .feat svg{width:22px;height:22px;color:var(--fg)}
+    .feat h3{margin-top:18px;font-size:var(--fs-body);font-weight:600;letter-spacing:-.01em}
+    .feat p{margin-top:6px;font-size:var(--fs-small);line-height:1.6;color:var(--fg-soft);text-wrap:pretty}
+
+    .plats{border-top:1px solid var(--line)}
+    .plat{display:grid;grid-template-columns:24px 96px minmax(0,1fr) auto;gap:16px 20px;align-items:center;min-height:64px;padding:14px 0;border-bottom:1px solid var(--line)}
+    .plat svg{width:22px;height:22px}
+    .plat__name{font-weight:600}
+    .plat__what{color:var(--fg-soft)}
+    .tag{display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-pill);font-size:var(--fs-small);font-weight:500;letter-spacing:.02em;white-space:nowrap}
+
+    .signup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
+    .auth-card{padding:28px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface)}
+    .auth-card .auth{margin-top:0;flex-direction:column}
+    .auth-card .auth .provider-button{width:100%}
+    .auth-card .register-link{margin-top:4px}
+
+    .faq{max-width:820px;border-top:1px solid var(--line)}
+    .faq details{border-bottom:1px solid var(--line)}
+    .faq summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:54px;padding:14px 4px 14px 0;font-weight:500;cursor:pointer;list-style:none}
+    .faq summary::-webkit-details-marker{display:none}
+    .faq summary svg{flex:none;width:18px;height:18px;color:var(--fg-muted);transition:transform var(--dur) var(--ease)}
+    .faq details[open] summary svg{transform:rotate(45deg)}
+    .faq details p{max-width:62ch;padding-bottom:20px;color:var(--fg-soft);text-wrap:pretty}
+
+    .closing{padding:var(--section) 0;border-top:1px solid var(--line);text-align:center}
+    .closing h2{max-width:20ch;margin:0 auto;font-size:clamp(32px,4.4vw,52px);line-height:1.06;letter-spacing:-.025em;font-weight:600;text-wrap:balance}
+    .closing .btn{margin-top:28px}
+    .foot{padding:44px 0 calc(36px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+    .foot__grid{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:32px}
+    .foot__title{margin-bottom:12px;font-size:var(--fs-small);font-weight:500;letter-spacing:.02em;color:var(--fg)}
+    .foot li + li{margin-top:8px}
+    .foot a{font-size:var(--fs-small);text-decoration:none;color:var(--fg-soft);transition:color var(--dur-fast) var(--ease)}
+    .foot a:hover{color:var(--fg);text-decoration:underline}
+    .foot__meta{max-width:30em;margin-top:16px;font-size:var(--fs-small);color:var(--fg-muted)}
+
+    @media (max-width:960px){
+      .mobmenu{display:block}
+      .top__links{display:none}
+      .sec__head,.signup{grid-template-columns:minmax(0,1fr)}
+      .sec__lead{justify-self:start}
+      .result{grid-template-columns:minmax(0,1fr);grid-template-areas:"src" "moments" "strip" "clips" "cap";gap:28px}
+      .clips{justify-content:flex-start;gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+      .clip{flex:none;width:144px;scroll-snap-align:start}
+      .steps{grid-template-columns:minmax(0,1fr)}
+      .step{padding:24px 0}
+      .step + .step{padding-left:0;border-top:1px solid var(--line);border-left:0}
+      .step:first-child{padding-top:28px}
+      .feats{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .foot__grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (max-width:720px){
+      .auth-form{grid-template-columns:minmax(0,1fr)}
+      .auth .btn,.auth .provider-button{flex:1 1 100%}
+      .result{padding:24px}
+    }
+    @media (max-width:600px){
+      :root{--gutter:18px}
+      .top__cta .top__login{display:none}
+      .top__cta{gap:0}
+      .linkbar{flex-direction:column;padding:8px}
+      .linkbar .btn{width:100%}
+      .feats{grid-template-columns:minmax(0,1fr)}
+      .plat{grid-template-columns:24px minmax(0,1fr) auto;row-gap:4px}
+      .plat__what{grid-row:2;grid-column:2/-1}
+      .gate,.auth-card{padding:22px}
+      .foot__grid{grid-template-columns:minmax(0,1fr)}
+    }
+    @media (prefers-reduced-motion:reduce){
+      html{scroll-behavior:auto}
+      *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержанию</a>
+
+  <header class="top">
+    <div class="wrap top__in">
+      <a class="logo" href="/" aria-label="Klypix, наверх"><img src="/assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
+      <nav class="top__nav" aria-label="Разделы">
+        <div class="top__links">
+          <a href="#result">Что получится</a>
+          <a href="#how">Как это работает</a>
+          <a href="#platforms">Площадки</a>
+          <a href="#faq">Вопросы</a>
+        </div>
+        <div class="top__cta">
+          <a class="top__login" href="/login">Войти</a>
+          <a class="btn btn-light btn-sm" href="/register">Начать бесплатно</a>
+          <details class="mobmenu">
+            <summary aria-label="Открыть меню разделов"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+            <nav class="mobmenu__nav" aria-label="Разделы">
+              <a href="#result">Что получится</a>
+              <a href="#how">Как это работает</a>
+              <a href="#platforms">Площадки</a>
+              <a href="#faq">Вопросы</a>
+              <a href="/login">Войти</a>
+              <a href="/register">Регистрация</a>
+            </nav>
+          </details>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <h1 id="hero-title">Длинное видео — в&nbsp;готовые клипы</h1>
+      <p class="hero__lead">Вставьте ссылку на YouTube или Twitch. Klypix найдёт сильные моменты и соберёт вертикальные ролики со субтитрами.</p>
+
+      <form class="linkbar" id="linkbar" novalidate>
+        <label class="sr-only" for="url">Ссылка на видео</label>
+        <input id="url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtube.com/watch?v=…" aria-describedby="url-error">
+        <button class="btn btn-primary" type="submit">Нарезать клипы</button>
+      </form>
+      <p class="form-error" id="url-error" role="alert" hidden></p>
+
+      <div class="hero__try">
+        <span>Попробовать на примере:</span>
+        <button type="button" class="chip" data-sample="https://youtube.com/watch?v=…">YouTube</button>
+        <button type="button" class="chip" data-sample="https://twitch.tv/videos/…">Twitch</button>
+        <button type="button" class="chip" data-sample="https://tiktok.com/@…/video/…">TikTok</button>
+      </div>
+
+      <div class="gate" id="gate" hidden>
+        <h2 class="gate__title" id="gate-title" tabindex="-1">Остался один шаг — аккаунт</h2>
+        <p class="gate__note">Клипы сохранятся в медиатеке аккаунта. Ссылка подставится в студию сразу после входа.</p>
+        <div class="auth">
+          {{providers}}
+          <button type="button" class="btn btn-ghost" data-provider-note="google">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92a8.78 8.78 0 0 0 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.32A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M1.97 10.72a5.41 5.41 0 0 1 0-3.44V4.96H.96a9 9 0 0 0 0 8.08l1.01-2.32z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 .96 4.96l1.01 2.32C2.68 5.16 4.66 3.58 9 3.58z"/></svg>
+            Продолжить с Google
+          </button>
+          <button type="button" class="btn btn-ghost" data-provider-note="telegram">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#2AABEE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>
+            Войти через Telegram
+          </button>
+          <button type="button" class="btn btn-ghost" data-auth-email aria-expanded="false" aria-controls="gate-email">Почтой</button>
+        </div>
+        <p class="auth-status" role="status"></p>
+        <form class="auth-form" id="gate-email" method="post" action="/register" hidden novalidate>
+          <input type="hidden" name="next" value="{{next}}">
+          <div class="field"><label for="gate-email-in">Почта</label><input id="gate-email-in" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required></div>
+          <div class="field"><label for="gate-pass">Пароль</label><input id="gate-pass" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="1024" required></div>
+          <div class="field"><label for="gate-pass2">Повтор пароля</label><input id="gate-pass2" name="password_confirm" type="password" autocomplete="new-password" minlength="10" maxlength="1024" required></div>
+          <button class="btn btn-primary" type="submit">Создать и открыть студию</button>
+          <p class="field-hint">Минимум 10 символов. Аккаунт создаётся при первой регистрации.</p>
+        </form>
+      </div>
+    </section>
+
+    <section class="sec wrap" id="result" aria-labelledby="result-title">
+      <div class="sec__head">
+        <h2 id="result-title">Одно видео — несколько самостоятельных клипов</h2>
+        <p class="sec__lead">ИИ читает речь, находит отрезки, которые тянут на отдельный ролик, и собирает каждый в вертикальный формат 9:16.</p>
+      </div>
+      <figure class="result">
+        <div class="result__src">
+          <div class="src__frame"><img src="/assets/site/landing/wide.jpg" alt="" width="960" height="540" loading="lazy"><span class="src__time mono">0:10:46 / 2:43:42</span></div>
+          <div class="result__label mono">Исходник · подкаст, 2:43:42</div>
+        </div>
+        <ol class="moments" aria-label="Моменты, которые нашёл ИИ">
+          <li><span class="mono">0:42:23</span><span>Всё на свете при помощи AI</span></li>
+          <li><span class="mono">1:14:23</span><span>Маленьким компаниям стало сложнее</span></li>
+          <li><span class="mono">1:53:22</span><span>Фиксированное мышление</span></li>
+        </ol>
+        <div class="strip" aria-hidden="true">
+          <div class="strip__in">
+            <div class="strip__thumbs">
+              <img src="/assets/site/landing/thumb-01.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-02.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-03.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-04.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-05.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-06.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-07.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-08.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-09.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-10.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-11.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-12.jpg" alt="" width="240" height="135" loading="lazy">
+              <span class="strip__head" style="--x:6.58%"><span class="mono">0:10:46</span></span>
+            </div>
+            <div class="strip__ruler">
+              <span class="strip__tick" style="--x:25.89%"><span class="mono">0:42:23</span></span>
+              <span class="strip__tick" style="--x:45.44%"><span class="mono">1:14:23</span></span>
+              <span class="strip__tick" style="--x:69.25%"><span class="mono">1:53:22</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="clips" aria-hidden="true">
+          <div class="clip"><img src="/assets/site/landing/clip-1.jpg" alt="" width="405" height="720" loading="lazy"><span class="clip__time mono">0:01</span><span class="clip__bar" style="--p:63%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-2.jpg" alt="" width="405" height="720" loading="lazy"><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:32%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-3.jpg" alt="" width="405" height="720" loading="lazy"><span class="clip__time mono">0:13</span><span class="clip__bar" style="--p:68%"><i></i></span></div>
+        </div>
+        <figcaption>Пример на реальном выпуске — подкаст Александра Соколовского с Андреем Дороничевым. Кадры и тайминги взяты с YouTube, названия моментов — так их сформулировал бы ИИ.</figcaption>
+      </figure>
+    </section>
+
+    <section class="sec wrap" id="how" aria-labelledby="how-title">
+      <div class="sec__head">
+        <h2 id="how-title">Три шага, без монтажки</h2>
+        <p class="sec__lead">От ссылки до готовых файлов — без таймлайна, рендера и ручной расшифровки.</p>
+      </div>
+      <ol class="steps">
+        <li class="step"><span class="step__n mono">01</span><h3>Вставьте ссылку</h3><p>YouTube, Twitch, Reels или TikTok — просто вставьте адрес в поле.</p></li>
+        <li class="step"><span class="step__n mono">02</span><h3>ИИ найдёт моменты</h3><p>Разберёт речь по субтитрам или расшифровке, отберёт лучшие отрезки и придумает им заголовки.</p></li>
+        <li class="step"><span class="step__n mono">03</span><h3>Заберите клипы</h3><p>Вертикальные ролики 9:16 со субтитрами — в медиатеке аккаунта.</p></li>
+      </ol>
+      <p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Для ИИ-нарезки нужен ключ модели — Gemini, OpenAI-совместимая или Groq. Задаётся один раз в настройках студии. Не хотите ключи — включите Local Whisper: расшифровка пойдёт локально.</span></p>
+    </section>
+
+    <section class="sec wrap" id="features" aria-labelledby="features-title">
+      <div class="sec__head">
+        <h2 id="features-title">Что Klypix делает за вас</h2>
+        <p class="sec__lead">Всё, что обычно занимает вечер в монтажке, происходит внутри одной задачи.</p>
+      </div>
+      <ul class="feats">
+        <li class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></svg><h3>Моменты выбирает ИИ</h3><p>Читает субтитры или расшифровку речи и отбирает отрезки, которые тянут на отдельный ролик.</p></li>
+        <li class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h3M13 13h4M7 16h5"/></svg><h3>Субтитры в кадре</h3><p>Субтитры вжигаются в клип, шаблонов несколько на выбор. Ролик понятен даже без звука.</p></li>
+        <li class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><h3>Заголовки и описания</h3><p>ИИ пишет заголовок и описание к каждому клипу — по-русски или по-английски, даже если речь на другом языке.</p></li>
+        <li class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>Стрим с начала</h3><p>Живой эфир на Twitch пишется с начала, даже если вы открыли ссылку посреди трансляции.</p></li>
+        <li class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><h3>Вертикаль или широкоформат</h3><p>Клипы собираются в 9:16 для Shorts, Reels и TikTok — или в обычном 16:9.</p></li>
+        <li class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><h3>Медиатека</h3><p>Задачи и готовые файлы привязаны к аккаунту. Закрыли вкладку — вернулись и продолжили.</p></li>
+      </ul>
+    </section>
+
+    <section class="sec wrap" id="platforms" aria-labelledby="platforms-title">
+      <div class="sec__head">
+        <h2 id="platforms-title">Откуда берёт ссылки</h2>
+        <p class="sec__lead">Длинные видео нарезаются на клипы. Короткие ролики Reels и TikTok скачиваются как есть.</p>
+      </div>
+      <ul class="plats">
+        <li class="plat"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="red" d="M501.3 132.8c-5.9-22-23.2-39.4-45.3-45.3c-39.9-10.7-200-10.7-200-10.7s-160.1 0-200 10.7c-22 5.9-39.4 23.2-45.3 45.3C0 172.7 0 256 0 256s0 83.3 10.7 123.2c5.9 22 23.2 39.4 45.3 45.3c39.9 10.7 200 10.7 200 10.7s160.1 0 200-10.7c22-5.9 39.4-23.2 45.3-45.3C512 339.3 512 256 512 256s0-83.3-10.7-123.2"/><path fill="#fff" d="m204.8 332.8l133-76.8l-133-76.8z"/></svg><span class="plat__name">YouTube</span><span class="plat__what">Длинные видео и записи трансляций</span><span class="tag">Клипы 9:16</span></li>
+        <li class="plat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3L3 7v14h5v3h3l3-3h4l5-5V3H4zm16 11l-3 3h-5l-3 3v-3H6V5h14v9zM11 7h2v5h-2V7zm5 0h2v5h-2V7z" fill="#9146FF"/></svg><span class="plat__name">Twitch</span><span class="plat__what">Стримы и VOD</span><span class="tag">Клипы 9:16</span></li>
+        <li class="plat"><svg viewBox="0 0 256 256" aria-hidden="true"><defs><radialGradient id="igA" cx="0" cy="0" r="1" gradientTransform="matrix(0 -253.715 235.975 0 68 275.717)" gradientUnits="userSpaceOnUse"><stop stop-color="#fd5"/><stop offset=".1" stop-color="#fd5"/><stop offset=".5" stop-color="#ff543e"/><stop offset="1" stop-color="#c837ab"/></radialGradient><radialGradient id="igB" cx="0" cy="0" r="1" gradientTransform="rotate(78.68 -32.69 -16.937)scale(113.412 467.488)" gradientUnits="userSpaceOnUse"><stop stop-color="#3771c8"/><stop offset=".128" stop-color="#3771c8"/><stop offset="1" stop-color="#60f" stop-opacity="0"/></radialGradient></defs><rect width="256" height="256" fill="url(#igA)" rx="60"/><rect width="256" height="256" fill="url(#igB)" rx="60"/><path fill="#fff" d="M128.009 28c-27.158 0-30.567.119-41.233.604c-10.646.488-17.913 2.173-24.271 4.646c-6.578 2.554-12.157 5.971-17.715 11.531c-5.563 5.559-8.98 11.138-11.542 17.713c-2.48 6.36-4.167 13.63-4.646 24.271c-.477 10.667-.602 14.077-.602 41.236s.12 30.557.604 41.223c.49 10.646 2.175 17.913 4.646 24.271c2.556 6.578 5.973 12.157 11.533 17.715c5.557 5.563 11.136 8.988 17.709 11.542c6.363 2.473 13.631 4.158 24.275 4.646c10.667.485 14.073.604 41.23.604c27.161 0 30.559-.119 41.225-.604c10.646-.488 17.921-2.173 24.284-4.646c6.575-2.554 12.146-5.979 17.702-11.542c5.563-5.558 8.979-11.137 11.542-17.712c2.458-6.361 4.146-13.63 4.646-24.272c.479-10.666.604-14.066.604-41.225s-.125-30.567-.604-41.234c-.5-10.646-2.188-17.912-4.646-24.27c-2.563-6.578-5.979-12.157-11.542-17.716c-5.562-5.562-11.125-8.979-17.708-11.53c-6.375-2.474-13.646-4.16-24.292-4.647c-10.667-.485-14.063-.604-41.23-.604zm-8.971 18.021c2.663-.004 5.634 0 8.971 0c26.701 0 29.865.096 40.409.575c9.75.446 15.042 2.075 18.567 3.444c4.667 1.812 7.994 3.979 11.492 7.48c3.5 3.5 5.666 6.833 7.483 11.5c1.369 3.52 3 8.812 3.444 18.562c.479 10.542.583 13.708.583 40.396s-.104 29.855-.583 40.396c-.446 9.75-2.075 15.042-3.444 18.563c-1.812 4.667-3.983 7.99-7.483 11.488c-3.5 3.5-6.823 5.666-11.492 7.479c-3.521 1.375-8.817 3-18.567 3.446c-10.542.479-13.708.583-40.409.583c-26.702 0-29.867-.104-40.408-.583c-9.75-.45-15.042-2.079-18.57-3.448c-4.666-1.813-8-3.979-11.5-7.479s-5.666-6.825-7.483-11.494c-1.369-3.521-3-8.813-3.444-18.563c-.479-10.542-.575-13.708-.575-40.413s.096-29.854.575-40.396c.446-9.75 2.075-15.042 3.444-18.567c1.813-4.667 3.983-8 7.484-11.5s6.833-5.667 11.5-7.483c3.525-1.375 8.819-3 18.569-3.448c9.225-.417 12.8-.542 31.437-.563zm62.351 16.604c-6.625 0-12 5.37-12 11.996c0 6.625 5.375 12 12 12s12-5.375 12-12s-5.375-12-12-12zm-53.38 14.021c-28.36 0-51.354 22.994-51.354 51.355s22.994 51.344 51.354 51.344c28.361 0 51.347-22.983 51.347-51.344c0-28.36-22.988-51.355-51.349-51.355zm0 18.021c18.409 0 33.334 14.923 33.334 33.334c0 18.409-14.925 33.334-33.334 33.334s-33.333-14.925-33.333-33.334c0-18.411 14.923-33.334 33.333-33.334"/></svg><span class="plat__name">Reels</span><span class="plat__what">Короткий ролик</span><span class="tag">Исходник без водяного знака</span></li>
+        <li class="plat"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M0 0 C14.19 0 28.38 0 43 0 C43.99 5.94 44.98 11.88 46 18 C51.95310667 34.98813368 61.87056036 47.85588843 78 56.3125 C88.00504046 61.00952281 96.76097938 62.39442563 108 64 C108 77.86 108 91.72 108 106 C90.53200048 106 90.53200048 106 84 104.375 C83.25290771 104.1982373 82.50581543 104.02147461 81.73608398 103.83935547 C67.68868247 100.33904865 54.99394086 94.03574488 43 86 C43.00888245 87.2275853 43.01776489 88.45517059 43.0269165 89.71995544 C43.10841603 101.35507837 43.16816256 112.99014249 43.20724869 124.62548733 C43.22801956 130.60567162 43.25614308 136.58562334 43.30175781 142.56567383 C43.34559285 148.34937348 43.3692158 154.13285107 43.37950897 159.91670418 C43.38683332 162.11043856 43.4011335 164.30416241 43.42292023 166.49780083 C43.57395047 182.3519885 43.03376962 198.16725569 35.25 212.4375 C34.90710938 213.09234375 34.56421875 213.7471875 34.2109375 214.421875 C31.11044834 220.15891152 27.41486508 225.195588 23 230 C22.36320313 230.70511719 21.72640625 231.41023437 21.0703125 232.13671875 C7.36711275 246.58286307 -12.43835047 255.51989855 -32.34765625 256.203125 C-55.01331 256.57889138 -76.37692317 250.27751881 -93.36328125 234.703125 C-109.38193161 218.03455326 -118.12061296 198.050091 -118.03125 174.9609375 C-117.43678651 152.87474458 -108.73973434 134.1858434 -93 119 C-91.95972656 117.91332031 -91.95972656 117.91332031 -90.8984375 116.8046875 C-76.8388457 102.96223225 -56.14478562 96.76608571 -36.8125 96.875 C-36.11447266 96.87113281 -35.41644531 96.86726563 -34.69726562 96.86328125 C-31.21992859 96.86989845 -28.40227523 97.14943119 -25 98 C-25 112.19 -25 126.38 -25 141 C-29.62 140.67 -34.24 140.34 -39 140 C-49.38577162 141.23640138 -58.00188198 144.98112458 -65.2421875 152.67578125 C-72.42007518 162.16654385 -73.8489725 172.46327783 -73 184 C-72.09143955 187.61541152 -70.77406275 190.73003765 -69 194 C-68.443125 195.03125 -67.88625 196.0625 -67.3125 197.125 C-60.17836864 205.99446061 -52.22819377 211.04412108 -41 213 C-32.1102948 213.79372368 -22.85983147 211.4118851 -15.5625 206.1875 C-8.15957161 199.95345504 -2.91118381 192.64186649 -1 183 C-0.89713618 180.514796 -0.84525243 178.05693373 -0.84178162 175.57159424 C-0.83684364 174.82088646 -0.83190566 174.07017868 -0.82681805 173.29672217 C-0.81145476 170.78017377 -0.80308559 168.26365086 -0.79467773 165.74707031 C-0.78509829 163.94354529 -0.77508817 162.1400225 -0.76467896 160.33650208 C-0.73763101 155.43814917 -0.71662082 150.53978663 -0.69667697 145.64140034 C-0.67481677 140.52310236 -0.64742824 135.40483408 -0.62062073 130.28656006 C-0.57069432 120.59335926 -0.52575528 110.90014198 -0.48259836 101.20690894 C-0.43322556 90.17194002 -0.37830758 79.1370009 -0.32291877 68.10206079 C-0.20909951 45.40140028 -0.10299238 22.70071239 0 0 Z " fill="#fff" transform="translate(133,0)"/></svg><span class="plat__name">TikTok</span><span class="plat__what">Короткий ролик</span><span class="tag">Исходник без водяного знака</span></li>
+      </ul>
+    </section>
+
+    <section class="sec wrap" id="signup" aria-labelledby="signup-title">
+      <div class="signup">
+        <div>
+          <h2 id="signup-title">Клипы ждут в вашем аккаунте</h2>
+          <p class="sec__lead" style="margin-top:16px;justify-self:start">Войдите один раз: задачи, настройки и готовые файлы сохранятся в медиатеке.</p>
+        </div>
+        <div class="auth-card">
+          <div class="auth">
+            {{providers}}
+            <button type="button" class="btn btn-ghost" data-provider-note="google">
+              <svg viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92a8.78 8.78 0 0 0 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.32A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M1.97 10.72a5.41 5.41 0 0 1 0-3.44V4.96H.96a9 9 0 0 0 0 8.08l1.01-2.32z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 .96 4.96l1.01 2.32C2.68 5.16 4.66 3.58 9 3.58z"/></svg>
+              Продолжить с Google
+            </button>
+            <button type="button" class="btn btn-ghost" data-provider-note="telegram">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#2AABEE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>
+              Войти через Telegram
+            </button>
+            <a class="btn btn-ghost register-link" href="/register">Создать аккаунт</a>
+          </div>
+          <p class="auth-status" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec wrap" id="faq" aria-labelledby="faq-title">
+      <div class="sec__head">
+        <h2 id="faq-title">Вопросы и ответы</h2>
+      </div>
+      <div class="faq">
+        <details open>
+          <summary>Что такое Klypix?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Сервис, который превращает длинное видео в короткие вертикальные клипы. Вставляете ссылку, ИИ находит моменты и собирает ролики со субтитрами.</p>
+        </details>
+        <details>
+          <summary>Как войти?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Почтой с паролем, через Google или Telegram — если они включены на сервере. Первый зарегистрированный аккаунт получает права администратора.</p>
+        </details>
+        <details>
+          <summary>Нужны ли ключи ИИ?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Для ИИ-нарезки — да: Gemini, OpenAI-совместимая модель или Groq. Ключ задаётся один раз в настройках студии. Не хотите ключи — включите Local Whisper: расшифровка пойдёт локально.</p>
+        </details>
+        <details>
+          <summary>Что с Reels и TikTok?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Короткие ролики Klypix не нарезает, а скачивает: исходник без водяного знака и без потери качества.</p>
+        </details>
+        <details>
+          <summary>Где лежат готовые клипы?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>В медиатеке аккаунта. Их можно скачать сразу или вернуться к ним позже.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="closing wrap" aria-labelledby="closing-title">
+      <h2 id="closing-title">Вставьте ссылку — дальше Klypix сам</h2>
+      <a class="btn btn-primary" href="/register">Создать аккаунт</a>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__grid">
+      <div>
+        <a class="logo" href="/" aria-label="Klypix, наверх"><img src="/assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
+        <p class="foot__meta">YouTube и Twitch — клипы. Reels и TikTok — исходник без водяного знака.</p>
+      </div>
+      <nav aria-label="Продукт">
+        <p class="foot__title">Продукт</p>
+        <ul>
+          <li><a href="#result">Что получится</a></li>
+          <li><a href="#how">Как это работает</a></li>
+          <li><a href="#platforms">Площадки</a></li>
+          <li><a href="#faq">Вопросы</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Аккаунт">
+        <p class="foot__title">Аккаунт</p>
+        <ul>
+          <li><a href="/login">Войти</a></li>
+          <li><a href="/register">Начать бесплатно</a></li>
+        </ul>
+      </nav>
+      <div>
+        <p class="foot__title">Право</p>
+        <ul>
+          <li><a href="https://www.gnu.org/licenses/agpl-3.0.html">Лицензия AGPL-3.0</a></li>
+        </ul>
+        <p class="foot__meta">© {{year}} Klypix · шрифт Medeo, SIL OFL 1.1</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var SUPPORTED = /(?:youtube\.com|youtu\.be|twitch\.tv|instagram\.com|tiktok\.com)/i;
+      function all(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
+
+      var form = document.getElementById("linkbar");
+      var input = document.getElementById("url");
+      var error = document.getElementById("url-error");
+      var gate = document.getElementById("gate");
+
+      function fail(message) {
+        error.textContent = message;
+        error.hidden = false;
+        form.classList.add("is-invalid");
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+      }
+      function clearError() {
+        error.hidden = true;
+        form.classList.remove("is-invalid");
+        input.removeAttribute("aria-invalid");
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var value = input.value.trim();
+        if (!value) { fail("Вставьте ссылку на видео — например, с YouTube или Twitch."); return; }
+        if (!SUPPORTED.test(value)) { fail("Пока берём ссылки только с YouTube, Twitch, Reels и TikTok."); return; }
+        clearError();
+        try { window.sessionStorage.setItem("klypix_pending_link", value); } catch (e) {}
+        if (gate.hidden) {
+          gate.hidden = false;
+          window.requestAnimationFrame(function () { gate.classList.add("is-open"); });
+        }
+        gate.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        document.getElementById("gate-title").focus({ preventScroll: true });
+      });
+      input.addEventListener("input", function () { if (!error.hidden) clearError(); });
+
+      all("[data-sample]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          input.value = chip.getAttribute("data-sample");
+          clearError();
+          input.focus();
+        });
+      });
+      all('a[href="#linkbar"]').forEach(function (link) {
+        link.addEventListener("click", function () {
+          window.setTimeout(function () { input.focus({ preventScroll: true }); }, 450);
+        });
+      });
+      all("[data-auth-email]").forEach(function (button) {
+        var target = document.getElementById(button.getAttribute("aria-controls"));
+        button.addEventListener("click", function () {
+          var open = target.hidden;
+          target.hidden = !open;
+          button.setAttribute("aria-expanded", String(open));
+          button.classList.toggle("is-on", open);
+          if (open) target.querySelector("input").focus();
+        });
+      });
+
+      var PROVIDER_NOTES = {
+        google: "Вход через Google заработает после подключения OAuth-ключей на сервере — пока заходи почтой.",
+        telegram: "Вход через Telegram заработает после подключения бота на сервере — пока заходи почтой."
+      };
+      var hasRealProviders = !!document.querySelector(".provider-button, .provider-telegram-wrap");
+      all("[data-provider-note]").forEach(function (button) {
+        if (hasRealProviders) button.hidden = true;
+        button.addEventListener("click", function () {
+          var scope = button.closest(".gate, .auth-card");
+          var status = scope ? scope.querySelector(".auth-status") : null;
+          if (status) status.textContent = PROVIDER_NOTES[button.getAttribute("data-provider-note")] || "";
+        });
+      });
+
+      var menu = document.querySelector(".mobmenu");
+      if (menu) {
+        menu.addEventListener("click", function (e) {
+          if (e.target.closest("a")) menu.removeAttribute("open");
+        });
+        document.addEventListener("click", function (e) {
+          if (menu.hasAttribute("open") && !menu.contains(e.target)) menu.removeAttribute("open");
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") menu.removeAttribute("open");
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

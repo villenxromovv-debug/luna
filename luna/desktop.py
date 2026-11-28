@@ -11,7 +11,7 @@ import urllib.request
 from typing import Optional
 
 HOST = "127.0.0.1"
-WINDOW_TITLE = "Luna"
+WINDOW_TITLE = "Klypix"
 
 
 def _wait_until_ready(port: int, timeout: float = 40.0) -> bool:

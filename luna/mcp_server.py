@@ -30,7 +30,7 @@ FINISHED = ("completed", "failed", "cancelled")
 mcp = MCPServer(
     name="luna",
     instructions=(
-        "Luna turns a YouTube, Instagram or TikTok link into short clips. "
+        "Klypix turns a YouTube, Instagram, TikTok or Twitch link into short clips. "
         "Call check_setup first. clip_video starts a job and returns at once; "
         "call job_status every 15 to 30 seconds until the status is completed, "
         "failed or cancelled. Then get_clips lists the clips, and save_to copies "

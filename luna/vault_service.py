@@ -399,9 +399,13 @@ def delete_vault_project(project_id: str) -> str:
     return "not_found"
 
 
-def get_next_workspace_index() -> int:
-    """Calculate the next workspace sequence number (e.g. Workspace 01 -> 2)."""
-    projects = list_vault_projects()
+def get_next_workspace_index(projects: Optional[List[Dict[str, Any]]] = None) -> int:
+    """Calculate the next workspace sequence number (e.g. Workspace 01 -> 2).
+
+    ``projects`` scopes the numbering to what one account may see.
+    """
+    if projects is None:
+        projects = list_vault_projects()
     max_idx = 0
     pattern = re.compile(r"Workspace\s*(\d+)", re.IGNORECASE)
     for p in projects:
@@ -417,12 +421,20 @@ def get_next_workspace_index() -> int:
     return max(max_idx + 1, 1)
 
 
-def workspace_name_taken(name: str, exclude_project_id: Optional[str] = None) -> bool:
-    """True when another project already uses this workspace name (case-insensitive)."""
+def workspace_name_taken(
+    name: str,
+    exclude_project_id: Optional[str] = None,
+    projects: Optional[List[Dict[str, Any]]] = None,
+) -> bool:
+    """True when another project already uses this workspace name (case-insensitive).
+
+    ``projects`` lets a caller check names only inside what one account may see; the
+    default keeps the old global check for local single-user callers.
+    """
     wanted = (name or "").strip().lower()
     if not wanted:
         return False
-    for proj in list_vault_projects():
+    for proj in list_vault_projects() if projects is None else projects:
         if exclude_project_id and proj.get("project_id") == exclude_project_id:
             continue
         if (proj.get("workspace_name") or "").strip().lower() == wanted:

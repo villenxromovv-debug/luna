@@ -157,7 +157,7 @@ def main() -> int:
         if desktop:
             from .desktop import show_error
 
-            show_error(f"Luna уже запущена: {url}")
+            show_error(f"Klypix уже запущен: {url}")
         elif not no_browser:
             webbrowser.open(url)
         return 0
@@ -171,7 +171,7 @@ def main() -> int:
             return run_desktop(port)
         except Exception as exc:
             print(f"[Luna] Desktop window failed: {exc}", flush=True)
-            show_error(f"Не удалось открыть окно Luna.\n\n{describe_error(exc)}")
+            show_error(f"Не удалось открыть окно Klypix.\n\n{describe_error(exc)}")
             return 1
     print(f"Opening {url}. Add your API keys in Settings. Press Ctrl+C to stop.")
     return run_supervised_server(port, url, no_browser=no_browser)
