@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Расширение Klypix: ссылки на видео</title>
+  <meta name="description" content="Бесплатное расширение Klypix: вставьте ссылку на YouTube, TikTok или VK, видео скачается с вашего устройства и откроется в студии.">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="icon" href="__BASE__assets/site/klypix-favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="__BASE__assets/fonts/medeo.css">
+  <style>
+    :root{--bg:#000000;--surface:#0a0a0c;--surface-2:#101012;--text:#fcfdff;--text-2:rgba(252,253,255,.86);--muted:#a1a4a5;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);--font:"Medeo Sans",sans-serif;--serif:"Medeo Serif",serif;--mono:"Medeo Mono",monospace;--r-md:8px;--r-pill:999px;--dur-fast:120ms;--ease:cubic-bezier(.2,0,0,1)}
+    *,*::before,*::after{box-sizing:border-box}
+    html{color-scheme:dark}
+    body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:400 16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+    ::selection{background:var(--text);color:var(--bg)}
+    :focus-visible{outline:2px solid var(--text);outline-offset:3px}
+    a{color:var(--text);text-decoration-color:var(--border-strong);text-underline-offset:3px;transition:text-decoration-color var(--dur-fast) var(--ease)}
+    a:hover{text-decoration-color:var(--text)}
+    .wrap{max-width:700px;margin:0 auto;padding:96px 32px 96px}
+    .logo{display:inline-flex}
+    .logo img{height:28px;width:auto}
+    h1{margin:32px 0 0;font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.1;letter-spacing:-.01em;text-wrap:balance}
+    h2{margin:0;font-family:var(--serif);font-weight:400;font-size:28px;line-height:1.15;text-wrap:balance}
+    p{margin:0;color:var(--text-2);text-wrap:pretty}
+    .lead{margin-top:24px;font-size:19px;line-height:1.6;max-width:30em}
+    section{margin-top:48px;padding-top:32px;border-top:1px solid var(--border)}
+    section>p{margin-top:12px}
+    .who{font-size:14px;color:var(--muted)}
+    .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:24px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;border-radius:var(--r-pill);background:var(--text);color:#000;font-size:14px;font-weight:500;line-height:1;text-decoration:none;transition:background-color var(--dur-fast) var(--ease)}
+    .btn:hover{background:#e8e9eb}
+    .btn-ghost{border:1px solid var(--border-strong);border-radius:var(--r-md);background:transparent;color:var(--text)}
+    .btn-ghost:hover{background:var(--surface-2)}
+    .meta{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+    ol{margin:24px 0 0;padding:0;list-style:none;counter-reset:step}
+    ol li{counter-increment:step;display:grid;grid-template-columns:32px 1fr;gap:12px;padding:16px 0;border-top:1px solid var(--border);color:var(--text-2)}
+    ol li::before{content:counter(step,decimal-leading-zero);font-family:var(--mono);font-size:13px;line-height:1.9;color:var(--muted)}
+    code{font-family:var(--mono);font-size:13px;color:var(--text);padding:0 4px;border:1px solid var(--border-strong);border-radius:6px;white-space:nowrap}
+    .fine{margin-top:16px;font-size:13px;color:var(--muted)}
+    .actions .fine{flex-basis:100%;margin-top:0}
+    @media (max-width:600px){.wrap{padding:72px 18px 72px}h1{font-size:32px}}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="logo" href="__BASE__"><img src="__BASE__assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
+    <h1>Расширение Klypix</h1>
+    <p class="lead">Чтобы вставлять ссылки на YouTube, TikTok и VK, поставьте бесплатное расширение. Видео скачается прямо на ваше устройство и сразу откроется в студии.</p>
+
+    <section aria-labelledby="ff">
+      <p class="who">Firefox на компьютере</p>
+      <h2 id="ff">Firefox: из каталога, в один клик</h2>
+      <p>Откройте страницу расширения в каталоге Firefox и нажмите «Добавить в Firefox».</p>
+      <div class="actions">
+        <!--AMO-->
+      </div>
+    </section>
+
+    <section aria-labelledby="chrome">
+      <p class="who">Chrome, Яндекс Браузер, Edge, Opera</p>
+      <h2 id="chrome">Chrome и Яндекс: архивом, за пять шагов</h2>
+      <p>В магазин Chrome такие расширения не пускают, поэтому оно ставится из архива. Это займёт пару минут один раз.</p>
+      <div class="actions">
+        <a class="btn" href="__BASE__extension/klypix-extension.zip" download>Скачать расширение</a>
+        <span class="meta">klypix-extension.zip · __ZIP_SIZE__</span>
+      </div>
+      <ol>
+        <li><span>Распакуйте архив в папку, которую не будете удалять, например <code>Документы/Klypix</code>.</span></li>
+        <li><span>Откройте в адресной строке <code>chrome://extensions</code>. В Яндекс Браузере: <code>browser://extensions</code>.</span></li>
+        <li><span>Справа сверху включите «Режим разработчика».</span></li>
+        <li><span>Нажмите «Загрузить распакованное расширение» и выберите эту папку.</span></li>
+        <li><span>Откройте <a href="__BASE__studio/">студию</a> и вставьте ссылку. Студия сама увидит расширение.</span></li>
+      </ol>
+      <p class="fine">Браузер может иногда напоминать, что включён режим разработчика. Это нормально для расширений не из магазина.</p>
+    </section>
+
+    <section aria-labelledby="mobile">
+      <p class="who">Safari, iPhone, iPad, телефоны</p>
+      <h2 id="mobile">Safari и телефоны</h2>
+      <p>Здесь расширение не ставится. Ссылки работают через сервер или загрузите файл: студия откроет его так же.</p>
+      <div class="actions">
+        <a class="btn-ghost btn" href="__BASE__studio/">Открыть студию</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="privacy">
+      <h2 id="privacy">Что расширение делает</h2>
+      <p>Работает только на klypix.ru и на сайтах видео. Скачивает ролик с вашего устройства и передаёт его студии в этой же вкладке. На наши серверы видео не уходит. Исходный код открыт: <a href="https://github.com/villenxromovv-debug/luna/tree/main/extension">GitHub</a>.</p>
+      <p class="fine">Скачивайте только то, на что у вас есть права.</p>
+    </section>
+  </main>
+</body>
+</html>

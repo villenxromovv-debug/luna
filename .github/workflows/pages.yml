@@ -29,6 +29,7 @@ jobs:
         env:
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
           SITE_BASE: '/'
+          KLYPIX_AMO_URL: 'https://addons.mozilla.org/firefox/addon/klypix/'
         run: |
           npm ci
           npm test
