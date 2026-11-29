@@ -53,7 +53,8 @@ if (!(await isDir(extDir))) throw new Error('extension/ext is missing');
 const zip = await zipDir(extDir);
 const zipSize = `${Math.max(1, Math.round(zip.length / 1024))} КБ`;
 const amo = AMO_URL
-  ? `<a class="btn-ghost btn" href="${AMO_URL}">Открыть в каталоге Firefox</a>`
+  ? `<a class="btn-ghost btn" href="${AMO_URL}" rel="noopener">Установить из каталога Firefox</a>`
+    + '<p class="fine">Расширение сейчас на проверке у Mozilla: первые сутки страница может не открываться. Тогда поставьте его архивом в Chrome или Яндекс Браузер или загрузите файл в студии.</p>'
   : '<span class="meta">Скоро в каталоге Firefox. Пока поставьте расширение в Chrome или Яндекс Браузер, либо загрузите файл в студии.</span>';
 for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'], ['extension.html', 'extension']]) {
   const page = (await readFile(resolve(webRoot, file), 'utf8'))
