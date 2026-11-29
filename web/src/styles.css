@@ -1,4 +1,6 @@
 /* Klypix · студия «Редакция». Токены и правила — DESIGN.md. */
+@import "../../luna/assets/fonts/medeo.css";
+
 :root {
   color-scheme: dark;
   --bg: #000000;
