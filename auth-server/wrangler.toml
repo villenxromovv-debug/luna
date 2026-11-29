@@ -12,7 +12,7 @@ compatibility_date = "2026-11-01"
 ALLOWED_ORIGINS = "https://klypix.ru,https://www.klypix.ru,https://klypix.khrom.space"
 TURNSTILE_SITEKEY = "0x4AAAAAAGYLVft0QRb7dpvW"
 TURNSTILE_HOSTNAMES = "klypix.ru,www.klypix.ru,klypix.khrom.space"
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "25568548022-s4btpmlpl0jd37p87ajubm7p0aipkt44.apps.googleusercontent.com"
 # resend | brevo
 MAIL_PROVIDER = "resend"
 MAIL_FROM = "Klypix <code@klypix.ru>"

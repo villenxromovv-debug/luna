@@ -27,7 +27,7 @@ html = html.replaceAll('method="post"', 'method="get"');
 html = applySiteBase(html, base);
 html = html.replace(
   '<li><a href="https://www.gnu.org/licenses/agpl-3.0.html">Лицензия AGPL-3.0</a></li>',
-  '<li><a href="https://www.gnu.org/licenses/agpl-3.0.html">Лицензия AGPL-3.0</a></li>\n          <li><a href="https://github.com/villenxromovv-debug/luna">Исходный код</a></li>',
+  `<li><a href="https://www.gnu.org/licenses/agpl-3.0.html">Лицензия AGPL-3.0</a></li>\n          <li><a href="https://github.com/villenxromovv-debug/luna">Исходный код</a></li>\n          <li><a href="${joinBase(base, 'privacy/')}">Конфиденциальность</a></li>\n          <li><a href="${joinBase(base, 'terms/')}">Условия</a></li>`,
 );
 html = html.replace(
   '</body>',
@@ -61,7 +61,7 @@ const stores = [
   AMO_URL && storeSection('ff', 'Firefox на компьютере', 'Firefox: в один клик', 'Откройте страницу в каталоге Firefox и нажмите «Добавить в Firefox».', AMO_URL, 'Установить из каталога Firefox'),
   EDGE_URL && storeSection('edge', 'Microsoft Edge', 'Edge: в один клик', 'Откройте страницу в каталоге Edge и нажмите «Получить».', EDGE_URL, 'Установить из каталога Edge'),
 ].filter(Boolean).join('\n');
-for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'], ['extension.html', 'extension']]) {
+for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'], ['extension.html', 'extension'], ['privacy.html', 'privacy'], ['terms.html', 'terms']]) {
   const page = (await readFile(resolve(webRoot, file), 'utf8'))
     .replaceAll('__BASE__', base)
     .replace('<!--STORES-->', stores);

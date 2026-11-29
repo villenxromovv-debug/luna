@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Политика конфиденциальности — Klypix</title>
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="icon" href="__BASE__assets/site/klypix-favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="__BASE__assets/fonts/medeo.css">
+  <style>
+    :root{--bg:#000000;--text:#fcfdff;--text-2:rgba(252,253,255,.86);--muted:#a1a4a5;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);--font:"Medeo Sans",sans-serif;--serif:"Medeo Serif",serif}
+    *,*::before,*::after{box-sizing:border-box}
+    html{color-scheme:dark}
+    body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:400 16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+    ::selection{background:var(--text);color:var(--bg)}
+    :focus-visible{outline:2px solid var(--text);outline-offset:3px}
+    a{color:var(--text);text-decoration-color:var(--border-strong);text-underline-offset:3px}
+    .wrap{max-width:720px;margin:0 auto;padding:96px 32px 96px}
+    .logo{display:inline-flex}
+    .logo img{height:28px;width:auto}
+    h1{margin:32px 0 0;font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.1;letter-spacing:-.01em;text-wrap:balance}
+    .meta{margin:12px 0 0;font-size:14px;color:var(--muted)}
+    h2{margin:48px 0 0;padding-top:24px;border-top:1px solid var(--border);font-family:var(--serif);font-weight:400;font-size:28px;line-height:1.15;text-wrap:balance}
+    p,li{color:var(--text-2);text-wrap:pretty}
+    p{margin:16px 0 0}
+    ul{margin:16px 0 0;padding-left:24px}
+    li+li{margin-top:8px}
+    strong{font-weight:500;color:var(--text)}
+    .foot{margin-top:72px;padding-top:24px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:24px;font-size:14px;color:var(--muted)}
+    .foot a{color:var(--muted)}
+    .foot a:hover{color:var(--text)}
+    @media (max-width:600px){.wrap{padding:72px 18px 72px}h1{font-size:32px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="logo" href="__BASE__"><img src="__BASE__assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
+    <h1>Политика конфиденциальности</h1>
+    <p class="meta">Редакция от 29 ноября 2026 года</p>
+    <p>Klypix — бесплатный сервис, который нарезает длинные видео на короткие клипы с субтитрами. Здесь написано, какие данные мы получаем, зачем и как ими распоряжаемся. Мы собираем только то, без чего нельзя войти в аккаунт и пользоваться сервисом.</p>
+
+    <h2>Какие данные мы получаем</h2>
+    <ul>
+      <li><strong>Почта</strong>, если вы входите по коду из письма. На неё приходит одноразовый код.</li>
+      <li><strong>Профиль Google</strong>, если вы входите через Google: идентификатор аккаунта, имя и подтверждённая почта. Пароль от Google мы не видим.</li>
+      <li><strong>Профиль Telegram</strong>, если вы входите через Telegram: числовой идентификатор, имя и имя пользователя. Номер телефона мы не получаем.</li>
+      <li><strong>Служебные записи</strong>: дата создания аккаунта и последнего входа, счётчики попыток входа для защиты от злоупотреблений.</li>
+    </ul>
+
+    <h2>Зачем</h2>
+    <p>Только чтобы вы могли войти и вернуться в свой аккаунт. Мы не продаём данные, не передаём их рекламным сетям и не шлём рассылки. Письма с почты code@klypix.ru содержат только код входа.</p>
+
+    <h2>Сессия</h2>
+    <p>После входа браузер хранит подписанный токен сессии в localStorage на 30 дней. Кнопка «Выйти» удаляет его. Файлов cookie для рекламы и аналитики сайт не ставит.</p>
+
+    <h2>Проверка на бота</h2>
+    <p>Перед отправкой кода на почту показывается проверка Cloudflare Turnstile. Cloudflare обрабатывает технические сведения о браузере, чтобы отличить человека от программы. Подробнее: <a href="https://www.cloudflare.com/turnstile-privacy-policy/">политика Cloudflare Turnstile</a>.</p>
+
+    <h2>Видео</h2>
+    <p>Ссылка на видео нужна только чтобы его открыть и нарезать. Видео обрабатывается в вашем браузере. Если оно скачивается через наш сервер-посредник, данные проходят через него транзитом и не сохраняются. Готовые клипы и проекты лежат в памяти вашего браузера.</p>
+
+    <h2>Кто обрабатывает данные</h2>
+    <ul>
+      <li>Cloudflare: сервер входа, база аккаунтов и Turnstile.</li>
+      <li>Resend: отправка писем с кодом.</li>
+      <li>Google и Telegram: только если вы сами выбрали вход через них.</li>
+      <li>GitHub Pages: хостинг страниц сайта.</li>
+    </ul>
+
+    <h2>Удаление данных</h2>
+    <p>Напишите на <a href="mailto:villenxromovv@gmail.com">villenxromovv@gmail.com</a> с той почты или с тем аккаунтом, которым входили, и мы удалим запись об аккаунте. Данные в вашем браузере удаляются очисткой данных сайта.</p>
+
+    <h2>Изменения</h2>
+    <p>Если политика изменится, новая редакция появится на этой странице с новой датой.</p>
+
+    <nav class="foot" aria-label="Документы">
+      <a href="__BASE__">Klypix</a>
+      <a href="__BASE__terms/">Условия использования</a>
+      <a href="https://github.com/villenxromovv-debug/luna">Исходный код</a>
+      <a href="mailto:villenxromovv@gmail.com">villenxromovv@gmail.com</a>
+    </nav>
+  </main>
+</body>
+</html>
