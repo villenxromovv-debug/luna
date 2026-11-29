@@ -4,6 +4,7 @@ import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
 import './styles.css';
 
+import { logout, session } from './auth.js';
 import { decodeAudioFile } from './audio.js';
 import { drawCrop, seekVideo, targetSize } from './crop.js';
 import { deleteProject, listProjects, loadMedia, saveProject } from './db.js';
@@ -432,6 +433,16 @@ async function sampleFace() {
 }
 
 function bind() {
+  document.getElementById('logout').onclick = () => {
+    logout();
+    window.location.replace('/');
+  };
+  const pending = sessionStorage.getItem('klypix_pending_link');
+  if (pending) {
+    const link = document.getElementById('link');
+    link.value = pending;
+    setStatus(`Ссылка сохранена: ${pending}. Без сервера она не скачивается — загрузите файл. Для YouTube можно запросить превью.`);
+  }
   document.getElementById('tab-studio').onclick = () => show('studio');
   document.getElementById('tab-projects').onclick = () => show('projects');
   document.getElementById('tab-settings').onclick = () => show('settings');
@@ -559,6 +570,11 @@ function bind() {
   document.getElementById('whisper').value = state.settings.whisperModel || 'tiny';
 }
 
-bind();
-requestAnimationFrame(loop);
-setStatus('Загрузите видео с устройства.', 'idle');
+if (!session()) {
+  window.location.replace('/?auth=1');
+} else {
+  bind();
+  requestAnimationFrame(loop);
+  const who = session()?.email ? ` Вы вошли как ${session().email}.` : '';
+  if (!sessionStorage.getItem('klypix_pending_link')) setStatus(`Загрузите видео с устройства.${who}`, 'idle');
+}

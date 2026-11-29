@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Регистрация в Klypix</title>
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="icon" href="__BASE__assets/site/klypix-favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="__BASE__assets/fonts/medeo.css">
+  <style>
+    :root{--bg:#0a0a0a;--fg:#ededed;--fg-soft:#c8c6c0;--fg-muted:#9b9a95;--line-strong:rgba(244,241,234,.44);--accent:#ff6b54;--accent-ink:#0a0a0a;--font:"Medeo Sans","Segoe UI",system-ui,sans-serif}
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:400 16px/1.6 var(--font)}
+    a{color:inherit} .wrap{max-width:480px;margin:0 auto;padding:48px 24px}
+    .logo img{height:28px;width:auto}
+    h1{margin:28px 0 8px;font-size:32px;line-height:1.1;letter-spacing:-.02em;font-weight:600}
+    p{margin:0;color:var(--fg-soft)}
+    form{display:grid;gap:12px;margin-top:24px}
+    label{display:block;margin-bottom:6px;font-size:14px;font-weight:500;color:var(--fg-soft)}
+    input{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--bg);color:var(--fg);font:inherit}
+    button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:500 15px/1 var(--font);cursor:pointer}
+    .hint,.alt{margin-top:8px;font-size:14px;color:var(--fg-muted)}
+    .auth-status{min-height:1.4em;margin-top:12px;font-size:14px;color:var(--fg-soft)}
+  </style>
+</head>
+<body>
+  <main class="wrap auth-page">
+    <a class="logo" href="__BASE__"><img src="__BASE__assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
+    <h1>Создать аккаунт</h1>
+    <p>Минимум 10 символов. Пароль не сохраняется открытым текстом.</p>
+    <form id="register-form" method="get" action="__BASE__register/" novalidate>
+      <div><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+      <div><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10"></div>
+      <div><label for="password_confirm">Повтор пароля</label><input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required minlength="10"></div>
+      <button type="submit">Создать и открыть студию</button>
+      <p class="hint">Google и Telegram на этой странице не подключены: для них нужны OAuth-ключи.</p>
+      <p class="auth-status" role="status"></p>
+    </form>
+    <p class="alt">Уже есть аккаунт? <a href="__BASE__login/">Войти</a></p>
+  </main>
+  <script src="__BASE__site-config.js"></script>
+  <script type="module" src="__BASE__auth.js"></script>
+</body>
+</html>

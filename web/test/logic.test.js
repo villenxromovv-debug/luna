@@ -4,19 +4,43 @@ import { cleanCaption, dropOverlaps, getHighlights, parseClips, PROMPT } from '.
 import { chunkText, screenAt, buildScreens } from '../src/subtitles.js';
 import { formatTimecode, parseTimecode } from '../src/time.js';
 import { applySiteBase, siteBase, studioBase } from '../scripts/site-base.mjs';
+import { login, logout, register, session, usesSupabase } from '../src/auth.js';
 
 test('site base defaults to the apex and can mount under /luna/', () => {
   assert.equal(siteBase({}), '/');
   assert.equal(studioBase({}), '/studio/');
   assert.equal(siteBase({ SITE_BASE: '/luna' }), '/luna/');
   assert.equal(studioBase({ SITE_BASE: '/luna/' }), '/luna/studio/');
-  const rooted = applySiteBase('<a href="/"></a><a href="/login">Войти</a><img src="/assets/site/a.svg"><a href="#result">Что получится</a>', '/');
+  const rooted = applySiteBase('<a href="/"></a><a href="/login">Войти</a><a href="/register">Регистрация</a><img src="/assets/site/a.svg"><a href="#result">Что получится</a>', '/');
+  assert.match(rooted, /href="\/login\/"/);
+  assert.match(rooted, /href="\/register\/"/);
   assert.match(rooted, /href="\/studio\/"/);
   assert.match(rooted, /src="\/assets\/site\/a.svg"/);
   assert.equal(rooted.includes('/luna/'), false);
   const nested = applySiteBase('<a href="/"></a><img src="/assets/site/a.svg">', '/luna/');
   assert.match(nested, /href="\/luna\/"/);
   assert.match(nested, /src="\/luna\/assets\/site\/a.svg"/);
+});
+
+test('local account stores a hash and rejects a mismatched confirmation', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+  };
+  globalThis.KLYPIX_SITE_CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };
+  assert.equal(usesSupabase(), false);
+  await assert.rejects(() => register({ email: 'a@b.co', password: 'short', passwordConfirm: 'short' }));
+  await assert.rejects(() => register({ email: 'a@b.co', password: 'longpassword', passwordConfirm: 'other-pass1' }));
+  await register({ email: 'A@B.co', password: 'longpassword', passwordConfirm: 'longpassword' });
+  assert.equal(session().email, 'a@b.co');
+  assert.equal(store.get('klypix.accounts.v1').includes('longpassword'), false);
+  logout();
+  assert.equal(session(), null);
+  await login({ email: 'a@b.co', password: 'longpassword' });
+  assert.equal(session().email, 'a@b.co');
+  await assert.rejects(() => login({ email: 'a@b.co', password: 'longpasswordX' }));
 });
 
 test('timecodes round-trip minutes and hours', () => {

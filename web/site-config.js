@@ -1,0 +1,6 @@
+// Public client config. Leave both empty to use an account stored only in this browser.
+// To use Supabase Auth, set the project URL and the anon (public) key. Do not put a service role key here.
+window.KLYPIX_SITE_CONFIG = {
+  SUPABASE_URL: '',
+  SUPABASE_ANON_KEY: '',
+};
