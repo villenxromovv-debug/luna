@@ -23,6 +23,13 @@ html = html
   .replaceAll('{{providers}}', '')
   .replaceAll('{{next}}', 'studio/');
 
+// Гейт «Остался один шаг»: без паролей. Форму входа (Google, Telegram, код на почту) рисует auth.js в #gate-auth.
+{
+  const start = html.indexOf('<div class="auth">', html.indexOf('id="gate"'));
+  const end = html.indexOf('</form>', start);
+  if (start < 0 || end < 0) throw new Error('landing gate markup changed: cannot replace the password form');
+  html = `${html.slice(0, start)}<div id="gate-auth"></div>${html.slice(end + '</form>'.length)}`;
+}
 html = html.replaceAll('method="post"', 'method="get"');
 html = applySiteBase(html, base);
 html = html.replace(
@@ -34,6 +41,7 @@ html = html.replace(
   `<script src="${joinBase(base, 'site-config.js')}"></script>\n<script type="module" src="${joinBase(base, 'auth.js')}"></script>\n</body>`,
 );
 
+if (html.includes('type="password"')) throw new Error('landing still has a password field');
 if (html.includes('{{') || html.includes('method="post"') || html.includes('/luna/')) {
   throw new Error('landing still has template markers, a POST form, or a /luna/ prefix');
 }
@@ -65,6 +73,7 @@ for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'
   const page = (await readFile(resolve(webRoot, file), 'utf8'))
     .replaceAll('__BASE__', base)
     .replace('<!--STORES-->', stores);
+  if (page.includes('type="password"')) throw new Error(`${file} still has a password field`);
   await mkdir(resolve(out, dir), { recursive: true });
   await writeFile(resolve(out, dir, 'index.html'), page);
 }

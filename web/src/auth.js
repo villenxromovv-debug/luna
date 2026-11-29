@@ -358,19 +358,21 @@ function setStatus(el, text, isError = false) {
   el.classList.toggle('is-error', Boolean(isError && text));
 }
 
-const ICON_GOOGLE = '<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="M21.6 12.23c0-.68-.06-1.36-.18-2.02H12v3.83h5.4a4.62 4.62 0 0 1-2 3.03v2.5h3.24c1.9-1.75 2.96-4.33 2.96-7.34zM12 22c2.7 0 4.98-.9 6.64-2.43l-3.24-2.5c-.9.6-2.05.95-3.4.95-2.6 0-4.8-1.76-5.6-4.12H3.07v2.58A10 10 0 0 0 12 22zm-5.6-8.1a6 6 0 0 1 0-3.8V7.52H3.07a10 10 0 0 0 0 8.96L6.4 13.9zM12 5.98c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.52L6.4 10.1C7.2 7.74 9.4 5.98 12 5.98z"/></svg>';
-const ICON_TELEGRAM = '<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>';
+const ICON_GOOGLE = '<svg viewBox="0 0 18 18" aria-hidden="true" width="18" height="18"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92a8.78 8.78 0 0 0 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.32A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.97 10.72a5.41 5.41 0 0 1 0-3.44V4.96H.96a9 9 0 0 0 0 8.08l3.01-2.32z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 .96 4.96l3.01 2.32C4.68 5.16 6.66 3.58 9 3.58z"/></svg>';
+const ICON_TELEGRAM = '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><circle cx="12" cy="12" r="12" fill="#2AABEE"/><path fill="#fff" d="M5.43 11.87c3.5-1.52 5.83-2.53 7-3.02 3.33-1.39 4.03-1.63 4.48-1.64.1 0 .32.02.46.14.12.1.15.23.17.32.01.1.03.3.01.46-.18 1.9-.96 6.5-1.36 8.62-.17.9-.5 1.2-.82 1.23-.7.06-1.22-.46-1.9-.9-1.05-.7-1.64-1.12-2.66-1.8-1.18-.77-.41-1.2.26-1.9.18-.18 3.24-2.97 3.3-3.22 0-.03.01-.15-.06-.21s-.17-.04-.25-.02c-.1.02-1.79 1.14-5.06 3.35-.48.33-.91.49-1.3.48-.43-.01-1.25-.24-1.86-.44-.75-.24-1.35-.37-1.3-.79.03-.22.33-.44.89-.66z"/></svg>';
 
 const STYLE = `
 .kx-auth{display:grid;gap:24px;max-width:480px}
 .kx-auth[hidden],.kx-auth [hidden]{display:none!important}
-.kx-providers{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-.kx-providers:empty{display:none}
+.kx-providers{display:grid;grid-template-columns:1fr;gap:12px}
 .kx-btn{width:100%;justify-self:stretch;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--border-strong,rgba(255,255,255,.16));border-radius:var(--r-md,8px);background:transparent;color:var(--text,#fcfdff);font:inherit;font-size:14px;font-weight:500;line-height:1;cursor:pointer;transition:background-color var(--dur-fast,120ms) var(--ease,ease),border-color var(--dur-fast,120ms) var(--ease,ease)}
-.kx-btn:hover{background:var(--surface-2,#101012)}
+.kx-btn{min-height:48px!important;font-size:15px!important;gap:12px!important}
+.kx-btn:hover:not([disabled]){background:var(--surface-2,#101012)}
+.kx-btn[disabled]{cursor:default;opacity:.6}
+.kx-btn[aria-busy="true"]{opacity:.75}
+.kx-btn svg{flex:none}
 .kx-or{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted,#a1a4a5)}
 .kx-or::before,.kx-or::after{content:"";flex:1;height:1px;background:var(--border,rgba(255,255,255,.08))}
-.kx-providers:empty+.kx-or{display:none}
 .kx-form{display:grid;gap:16px;margin:0}
 .kx-form label{display:block;margin:0 0 8px;font-size:14px;color:var(--text-2,rgba(252,253,255,.86))}
 .kx-form input{width:100%;min-height:44px;padding:0 16px;border:1px solid var(--border-strong,rgba(255,255,255,.16));border-radius:var(--r-md,8px);background:var(--bg,#000);color:var(--text,#fcfdff);font:inherit;font-size:16px}
@@ -404,7 +406,7 @@ function injectStyle() {
 
 let mountCount = 0;
 
-export function mountAuth(root) {
+export function mountAuth(root, options = {}) {
   if (!root || root.dataset.kxMounted === 'yes') return;
   root.dataset.kxMounted = 'yes';
   injectStyle();
@@ -412,7 +414,10 @@ export function mountAuth(root) {
   const id = `kx${mountCount}`;
   root.innerHTML = `
     <div class="kx-auth">
-      <div class="kx-providers"></div>
+      <div class="kx-providers">
+        <button type="button" class="kx-btn" data-kx-provider="google" disabled aria-busy="true">${ICON_GOOGLE}<span>Продолжить с Google</span></button>
+        <button type="button" class="kx-btn" data-kx-provider="telegram" disabled aria-busy="true">${ICON_TELEGRAM}<span>Продолжить с Telegram</span></button>
+      </div>
       <div class="kx-or">или по почте</div>
       <form class="kx-form kx-email" novalidate>
         <div><label for="${id}-email">Почта</label><input id="${id}-email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="name@example.com"></div>
@@ -541,26 +546,27 @@ export function mountAuth(root) {
     emailInput.select();
   });
 
+  // Кнопки видны сразу; включаются, когда сервер входа ответил.
+  const googleBtn = providers.querySelector('[data-kx-provider="google"]');
+  const telegramBtn = providers.querySelector('[data-kx-provider="telegram"]');
+  loadScript('https://telegram.org/js/telegram-widget.js?22').catch(() => {});
+  let loadedConfig = null;
+  googleBtn.addEventListener('click', () => loadedConfig && startGoogle(loadedConfig));
+  telegramBtn.addEventListener('click', () => loadedConfig && startTelegram(loadedConfig, status));
+  if (options.providersOnly) {
+    root.querySelectorAll('.kx-or, .kx-email, .kx-verify, .kx-fine').forEach((el) => el.remove());
+  }
   authConfig().then((config) => {
-    if (config.googleClientId) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'kx-btn';
-      button.dataset.kxProvider = 'google';
-      button.innerHTML = `${ICON_GOOGLE}<span>Продолжить с Google</span>`;
-      button.addEventListener('click', () => startGoogle(config));
-      providers.append(button);
+    loadedConfig = config;
+    for (const [button, ok] of [[googleBtn, config.googleClientId], [telegramBtn, config.telegramBotId]]) {
+      button.removeAttribute('aria-busy');
+      button.disabled = false;
+      if (!ok) {
+        button.disabled = true;
+        button.title = 'Временно недоступно, войдите по почте';
+      }
     }
-    if (config.telegramBotId) {
-      loadScript('https://telegram.org/js/telegram-widget.js?22').catch(() => {});
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'kx-btn';
-      button.dataset.kxProvider = 'telegram';
-      button.innerHTML = `${ICON_TELEGRAM}<span>Войти через Telegram</span>`;
-      button.addEventListener('click', () => startTelegram(config, status));
-      providers.append(button);
-    }
+    if (options.providersOnly) return;
     if (config.turnstileSitekey) {
       loadScript('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit')
         .then(() => {
@@ -630,23 +636,29 @@ function bootApi() {
     document.querySelectorAll('[data-password-only]').forEach((el) => el.remove());
     mountAuth(root);
   }
-  // Гейт на лендинге: форма входа прямо под полем ссылки
+  // Гейт на лендинге («Начать бесплатно», вставка ссылки): та же форма без паролей
   const gate = document.getElementById('gate');
   if (gate) {
-    gate.querySelectorAll('.auth, #gate-email, .auth-status').forEach((el) => {
-      el.hidden = true;
-      el.style.display = 'none';
-    });
-    const box = document.createElement('div');
-    box.className = 'kx-gate';
+    gate.querySelectorAll('.auth, #gate-email, .auth-status').forEach((el) => el.remove());
+    let box = document.getElementById('gate-auth');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'gate-auth';
+      gate.append(box);
+    }
     box.style.marginTop = '24px';
-    gate.append(box);
     mountAuth(box);
   }
-  // Карточка внизу лендинга: только ссылка на регистрацию (форма на странице одна)
-  document.querySelectorAll('.auth-card [data-provider-note]').forEach((el) => {
-    el.hidden = true;
-    el.style.display = 'none';
+  // Карточка внизу лендинга: быстрые кнопки Google и Telegram, почта по ссылке «Создать аккаунт»
+  document.querySelectorAll('.auth-card').forEach((card) => {
+    card.querySelectorAll('[data-provider-note]').forEach((el) => el.remove());
+    const auth = card.querySelector('.auth');
+    if (!auth || card.querySelector('.kx-quick')) return;
+    const quick = document.createElement('div');
+    quick.className = 'kx-quick';
+    quick.style.cssText = 'flex:1 1 100%;max-width:400px';
+    auth.prepend(quick);
+    mountAuth(quick, { providersOnly: true });
   });
 }
 

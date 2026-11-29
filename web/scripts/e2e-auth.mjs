@@ -35,7 +35,7 @@ const check = (cond, msg) => { if (!cond) throw new Error(`FAIL ${msg}`); consol
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function ready(page) {
-  await page.waitForSelector('.kx-btn[data-kx-provider="telegram"]', { timeout: 15000 });
+  await page.waitForSelector('.kx-btn[data-kx-provider="telegram"]:not([disabled])', { timeout: 15000 });
   await page.waitForFunction(() => document.querySelector('[name="cf-turnstile-response"]')?.value, { timeout: 30000 });
   await page.evaluate(() => document.fonts.ready);
   await pause(600);
@@ -49,15 +49,37 @@ async function open(url, viewport) {
   return page;
 }
 
+const EMAIL = `e2e-${Date.now()}@example.com`;
 const mobile = { width: 375, height: 812, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 let failed = false;
 try {
+  // Кнопки видны сразу, даже пока сервер входа не ответил
+  const slow = await browser.newPage();
+  await slow.setViewport({ width: 1440, height: 900 });
+  await slow.setRequestInterception(true);
+  slow.on('request', (req) => {
+    if (req.url().startsWith(`${authApi}/config`)) setTimeout(() => req.continue().catch(() => {}), 4000); else req.continue();
+  });
+  await slow.goto(`${base}/register/`, { waitUntil: 'domcontentloaded' });
+  await slow.waitForSelector('.kx-btn[data-kx-provider="google"]', { timeout: 3000 });
+  const early = await slow.$$eval('.kx-btn', (els) => els.map((el) => [el.textContent.trim(), el.getAttribute('aria-busy')]));
+  check(early.length === 2 && early[0][0] === 'Продолжить с Google' && early[1][0] === 'Продолжить с Telegram' && early[0][1] === 'true', 'кнопки Google и Telegram видны сразу, до ответа сервера');
+  await slow.close();
+
+  for (const url of ['/', '/?auth=1', '/register/', '/login/']) {
+    const p = await browser.newPage();
+    await p.goto(`${base}${url}`, { waitUntil: 'networkidle2' });
+    await p.waitForSelector('.kx-btn');
+    check(await p.$('input[type="password"]') === null, `на ${url} нет полей пароля`);
+    await p.close();
+  }
+
   const page = await open(`${base}/register/`);
   check(await page.$('#register-form') === null, 'старая форма с паролем убрана');
   check((await page.$$('.kx-btn')).length === 2, 'кнопки Google и Telegram на месте');
   await page.screenshot({ path: `${shots}/register-1440.png`, fullPage: true });
 
-  await page.type('.kx-email input', 'e2e@example.com');
+  await page.type('.kx-email input', EMAIL);
   await page.click('.kx-email .kx-submit');
   await page.waitForSelector('.kx-verify:not([hidden])', { timeout: 15000 });
   const code = (await page.$eval('.auth-status', (el) => el.textContent)).match(/(\d{6})/)?.[1];
@@ -67,22 +89,29 @@ try {
   await page.waitForFunction(() => /Неверный код/.test(document.querySelector('.auth-status').textContent), { timeout: 10000 });
   check(true, 'неверный код отклонён');
   await page.$eval('.kx-verify input', (el) => { el.value = ''; });
-  await Promise.all([page.waitForNavigation({ timeout: 15000 }), page.type('.kx-verify input', code)]);
-  check(page.url().endsWith('/studio/?welcome=1'), 'новый пользователь попал в студию с ?welcome=1');
+  const [nav1] = await Promise.all([
+    page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/studio/'), { timeout: 15000 }),
+    page.type('.kx-verify input', code),
+  ]);
+  check(nav1.url().endsWith('/studio/?welcome=1'), 'новый пользователь попал в студию с ?welcome=1 (онбординг)');
+  await page.waitForNavigation({ timeout: 15000 }).catch(() => {});
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('klypix.session.v1')));
-  check(saved.email === 'e2e@example.com' && saved.accessToken && saved.provider === 'email', 'сессия сохранена');
+  check(saved.email === EMAIL && saved.accessToken && saved.provider === 'email', 'сессия сохранена');
   const me = await fetch(`${authApi}/me`, { headers: { Authorization: `Bearer ${saved.accessToken}` } }).then((r) => r.json());
-  check(me.user?.email === 'e2e@example.com', 'сервер узнаёт сессию (/me)');
+  check(me.user?.email === EMAIL, 'сервер узнаёт сессию (/me)');
 
   // повторный вход той же почтой: студия без ?welcome
   const p2 = await open(`${base}/login/`);
   await p2.screenshot({ path: `${shots}/login-1440.png`, fullPage: true });
-  await p2.type('.kx-email input', 'e2e@example.com');
+  await p2.type('.kx-email input', EMAIL);
   await p2.click('.kx-email .kx-submit');
   await p2.waitForSelector('.kx-verify:not([hidden])', { timeout: 15000 });
   const code2 = (await p2.$eval('.auth-status', (el) => el.textContent)).match(/(\d{6})/)?.[1];
-  await Promise.all([p2.waitForNavigation({ timeout: 15000 }), p2.type('.kx-verify input', code2)]);
-  check(p2.url().endsWith('/studio/'), 'вернувшийся пользователь попал в студию без ?welcome');
+  const [nav2] = await Promise.all([
+    p2.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/studio/'), { timeout: 15000 }),
+    p2.type('.kx-verify input', code2),
+  ]);
+  check(nav2.url().endsWith('/studio/'), 'вернувшийся пользователь попал в студию без ?welcome');
 
   // Google: кнопка ведёт на accounts.google.com с нужными параметрами
   const p3 = await browser.newPage();
@@ -98,19 +127,34 @@ try {
   const gu = new URL(googleUrl);
   check(gu.searchParams.get('response_type') === 'id_token' && gu.searchParams.get('redirect_uri') === `${base}/login/` && gu.searchParams.get('nonce'), 'Google: верный адрес входа (id_token, redirect /login/, nonce)');
 
+  // Telegram: кнопка открывает окно Telegram Login для бота
+  const t = await open(`${base}/login/`);
+  const popupPromise = new Promise((resolve) => browser.once('targetcreated', (target) => resolve(target.url())));
+  await t.click('.kx-btn[data-kx-provider="telegram"]');
+  const popupUrl = await Promise.race([popupPromise, pause(5000).then(() => '')]);
+  check(popupUrl.startsWith('https://oauth.telegram.org/auth') && popupUrl.includes('bot_id='), `Telegram: открылось окно входа (${popupUrl.slice(0, 60)}…)`);
+
+  // нижняя карточка лендинга: быстрые кнопки
+  const lc = await open(`${base}/`);
+  check((await lc.$$('.auth-card .kx-btn')).length === 2, 'в карточке внизу лендинга есть кнопки Google и Telegram');
+
   const m = await open(`${base}/register/`, mobile);
+  await m.evaluate(() => localStorage.clear());
+  await m.reload({ waitUntil: 'networkidle2' });
+  await ready(m);
   await m.screenshot({ path: `${shots}/register-375.png`, fullPage: true });
+  await m.screenshot({ path: `${shots}/register-quick-375.png`, fullPage: true });
 
   const g = await open(`${base}/?auth=1`);
-  check(await g.$eval('#gate-email', (el) => el.style.display === 'none'), 'на лендинге старая форма скрыта, новая под полем ссылки');
+  check(await g.$('#gate-email') === null && (await g.$$('#gate .kx-btn')).length === 2, 'гейт на лендинге: быстрые кнопки и почта, без паролей');
   await g.$eval('#gate', (el) => el.scrollIntoView({ block: 'center' }));
   await pause(500);
   const box = await g.$eval('#gate', (el) => { const r = el.getBoundingClientRect(); return { y: Math.max(0, r.top + window.scrollY - 200), h: r.height + 280 }; });
-  await g.screenshot({ path: `${shots}/landing-gate-1440.png`, clip: { x: 0, y: box.y, width: 1440, height: box.h } });
+  await g.screenshot({ path: `${shots}/gate-quick-1440.png`, clip: { x: 0, y: box.y, width: 1440, height: box.h } });
   const gm = await open(`${base}/?auth=1`, mobile);
   await gm.$eval('#gate', (el) => el.scrollIntoView({ block: 'start' }));
   await pause(500);
-  await gm.screenshot({ path: `${shots}/landing-gate-375.png` });
+  await gm.screenshot({ path: `${shots}/gate-quick-375.png` });
   console.log('E2E входа пройден');
 } catch (error) {
   failed = true;

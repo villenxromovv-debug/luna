@@ -107,10 +107,12 @@ try {
   if (!landingHtml.includes('src="/assets/')) throw new Error('landing assets are not rooted at /');
   await page.screenshot({ path: path.join(artifacts, 'landing.png'), fullPage: true });
   await page.goto(`http://127.0.0.1:${port}/register/`, { waitUntil: 'domcontentloaded' });
-  await page.type('#email', 'clip@example.com');
-  await page.type('#password', 'longpassword');
-  await page.type('#password_confirm', 'longpassword');
-  await page.click('#register-form button[type="submit"]');
+  // Вход без пароля (Google, Telegram, код на почту) проверяет scripts/e2e-auth.mjs. Здесь просто кладём сессию.
+  if (await page.$('input[type="password"]')) throw new Error('register page still has a password field');
+  await page.evaluate(() => {
+    localStorage.setItem('klypix.session.v1', JSON.stringify({ id: 'e2e', email: 'clip@example.com', provider: 'email', expiresAt: Date.now() + 3600_000 }));
+    location.assign('/studio/');
+  });
   await page.waitForFunction(() => location.pathname.startsWith('/studio'), { timeout: 20_000 });
   await page.goto(`http://127.0.0.1:${port}/studio/`, { waitUntil: 'domcontentloaded' });
   const moduleSrc = await page.$eval('script[type="module"]', (el) => el.src);

@@ -22,7 +22,6 @@
     p{margin:0;color:var(--text-2)}
     .auth-page>p{margin-top:12px}
     #auth-root{margin-top:40px}
-    html:not(.kx-ready) [data-api-only],html:not(.kx-ready) [data-password-only]{visibility:hidden}
     form{display:grid;gap:16px;margin-top:40px}
     label{display:block;margin-bottom:8px;font-size:14px;color:var(--text-2)}
     input{width:100%;min-height:44px;padding:0 16px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--bg);color:var(--text);font:inherit;font-size:16px}
@@ -41,16 +40,8 @@
   <main class="wrap auth-page">
     <a class="logo" href="__BASE__"><img src="__BASE__assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
     <h1>Создать аккаунт</h1>
-    <p data-api-only>Google, Telegram или код на почту. Пароль придумывать не нужно.</p>
-    <p data-password-only>Минимум 10 символов. Пароль не сохраняется открытым текстом.</p>
-    <div id="auth-root" data-api-only></div>
-    <form id="register-form" data-password-only method="get" action="__BASE__register/" novalidate>
-      <div><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
-      <div><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10"></div>
-      <div><label for="password_confirm">Повтор пароля</label><input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required minlength="10"></div>
-      <button type="submit">Создать и открыть студию</button>
-      <p class="auth-status" role="status"></p>
-    </form>
+    <p>Быстрее всего через Google или Telegram. Можно и по почте: пришлём код, пароль не нужен.</p>
+    <div id="auth-root"></div>
     <p class="alt legal">Продолжая, вы принимаете <a href="__BASE__terms/">условия</a> и <a href="__BASE__privacy/">политику конфиденциальности</a>.</p>
     <p class="alt">Уже есть аккаунт? <a href="__BASE__login/">Войти</a></p>
   </main>
