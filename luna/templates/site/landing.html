@@ -144,11 +144,29 @@
     .strip__tick{position:absolute;top:0;left:var(--x);width:0}
     .strip__tick::before{content:"";position:absolute;top:-5px;left:-1px;width:2px;height:10px;background:var(--accent)}
     .strip__tick .mono{position:absolute;top:8px;left:0;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:var(--text-2)}
-    .clips{grid-area:clips;display:flex;gap:12px;padding-top:24px;border-top:1px solid var(--border)}
-    .clip{position:relative;flex:none;width:152px;aspect-ratio:9/16;overflow:hidden;border-radius:var(--r-md)}
-    .clip img{width:100%;height:100%;object-fit:cover}
-    .clip__time{position:absolute;top:8px;left:8px;padding:2px 7px;border-radius:var(--r-sm);background:rgba(0,0,0,.76);color:var(--text);font-size:12px}
-    .clip__bar{position:absolute;right:8px;bottom:8px;left:8px;height:2px;background:rgba(0,0,0,.76)}
+    .clips{grid-area:clips;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:24px;border-top:1px solid var(--border)}
+    .clip{position:relative;min-width:0;aspect-ratio:9/16;overflow:hidden;border-radius:var(--r-md);background:#000}
+    .clip:nth-child(n+3){display:none}
+    .clip img,.clip video{width:100%;height:100%;object-fit:cover;vertical-align:middle}
+    .clip video{display:block}
+    .clip img{position:absolute;inset:0;z-index:0}
+    .clip video{position:relative;z-index:1}
+    @media (min-width:720px){
+      .clips{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .clip:nth-child(-n+3){display:block}
+      .clip:nth-child(n+4){display:none}
+    }
+    @media (min-width:960px){
+      .clips{grid-template-columns:repeat(4,minmax(0,1fr))}
+      .clip:nth-child(-n+4){display:block}
+      .clip:nth-child(n+5){display:none}
+    }
+    @media (min-width:1200px){
+      .clips{grid-template-columns:repeat(6,minmax(0,1fr))}
+      .clip:nth-child(n){display:block}
+    }
+    .clip__time{position:absolute;z-index:2;top:8px;left:8px;padding:2px 7px;border-radius:var(--r-sm);background:rgba(0,0,0,.76);color:var(--text);font-size:12px}
+    .clip__bar{position:absolute;z-index:2;right:8px;bottom:8px;left:8px;height:2px;background:rgba(0,0,0,.76)}
     .clip__bar i{display:block;width:var(--p);height:100%;background:rgba(252,253,255,.6)}
     .result figcaption{grid-area:cap;max-width:62ch;padding-top:24px;border-top:1px solid var(--border);font-size:13px;line-height:1.55;color:var(--muted);text-wrap:pretty}
 
@@ -212,8 +230,6 @@
       .sec__lead{justify-self:start}
       .signup{grid-template-columns:minmax(0,1fr)}
       .auth-card .auth{justify-content:flex-start}
-      .clips{overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
-      .clip{scroll-snap-align:start}
       .steps{grid-template-columns:minmax(0,1fr)}
       .step{padding:24px 0}
       .step + .step{padding:24px 0;border-top:1px solid var(--border);border-left:0}
@@ -243,6 +259,7 @@
     @media (prefers-reduced-motion:reduce){
       html{scroll-behavior:auto}
       *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+      .clip video{display:none}
     }
 </style>
 </head>
@@ -354,9 +371,12 @@
           </div>
         </div>
         <div class="clips" aria-hidden="true">
-          <div class="clip"><img src="/assets/site/landing/clip-1.jpg" alt="" width="405" height="720" loading="lazy"><span class="clip__time mono">0:01</span><span class="clip__bar" style="--p:63%"><i></i></span></div>
-          <div class="clip"><img src="/assets/site/landing/clip-2.jpg" alt="" width="405" height="720" loading="lazy"><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:32%"><i></i></span></div>
-          <div class="clip"><img src="/assets/site/landing/clip-3.jpg" alt="" width="405" height="720" loading="lazy"><span class="clip__time mono">0:13</span><span class="clip__bar" style="--p:68%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-1.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-1.jpg" width="360" height="640" data-moment="0:42:23"><source src="/assets/site/landing/clip-1.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-2.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-2.jpg" width="360" height="640" data-moment="1:14:23"><source src="/assets/site/landing/clip-2.mp4" type="video/mp4"></video><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-3.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-3.jpg" width="360" height="640" data-moment="1:53:22"><source src="/assets/site/landing/clip-3.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-4.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-4.jpg" width="360" height="640" data-moment="0:30:39"><source src="/assets/site/landing/clip-4.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-5.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-5.jpg" width="360" height="640" data-moment="1:08:17"><source src="/assets/site/landing/clip-5.mp4" type="video/mp4"></video><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-6.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-6.jpg" width="360" height="640" data-moment="1:16:32"><source src="/assets/site/landing/clip-6.mp4" type="video/mp4"></video><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
         </div>
         <figcaption>Пример на реальном выпуске: подкаст Александра Соколовского с Андреем Дороничевым. Кадры и тайминги взяты с YouTube, названия моментов — так их сформулировал бы ИИ.</figcaption>
       </figure>
@@ -579,6 +599,45 @@
         });
         document.addEventListener("keydown", function (e) {
           if (e.key === "Escape") menu.removeAttribute("open");
+        });
+      }
+    })();
+  </script>
+  <script>
+    (function () {
+      var clips = document.querySelectorAll(".clip video");
+      if (!clips.length) return;
+      var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+      function setBar(video) {
+        var bar = video.parentElement && video.parentElement.querySelector(".clip__bar");
+        if (!bar || !video.duration) return;
+        bar.style.setProperty("--p", (100 * video.currentTime / video.duration).toFixed(2) + "%");
+      }
+      function stopAll() {
+        clips.forEach(function (video) {
+          video.pause();
+          video.removeAttribute("autoplay");
+        });
+      }
+      if (reduce.matches) { stopAll(); return; }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var video = entry.target;
+          if (entry.isIntersecting && !reduce.matches) {
+            var play = video.play();
+            if (play && play.catch) play.catch(function () {});
+          } else {
+            video.pause();
+          }
+        });
+      }, { threshold: 0.5 });
+      clips.forEach(function (video) {
+        video.addEventListener("timeupdate", function () { setBar(video); });
+        io.observe(video);
+      });
+      if (reduce.addEventListener) {
+        reduce.addEventListener("change", function () {
+          if (reduce.matches) { io.disconnect(); stopAll(); }
         });
       }
     })();
