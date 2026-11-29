@@ -24,6 +24,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Test the auth Worker
+        working-directory: auth-server
+        run: npm test
       - name: Test and build the static site
         working-directory: web
         env:

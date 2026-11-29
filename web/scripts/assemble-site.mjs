@@ -23,17 +23,25 @@ html = html
   .replaceAll('{{providers}}', '')
   .replaceAll('{{next}}', 'studio/');
 
+// Гейт «Остался один шаг»: без паролей. Форму входа (Google, Telegram, код на почту) рисует auth.js в #gate-auth.
+{
+  const start = html.indexOf('<div class="auth">', html.indexOf('id="gate"'));
+  const end = html.indexOf('</form>', start);
+  if (start < 0 || end < 0) throw new Error('landing gate markup changed: cannot replace the password form');
+  html = `${html.slice(0, start)}<div id="gate-auth"></div>${html.slice(end + '</form>'.length)}`;
+}
 html = html.replaceAll('method="post"', 'method="get"');
 html = applySiteBase(html, base);
 html = html.replace(
   '<li><a href="https://www.gnu.org/licenses/agpl-3.0.html">Лицензия AGPL-3.0</a></li>',
-  '<li><a href="https://www.gnu.org/licenses/agpl-3.0.html">Лицензия AGPL-3.0</a></li>\n          <li><a href="https://github.com/villenxromovv-debug/luna">Исходный код</a></li>',
+  `<li><a href="https://www.gnu.org/licenses/agpl-3.0.html">Лицензия AGPL-3.0</a></li>\n          <li><a href="https://github.com/villenxromovv-debug/luna">Исходный код</a></li>\n          <li><a href="${joinBase(base, 'privacy/')}">Конфиденциальность</a></li>\n          <li><a href="${joinBase(base, 'terms/')}">Условия</a></li>`,
 );
 html = html.replace(
   '</body>',
   `<script src="${joinBase(base, 'site-config.js')}"></script>\n<script type="module" src="${joinBase(base, 'auth.js')}"></script>\n</body>`,
 );
 
+if (html.includes('type="password"')) throw new Error('landing still has a password field');
 if (html.includes('{{') || html.includes('method="post"') || html.includes('/luna/')) {
   throw new Error('landing still has template markers, a POST form, or a /luna/ prefix');
 }
@@ -61,10 +69,11 @@ const stores = [
   AMO_URL && storeSection('ff', 'Firefox на компьютере', 'Firefox: в один клик', 'Откройте страницу в каталоге Firefox и нажмите «Добавить в Firefox».', AMO_URL, 'Установить из каталога Firefox'),
   EDGE_URL && storeSection('edge', 'Microsoft Edge', 'Edge: в один клик', 'Откройте страницу в каталоге Edge и нажмите «Получить».', EDGE_URL, 'Установить из каталога Edge'),
 ].filter(Boolean).join('\n');
-for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'], ['extension.html', 'extension']]) {
+for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'], ['extension.html', 'extension'], ['privacy.html', 'privacy'], ['terms.html', 'terms']]) {
   const page = (await readFile(resolve(webRoot, file), 'utf8'))
     .replaceAll('__BASE__', base)
     .replace('<!--STORES-->', stores);
+  if (page.includes('type="password"')) throw new Error(`${file} still has a password field`);
   await mkdir(resolve(out, dir), { recursive: true });
   await writeFile(resolve(out, dir, 'index.html'), page);
 }

@@ -3,6 +3,8 @@
 window.KLYPIX_SITE_CONFIG = {
   SUPABASE_URL: '',
   SUPABASE_ANON_KEY: '',
+  // Сервер входа (бесплатный Worker klypix-auth): Google, Telegram, код на почту, Turnstile. Пусто: старый вход паролем.
+  AUTH_API: 'https://klypix-auth.klypixklypixklypix.workers.dev',
   // Запасной сервер для ссылок (бесплатный Cloudflare Worker). Пусто: только расширение и файл.
   LINK_SERVER: 'https://klypix-link.klypixklypixklypix.workers.dev',
   // Страница расширения в каталоге Firefox (AMO).
