@@ -18,8 +18,8 @@ export function fakeD1() {
           return db.prepare(sql).get(...args) ?? null;
         },
         async run() {
-          db.prepare(sql).run(...args);
-          return { success: true };
+          const info = db.prepare(sql).run(...args);
+          return { success: true, meta: { changes: Number(info.changes) } };
         },
       };
       return stmt;

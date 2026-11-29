@@ -6,6 +6,7 @@ compatibility_date = "2026-11-01"
 #   SESSION_SECRET      подпись сессий (случайные 32+ байта)
 #   TURNSTILE_SECRET    секрет виджета Turnstile
 #   TELEGRAM_BOT_TOKEN  токен бота от @BotFather
+#   TELEGRAM_WEBHOOK_SECRET  секрет вебхука бота (заголовок X-Telegram-Bot-Api-Secret-Token)
 #   MAIL_API_KEY        ключ почтового сервиса (Resend или Brevo)
 
 [vars]
@@ -18,6 +19,9 @@ MAIL_PROVIDER = "resend"
 MAIL_FROM = "Klypix <code@klypix.ru>"
 # Потолок писем в сутки (бесплатный Resend: 100/сутки, Brevo: 300/сутки)
 MAIL_DAILY_LIMIT = "90"
+# Бот входа (deep link t.me/<бот>?start=...). Вебхук: POST /telegram/webhook, секрет TELEGRAM_WEBHOOK_SECRET
+TELEGRAM_BOT_USERNAME = "KlypixLoginBot"
+SITE_URL = "https://klypix.ru"
 
 [[d1_databases]]
 binding = "DB"

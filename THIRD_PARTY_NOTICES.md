@@ -28,6 +28,10 @@ The license does not grant trademark rights. The Luna name and logo remain with 
 
 `luna/clipper/yt_words.py` is adapted from [NeonClipping](https://github.com/iamajmeena/neonclipping) by iamajmeena, licensed under the MIT License. It reads YouTube's json3 caption track to get one timestamp per word, which keeps burned-in captions on the speaker's heels. Luna's copy carries an `SPDX-License-Identifier: MIT` header, and the parsing was changed: typed return values, network failures return `None` instead of raising.
 
+## QR code generator (MIT)
+
+`web/site-dist/vendor/qrcode.js` is [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), Copyright (c) 2009 Kazuhiko Arase, MIT license. Used for the Telegram sign-in QR code.
+
 ## Dependencies
 
 Dependencies are installed from `requirements.txt` under their own licenses, and Luna does not relicense them. Published Docker images also include FFmpeg and FFprobe from Debian, under FFmpeg's own license terms. The optional local Whisper provider installs `faster-whisper` from `requirements-whisper.txt`, also under its own license.

@@ -78,6 +78,9 @@ for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'
   await writeFile(resolve(out, dir, 'index.html'), page);
 }
 await cp(resolve(repoRoot, 'luna/assets/site'), resolve(out, 'assets/site'), { recursive: true });
+// QR-код для входа через бота Telegram (MIT, Kazuhiko Arase)
+await mkdir(resolve(out, 'vendor'), { recursive: true });
+await cp(resolve(webRoot, 'node_modules/qrcode-generator/qrcode.js'), resolve(out, 'vendor/qrcode.js'));
 await cp(resolve(repoRoot, 'luna/assets/fonts'), resolve(out, 'assets/fonts'), { recursive: true });
 const cname = (await readFile(resolve(webRoot, 'CNAME'), 'utf8')).trim();
 if (cname !== 'klypix.ru') throw new Error(`CNAME must be exactly klypix.ru, got ${cname}`);
