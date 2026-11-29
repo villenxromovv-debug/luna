@@ -1,0 +1,25 @@
+name = "klypix-auth"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# Бесплатный план Workers + D1. Адрес: https://klypix-auth.klypixklypixklypix.workers.dev
+# Секреты (wrangler secret put, в репозиторий не попадают):
+#   SESSION_SECRET      подпись сессий (случайные 32+ байта)
+#   TURNSTILE_SECRET    секрет виджета Turnstile
+#   TELEGRAM_BOT_TOKEN  токен бота от @BotFather
+#   MAIL_API_KEY        ключ почтового сервиса (Resend или Brevo)
+
+[vars]
+ALLOWED_ORIGINS = "https://klypix.ru,https://www.klypix.ru,https://klypix.khrom.space"
+TURNSTILE_SITEKEY = "0x4AAAAAAGYLVft0QRb7dpvW"
+TURNSTILE_HOSTNAMES = "klypix.ru,www.klypix.ru,klypix.khrom.space"
+GOOGLE_CLIENT_ID = ""
+# resend | brevo
+MAIL_PROVIDER = "resend"
+MAIL_FROM = "Klypix <code@klypix.ru>"
+# Потолок писем в сутки (бесплатный Resend: 100/сутки, Brevo: 300/сутки)
+MAIL_DAILY_LIMIT = "90"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "klypix-auth"
+database_id = "72802b5f-c328-41a4-8318-ada028042786"
