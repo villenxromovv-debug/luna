@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { studioBase } from './scripts/site-base.mjs';
 
 const isolation = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -7,7 +8,7 @@ const isolation = {
 };
 
 export default defineConfig({
-  base: './',
+  base: studioBase(),
   server: { headers: isolation, port: 5173 },
   preview: { headers: isolation, port: 4173 },
   build: {

@@ -3,6 +3,21 @@ import test from 'node:test';
 import { cleanCaption, dropOverlaps, getHighlights, parseClips, PROMPT } from '../src/highlights.js';
 import { chunkText, screenAt, buildScreens } from '../src/subtitles.js';
 import { formatTimecode, parseTimecode } from '../src/time.js';
+import { applySiteBase, siteBase, studioBase } from '../scripts/site-base.mjs';
+
+test('site base defaults to the apex and can mount under /luna/', () => {
+  assert.equal(siteBase({}), '/');
+  assert.equal(studioBase({}), '/studio/');
+  assert.equal(siteBase({ SITE_BASE: '/luna' }), '/luna/');
+  assert.equal(studioBase({ SITE_BASE: '/luna/' }), '/luna/studio/');
+  const rooted = applySiteBase('<a href="/"></a><a href="/login">Войти</a><img src="/assets/site/a.svg"><a href="#result">Что получится</a>', '/');
+  assert.match(rooted, /href="\/studio\/"/);
+  assert.match(rooted, /src="\/assets\/site\/a.svg"/);
+  assert.equal(rooted.includes('/luna/'), false);
+  const nested = applySiteBase('<a href="/"></a><img src="/assets/site/a.svg">', '/luna/');
+  assert.match(nested, /href="\/luna\/"/);
+  assert.match(nested, /src="\/luna\/assets\/site\/a.svg"/);
+});
 
 test('timecodes round-trip minutes and hours', () => {
   assert.equal(parseTimecode('1:02.50'), 62.5);

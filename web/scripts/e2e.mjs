@@ -101,8 +101,16 @@ page.on('pageerror', (error) => console.log(`[pageerror] ${error.message}`));
 try {
   await mkdir(artifacts, { recursive: true });
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
+  const landingHtml = await page.content();
+  if (landingHtml.includes('/luna/')) throw new Error('landing still references /luna/');
+  if (!landingHtml.includes('href="/studio/"')) throw new Error('landing does not link to /studio/');
+  if (!landingHtml.includes('src="/assets/')) throw new Error('landing assets are not rooted at /');
   await page.screenshot({ path: path.join(artifacts, 'landing.png'), fullPage: true });
   await page.goto(`http://127.0.0.1:${port}/studio/`, { waitUntil: 'domcontentloaded' });
+  const moduleSrc = await page.$eval('script[type="module"]', (el) => el.src);
+  const coiSrc = await page.$eval('script[src*="coi-serviceworker"]', (el) => el.src);
+  if (!moduleSrc.includes('/studio/assets/')) throw new Error(`studio bundle is not under /studio/: ${moduleSrc}`);
+  if (!coiSrc.endsWith('/studio/coi-serviceworker.js')) throw new Error(`coi script scope is wrong: ${coiSrc}`);
   await waitIsolated(page);
   await page.waitForSelector('#drop');
   await page.screenshot({ path: path.join(artifacts, 'studio-empty.png'), fullPage: false });

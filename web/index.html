@@ -6,7 +6,7 @@
   <title>Klypix — студия в браузере</title>
   <meta name="description" content="Нарезка, расшифровка Whisper и субтитры в браузере. Видео не уходит с устройства." />
   <meta name="theme-color" content="#0d0d0d" />
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
   <script>
     window.coi = {
       coepCredentialless: function () { return true; },
@@ -14,12 +14,12 @@
       quiet: true
     };
   </script>
-  <script src="./coi-serviceworker.js"></script>
+  <script src="%BASE_URL%coi-serviceworker.js"></script>
 </head>
 <body data-phase="boot" data-isolated="no">
   <header class="nav">
     <nav class="nav-pill" aria-label="Студия">
-      <a class="brand" href="../">Klypix</a>
+      <a class="brand" href="%BASE_URL%../">Klypix</a>
       <button type="button" id="tab-studio" aria-selected="true">Студия</button>
       <button type="button" id="tab-projects" aria-selected="false">Проекты</button>
       <button type="button" id="tab-settings" aria-selected="false">Настройки</button>
@@ -137,7 +137,7 @@
     <span id="isolation">Проверяю изоляцию страницы…</span>
     <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a>
     <a href="https://github.com/villenxromovv-debug/luna">Исходный код</a>
-    <a href="../">На главную</a>
+    <a href="%BASE_URL%../">На главную</a>
   </footer>
   <video id="source" playsinline muted></video>
   <script type="module" src="./src/main.js"></script>

@@ -171,7 +171,7 @@ Inside a container, the Settings folder picker and Open Folder button cannot rea
 | Local Whisper transcription | None for transcription | Install `requirements-whisper.txt` and set `LOCAL_TRANSCRIBE_PROVIDER=whisper` |
 | Cookies for restricted videos | None | Optional upload in Settings for age- or login-gated sources (`cookies.txt`) |
 
-Браузерная студия в `web/` собирается в статику и не требует Python: файл загружается с устройства, Whisper и MP4 считаются в Chrome. Локально: `cd web && npm ci && npm run dev`. Публичные страницы: [лендинг](https://villenxromovv-debug.github.io/luna/) и [студия](https://villenxromovv-debug.github.io/luna/studio/). Подробности в `web/README.md`. Серверное приложение в `luna/` от этого не меняется.
+Браузерная студия в `web/` собирается в статику и не требует Python: файл загружается с устройства, Whisper и MP4 считаются в Chrome. Локально: `cd web && npm ci && npm run dev` (студия на http://127.0.0.1:5173/studio/). Публичные страницы: [khrom.space](https://khrom.space/) и [студия](https://khrom.space/studio/). Префикс задаётся `SITE_BASE` (по умолчанию `/`). Подробности в `web/README.md`. Серверное приложение в `luna/` от этого не меняется.
 
 ## Update
 

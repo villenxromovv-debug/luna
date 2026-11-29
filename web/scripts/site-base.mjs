@@ -1,0 +1,36 @@
+/** Site mount point. '/' is the apex domain; '/luna/' is the GitHub project-pages path. */
+
+export function siteBase(env = process.env) {
+  const raw = String(env.SITE_BASE ?? '/').trim();
+  if (!raw || raw === '/') return '/';
+  const lead = raw.startsWith('/') ? raw : `/${raw}`;
+  return lead.endsWith('/') ? lead : `${lead}/`;
+}
+
+export function joinBase(base, rel) {
+  const clean = String(rel).replace(/^\/+/, '');
+  if (base === '/') return `/${clean}`;
+  return `${base}${clean}`;
+}
+
+export function studioBase(env = process.env) {
+  return joinBase(siteBase(env), 'studio/');
+}
+
+export function applySiteBase(html, base = siteBase()) {
+  const home = base;
+  const studio = joinBase(base, 'studio/');
+  const assets = joinBase(base, 'assets/');
+  let out = html;
+  out = out.replaceAll('href="/login"', `href="${studio}"`);
+  out = out.replaceAll('href="/register"', `href="${studio}"`);
+  out = out.replaceAll('action="/register"', `action="${studio}"`);
+  out = out.replaceAll('src="/assets/', `src="${assets}`);
+  out = out.replaceAll('href="/assets/', `href="${assets}`);
+  out = out.replace(/href="\/"(?=[\s>])/g, `href="${home}"`);
+  out = out.replaceAll(
+    '<a href="#result">Что получится</a>',
+    `<a href="${studio}">Студия</a>\n          <a href="#result">Что получится</a>`,
+  );
+  return out;
+}

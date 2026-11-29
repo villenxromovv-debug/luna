@@ -2,10 +2,12 @@
 
 Статическая сборка: загрузка файла, обрезка по таймкоду, кадр 9:16 / 1:1 / 3:4, Whisper в браузере, субтитры и MP4. Видео не отправляется на сервер. Серверное приложение в `luna/` не заменяется.
 
-Публичные адреса:
+Публичные адреса (домен `khrom.space`, корень сайта `/`):
 
-- https://villenxromovv-debug.github.io/luna/
-- https://villenxromovv-debug.github.io/luna/studio/
+- https://khrom.space/
+- https://khrom.space/studio/
+
+`SITE_BASE` задаёт префикс. По умолчанию `/`, студия тогда живёт на `/studio/`. Для старого адреса GitHub Pages: `SITE_BASE=/luna/ npm run build:site`.
 
 ## Локально
 
@@ -16,15 +18,15 @@ npm test
 npm run dev
 ```
 
-Откройте http://127.0.0.1:5173/ . Dev-сервер отдаёт COOP/COEP, поэтому `ffmpeg.wasm` работает без service worker.
+Студия: http://127.0.0.1:5173/studio/ . Dev-сервер отдаёт COOP/COEP, поэтому `ffmpeg.wasm` работает без service worker.
 
-Сборка всего сайта (лендинг + `/studio/`):
+Сборка всего сайта (лендинг в корне и студия в `/studio/`):
 
 ```bash
 npm run build:site
 ```
 
-Каталог `site-dist/` можно раздать любым статическим сервером. На GitHub Pages изоляцию включает `coi-serviceworker.js` (заголовки Pages не ставит). Для Cloudflare Pages в корне сборки лежит `_headers` с `Cross-Origin-Opener-Policy` и `Cross-Origin-Embedder-Policy: credentialless`.
+В корне `site-dist/` лежит `CNAME` со значением `khrom.space`. Каталог можно раздать любым статическим сервером. На GitHub Pages изоляцию включает `coi-serviceworker.js` (заголовки Pages не ставит). Для Cloudflare Pages в корне сборки лежит `_headers` с `Cross-Origin-Opener-Policy` и `Cross-Origin-Embedder-Policy: credentialless`.
 
 ## Ограничения
 
