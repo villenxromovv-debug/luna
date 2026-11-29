@@ -1,0 +1,10 @@
+# Только для локальной разработки. Ключи Turnstile ниже — публичные тестовые ключи Cloudflare (всегда «успешно»).
+ALLOWED_ORIGINS=http://127.0.0.1:4173
+TURNSTILE_SITEKEY=1x00000000000000000000AA
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+TURNSTILE_HOSTNAMES=*
+SESSION_SECRET=замените-на-случайную-строку
+# Код не отправляется письмом, а возвращается странице. В продакшене не включать.
+DEV_MAIL_ECHO=1
+GOOGLE_CLIENT_ID=000000000000-local.apps.googleusercontent.com
+TELEGRAM_BOT_TOKEN=1000000000:local-dev-token
