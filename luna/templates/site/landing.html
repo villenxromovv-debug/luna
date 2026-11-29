@@ -79,9 +79,6 @@
     .linkbar input{flex:1;min-width:0;min-height:44px;padding:0 12px 0 16px;border:0;background:transparent;font-size:16px;outline:none}
     .linkbar input:focus-visible{outline:none}
     .linkbar input::placeholder{color:var(--muted)}
-    .linkbar__or{align-self:center;flex:none;padding:0 8px;font-size:14px;color:var(--muted);white-space:nowrap}
-    .linkbar__or a{color:var(--text);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px;transition:text-decoration-color var(--dur-fast) var(--ease)}
-    .linkbar__or a:hover{text-decoration-color:var(--text)}
     .form-error{max-width:700px;margin-top:12px;padding:0 16px;font-size:14px;color:var(--danger)}
     .hero__try{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin-top:16px;font-size:14px;color:var(--muted)}
     .chip{display:inline;padding:0;border:0;background:none;color:var(--text-2);font-size:14px;text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px;transition:color var(--dur-fast) var(--ease),text-decoration-color var(--dur-fast) var(--ease)}
@@ -302,12 +299,11 @@
 
     <section class="hero wrap" aria-labelledby="hero-title">
       <h1 id="hero-title">Длинное видео — в&nbsp;готовые клипы</h1>
-      <p class="hero__lead">Вставьте ссылку на YouTube, TikTok или VK или загрузите файл. Klypix найдёт сильные моменты и соберёт вертикальные ролики с субтитрами.</p>
+      <p class="hero__lead">Вставьте ссылку на YouTube, TikTok или VK. Klypix найдёт сильные моменты и соберёт вертикальные ролики с субтитрами.</p>
 
       <form class="linkbar" id="linkbar" novalidate>
         <label class="sr-only" for="url">Ссылка на видео</label>
         <input id="url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtube.com/watch?v=…" aria-describedby="url-error">
-        <span class="linkbar__or">или <a href="/studio/">загрузите файл</a></span>
         <button class="btn btn-primary" type="submit">Нарезать клипы</button>
       </form>
       <p class="form-error" id="url-error" role="alert" hidden></p>
@@ -543,7 +539,7 @@
         event.preventDefault();
         var value = input.value.trim();
         if (!value) { fail("Вставьте ссылку на видео, например с YouTube, TikTok или VK."); return; }
-        if (!SUPPORTED.test(value)) { fail("Пока берём ссылки с YouTube, TikTok, VK и Reels. Другое видео загрузите файлом."); return; }
+        if (!SUPPORTED.test(value)) { fail("Пока берём ссылки с YouTube, TikTok, VK и Reels."); return; }
         clearError();
         try { window.sessionStorage.setItem("klypix_pending_link", value); } catch (e) {}
         if (gate.hidden) {

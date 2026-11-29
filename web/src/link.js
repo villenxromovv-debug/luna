@@ -4,9 +4,13 @@ window.addEventListener('message', (e) => {
   if (e.source === window && e.data?.source === 'klypix-ext' && e.data.type === 'ready') extVersion = e.data.version;
 });
 
+export const extensionVersion = () => extVersion || document.documentElement.dataset.klypixExt || null;
+export const pingExtension = () => window.postMessage({ source: 'klypix-page', type: 'ping' }, location.origin);
+
 export function extensionReady(timeout = 800) {
+  extVersion = extensionVersion();
   if (extVersion) return Promise.resolve(extVersion);
-  window.postMessage({ source: 'klypix-page', type: 'ping' }, location.origin);
+  pingExtension();
   return new Promise((resolve) => {
     const t0 = Date.now();
     const tick = () => (extVersion || Date.now() - t0 > timeout ? resolve(extVersion) : setTimeout(tick, 50));
@@ -40,8 +44,8 @@ export async function requestViaServer(url, server, onProgress = () => {}) {
   // YouTube отказывает части выходных IP Cloudflare («подтвердите, что вы не бот»): каждый
   // новый запрос уходит с другого IP, поэтому просто пробуем ещё раз.
   let info; let lastError = '';
-  for (let attempt = 0; attempt < 8 && !info; attempt++) {
-    if (attempt) await sleep(300 + 200 * attempt);
+  for (let attempt = 0; attempt < 12 && !info; attempt++) {
+    if (attempt) await sleep(Math.min(300 + 250 * attempt, 2000));
     try {
       const r = await fetch(`${server}/resolve?url=${encodeURIComponent(url)}`);
       const data = await r.json();
@@ -92,12 +96,12 @@ export async function requestViaServer(url, server, onProgress = () => {}) {
 // Единая точка: расширение -> сервер -> ошибка (тогда студия просит файл).
 export async function fetchLink(url, { server, onProgress } = {}) {
   const errors = [];
-  if (await extensionReady()) {
+  if (extensionVersion() || await extensionReady(300)) {
     try { return { file: await requestLink(url, onProgress), via: 'extension' }; } catch (e) { errors.push(`расширение: ${e.message}`); }
   }
   if (server) {
     try { return { file: await requestViaServer(url, server, onProgress), via: 'server' }; } catch (e) { errors.push(`сервер: ${e.message}`); }
   }
-  const err = new Error(errors.join('; ') || 'Нет расширения и сервера');
+  const err = new Error(errors.join('; ') || 'нет расширения и запасного сервера');
   err.needsFile = true; throw err;
 }
