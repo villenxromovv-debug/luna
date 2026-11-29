@@ -30,8 +30,14 @@ export function applySiteBase(html, base = siteBase()) {
   out = out.replaceAll('src="/assets/', `src="${assets}`);
   out = out.replaceAll('href="/assets/', `href="${assets}`);
   out = out.replace(/href="\/"(?=[\s>])/g, `href="${home}"`);
+  const extension = joinBase(base, 'extension/');
+  // В подвале ссылки лежат в <li>: «Студия» и «Расширение» получают свои пункты, а не склеиваются с соседним.
   out = out.replaceAll(
-    '<a href="#result">Что получится</a>',
+    '<li><a href="#result">Что получится</a></li>',
+    `<li><a href="${studio}">Студия</a></li>\n          <li><a href="${extension}">Расширение</a></li>\n          <li><a href="#result">Что получится</a></li>`,
+  );
+  out = out.replace(
+    /(?<!<li>)<a href="#result">Что получится<\/a>/g,
     `<a href="${studio}">Студия</a>\n          <a href="#result">Что получится</a>`,
   );
   return out;

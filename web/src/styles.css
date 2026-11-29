@@ -491,3 +491,26 @@ video#source { position: absolute; width: 0; height: 0; opacity: 0; pointer-even
   *::before,
   *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* разовое окно после регистрации: поставить расширение */
+#welcome-ext {
+  max-width: 480px;
+  margin: auto;
+  padding: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  color: var(--text);
+}
+#welcome-ext::backdrop { background: rgba(0, 0, 0, 0.72); }
+#welcome-ext h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+#welcome-ext p { margin: 12px 0 0; color: var(--text-2); font-size: 16px; line-height: 1.55; text-wrap: pretty; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.welcome-actions .btn { display: inline-flex; align-items: center; text-decoration: none; }

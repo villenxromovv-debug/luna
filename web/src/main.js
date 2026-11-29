@@ -9,6 +9,7 @@ import { detectFace } from './face.js';
 import { getHighlights } from './highlights.js';
 import { callLlm } from './llm.js';
 import { fetchYouTubePreview } from './oembed.js';
+import { extensionReady, fetchLink } from './link.js';
 import { loadSettings, PROVIDERS, saveSettings } from './settings.js';
 import { buildScreens, drawScreen, screenAt, STYLE_LABELS } from './subtitles.js';
 import { formatTimecode, parseTimecode } from './time.js';
@@ -428,6 +429,39 @@ async function sampleFace() {
   }
 }
 
+const WELCOME_KEY = 'klypix.welcome-ext.v1';
+
+// Один раз после регистрации: предложить расширение, если его нет.
+function showWelcome() {
+  try {
+    if (localStorage.getItem(WELCOME_KEY)) return;
+    localStorage.setItem(WELCOME_KEY, String(Date.now()));
+  } catch {
+    /* private mode: показываем без запоминания */
+  }
+  const dialog = document.getElementById('welcome-ext');
+  if (dialog?.showModal && !dialog.open) dialog.showModal();
+}
+
+async function openLink(url) {
+  if (!url) return;
+  const server = (globalThis.KLYPIX_SITE_CONFIG?.LINK_SERVER || '').replace(/\/$/, '');
+  setStatus('Скачиваю видео по ссылке…');
+  try {
+    const { file, via } = await fetchLink(url, {
+      server,
+      onProgress: (p) => {
+        if (p.stage === 'download' && p.total) setStatus(`Скачиваю: ${Math.round((p.loaded / p.total) * 100)}%`);
+        if (p.stage === 'mux') setStatus('Склеиваю видео и звук…');
+      },
+    });
+    await loadFile(file);
+    log(via === 'extension' ? 'Видео скачано расширением с вашего устройства.' : 'Видео скачано через запасной сервер.');
+  } catch (error) {
+    setStatus(`Ссылка не открылась (${error.message}). Установите расширение Клипикс или загрузите файл.`, 'error');
+  }
+}
+
 function bind() {
   document.getElementById('logout').onclick = () => {
     logout();
@@ -437,8 +471,24 @@ function bind() {
   if (pending) {
     const link = document.getElementById('link');
     link.value = pending;
-    setStatus(`Ссылка сохранена: ${pending}. Без сервера она не скачивается — загрузите файл. Для YouTube можно запросить превью.`);
+    sessionStorage.removeItem('klypix_pending_link');
   }
+  const fromQuery = new URLSearchParams(location.search).get('src');
+  if (fromQuery) document.getElementById('link').value = fromQuery;
+  const params = new URLSearchParams(location.search);
+  const welcome = params.get('welcome') === '1';
+  extensionReady(1200).then((ver) => {
+    document.body.dataset.ext = ver ? 'yes' : 'no';
+    document.getElementById('ext-notice').hidden = Boolean(ver);
+    if (!welcome) return;
+    // Убираем ?welcome=1 только сейчас: coi-serviceworker может перезагрузить страницу раньше.
+    params.delete('welcome');
+    const qs = params.toString();
+    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
+    if (!ver) showWelcome();
+  });
+  const linkValue = document.getElementById('link').value.trim();
+  if (linkValue) openLink(linkValue);
   document.getElementById('tab-studio').onclick = () => show('studio');
   document.getElementById('tab-projects').onclick = () => show('projects');
   document.getElementById('tab-settings').onclick = () => show('settings');
@@ -459,7 +509,8 @@ function bind() {
   els.file.addEventListener('change', () => {
     loadFile(els.file.files?.[0]).catch((error) => setStatus(error.message, 'error'));
   });
-  document.getElementById('link-btn').onclick = async () => {
+  document.getElementById('link-btn').onclick = () => openLink(document.getElementById('link').value.trim());
+  document.getElementById('link-preview')?.addEventListener('click', async () => {
     const box = document.getElementById('oembed');
     const preview = await fetchYouTubePreview(document.getElementById('link').value);
     box.hidden = false;
@@ -475,9 +526,9 @@ function bind() {
       box.append(img);
     }
     const text = document.createElement('div');
-    text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong><div>${escapeHtml(preview.author)}</div><div>Это только превью. Загрузите файл, чтобы монтировать.</div>`;
+    text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong><div>${escapeHtml(preview.author)}</div>`;
     box.append(text);
-  };
+  });
   document.getElementById('play').onclick = async () => {
     if (!state.file) return;
     if (!els.video.paused) {

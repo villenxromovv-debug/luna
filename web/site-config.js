@@ -3,4 +3,6 @@
 window.KLYPIX_SITE_CONFIG = {
   SUPABASE_URL: '',
   SUPABASE_ANON_KEY: '',
+  // Запасной сервер для ссылок (бесплатный Cloudflare Worker). Пусто: только расширение и файл.
+  LINK_SERVER: 'https://klypix-link.klypixklypixklypix.workers.dev',
 };

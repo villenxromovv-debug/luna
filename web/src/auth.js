@@ -196,8 +196,9 @@ export function studioPath() {
   return '/studio/';
 }
 
-function goStudio() {
-  window.location.assign(studioPath());
+function goStudio(mode) {
+  // После регистрации студия один раз предложит поставить расширение (если его нет).
+  window.location.assign(mode === 'register' ? `${studioPath()}?welcome=1` : studioPath());
 }
 
 function statusFor(form) {
@@ -224,7 +225,7 @@ function bindForm(form, mode) {
       } else {
         await login({ email, password });
       }
-      goStudio();
+      goStudio(mode);
     } catch (error) {
       if (status) status.textContent = error.message || 'Не удалось войти';
     }

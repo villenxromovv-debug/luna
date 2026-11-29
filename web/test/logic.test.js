@@ -17,6 +17,10 @@ test('site base defaults to the apex and can mount under /luna/', () => {
   assert.match(rooted, /href="\/studio\/"/);
   assert.match(rooted, /src="\/assets\/site\/a.svg"/);
   assert.equal(rooted.includes('/luna/'), false);
+  const footer = applySiteBase('<ul><li><a href="#result">Что получится</a></li></ul>', '/');
+  assert.match(footer, /<li><a href="\/studio\/">Студия<\/a><\/li>/);
+  assert.match(footer, /<li><a href="\/extension\/">Расширение<\/a><\/li>/);
+  assert.equal(/<\/a>\s*<a/.test(footer), false, 'ссылки в подвале не должны склеиваться в одном <li>');
   const nested = applySiteBase('<a href="/"></a><img src="/assets/site/a.svg">', '/luna/');
   assert.match(nested, /href="\/luna\/"/);
   assert.match(nested, /src="\/luna\/assets\/site\/a.svg"/);

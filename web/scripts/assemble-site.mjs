@@ -2,6 +2,10 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applySiteBase, joinBase, siteBase, studioBase } from './site-base.mjs';
+import { isDir, zipDir } from './zip-dir.mjs';
+
+// Ссылка на расширение в каталоге Firefox. Пусто, пока Mozilla его не опубликовала.
+const AMO_URL = String(process.env.KLYPIX_AMO_URL || '').trim();
 
 const here = dirname(fileURLToPath(import.meta.url));
 const webRoot = resolve(here, '..');
@@ -44,11 +48,22 @@ const studioHtml = (await readFile(studioIndex, 'utf8'))
 await writeFile(studioIndex, studioHtml);
 await cp(resolve(webRoot, 'src/auth.js'), resolve(out, 'auth.js'));
 await cp(resolve(webRoot, 'site-config.js'), resolve(out, 'site-config.js'));
-for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register']]) {
-  const page = (await readFile(resolve(webRoot, file), 'utf8')).replaceAll('__BASE__', base);
+const extDir = resolve(repoRoot, 'extension/ext');
+if (!(await isDir(extDir))) throw new Error('extension/ext is missing');
+const zip = await zipDir(extDir);
+const zipSize = `${Math.max(1, Math.round(zip.length / 1024))} КБ`;
+const amo = AMO_URL
+  ? `<a class="btn-ghost btn" href="${AMO_URL}">Открыть в каталоге Firefox</a>`
+  : '<span class="meta">Скоро в каталоге Firefox. Пока поставьте расширение в Chrome или Яндекс Браузер, либо загрузите файл в студии.</span>';
+for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'], ['extension.html', 'extension']]) {
+  const page = (await readFile(resolve(webRoot, file), 'utf8'))
+    .replaceAll('__BASE__', base)
+    .replaceAll('__ZIP_SIZE__', zipSize)
+    .replace('<!--AMO-->', amo);
   await mkdir(resolve(out, dir), { recursive: true });
   await writeFile(resolve(out, dir, 'index.html'), page);
 }
+await writeFile(resolve(out, 'extension/klypix-extension.zip'), zip);
 await cp(resolve(repoRoot, 'luna/assets/site'), resolve(out, 'assets/site'), { recursive: true });
 await cp(resolve(repoRoot, 'luna/assets/fonts'), resolve(out, 'assets/fonts'), { recursive: true });
 const cname = (await readFile(resolve(webRoot, 'CNAME'), 'utf8')).trim();
