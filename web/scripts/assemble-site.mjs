@@ -52,7 +52,7 @@ for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'
 await cp(resolve(repoRoot, 'luna/assets/site'), resolve(out, 'assets/site'), { recursive: true });
 await cp(resolve(repoRoot, 'luna/assets/fonts'), resolve(out, 'assets/fonts'), { recursive: true });
 const cname = (await readFile(resolve(webRoot, 'CNAME'), 'utf8')).trim();
-if (cname !== 'klypix.ru') throw new Error(`CNAME must be exactly klypix.ru, got ${cname}`);
+if (cname !== 'klypix.khrom.space') throw new Error(`CNAME must be exactly klypix.khrom.space, got ${cname}`);
 await writeFile(resolve(out, 'index.html'), html);
 await writeFile(resolve(out, 'CNAME'), `${cname}\n`);
 await writeFile(resolve(out, '.nojekyll'), '');
