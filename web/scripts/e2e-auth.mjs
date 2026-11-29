@@ -26,6 +26,18 @@ const server = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => server.listen(port, '127.0.0.1', r));
+const HOOK = process.env.TG_HOOK || 'local-hook-secret-123';
+const tgSent = [];
+const tgMock = http.createServer((req, res) => {
+  let raw = '';
+  req.on('data', (c) => { raw += c; });
+  req.on('end', () => {
+    tgSent.push({ method: req.url.split('/').pop(), body: JSON.parse(raw || '{}') });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, result: {} }));
+  });
+});
+await new Promise((r) => tgMock.listen(8799, '127.0.0.1', r));
 fs.mkdirSync(shots, { recursive: true });
 
 const killer = setTimeout(() => { console.error('e2e: таймаут 120 с'); process.exit(2); }, 120_000);
@@ -127,12 +139,73 @@ try {
   const gu = new URL(googleUrl);
   check(gu.searchParams.get('response_type') === 'id_token' && gu.searchParams.get('redirect_uri') === `${base}/login/` && gu.searchParams.get('nonce'), 'Google: верный адрес входа (id_token, redirect /login/, nonce)');
 
-  // Telegram: кнопка открывает окно Telegram Login для бота
+  // Telegram: вход через бота (Bot API заменён заглушкой на :8799, вебхук шлём сами)
+  const hook = (message) => fetch(`${authApi}/telegram/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': HOOK },
+    body: JSON.stringify({ update_id: Date.now(), message }),
+  });
+  const tgUser = 4000 + (Date.now() % 100000);
+  const from = { id: tgUser, is_bot: false, first_name: 'Тест', username: 'klypix_e2e' };
   const t = await open(`${base}/login/`);
-  const popupPromise = new Promise((resolve) => browser.once('targetcreated', (target) => resolve(target.url())));
+  check((await t.$eval('.kx-btn[data-kx-provider="telegram"]', (el) => el.href)).startsWith('https://t.me/KlypixLoginBot?start='), 'Telegram: кнопка — ссылка t.me/KlypixLoginBot?start=…');
+  check(await t.evaluate(() => !window.Telegram), 'старый виджет Telegram не загружается');
+  const tabP = new Promise((resolve) => browser.once('targetcreated', resolve));
   await t.click('.kx-btn[data-kx-provider="telegram"]');
-  const popupUrl = await Promise.race([popupPromise, pause(5000).then(() => '')]);
-  check(popupUrl.startsWith('https://oauth.telegram.org/auth') && popupUrl.includes('bot_id='), `Telegram: открылось окно входа (${popupUrl.slice(0, 60)}…)`);
+  const tab = await Promise.race([tabP, pause(4000).then(() => null)]);
+  check(tab && tab.url().startsWith('https://t.me/KlypixLoginBot?start='), 'Telegram: открылась вкладка t.me с ботом');
+  if (tab) (await tab.page())?.close().catch(() => {});
+  await t.bringToFront();
+  await t.waitForSelector('.kx-tg-wait:not([hidden]) .kx-qr-box svg', { timeout: 10000 });
+  check(true, 'экран ожидания с QR-кодом');
+  await pause(500);
+  await t.screenshot({ path: `${shots}/tg-wait-1440.png`, fullPage: true });
+  const token = new URL(await t.$eval('.kx-tg-again', (el) => el.href)).searchParams.get('start');
+  tgSent.length = 0;
+  await hook({ message_id: 1, from, chat: { id: tgUser, type: 'private' }, text: `/start ${token}` });
+  check(tgSent.some((m) => m.body.reply_markup?.keyboard?.[0]?.[0]?.request_contact), 'бот: приветствие с кнопкой «Поделиться контактом»');
+  await t.waitForFunction(() => /Бот открыт/.test(document.querySelector('.kx-tg-title').textContent), { timeout: 8000 });
+  check(true, 'сайт видит, что бот открыт');
+  const [tnav] = await Promise.all([
+    t.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/studio/'), { timeout: 15000 }),
+    hook({ message_id: 2, from, chat: { id: tgUser, type: 'private' }, contact: { phone_number: '79990001122', first_name: 'Тест', user_id: tgUser } }),
+  ]);
+  check(tnav.url().endsWith('/studio/?welcome=1'), 'после контакта сайт сам вошёл: новый пользователь → /studio/?welcome=1');
+  await t.waitForNavigation({ timeout: 10000 }).catch(() => {});
+  await pause(1500);
+  const tsess = await t.evaluate(() => JSON.parse(localStorage.getItem('klypix.session.v1')));
+  check(tsess.provider === 'telegram' && tsess.name === 'Тест', 'сессия Telegram сохранена');
+
+  // 375: экран ожидания без QR, затем вход по ссылке «Вернуться на Klypix» в другом браузере
+  const ctx = await browser.createBrowserContext();
+  const tm = await ctx.newPage();
+  await tm.setViewport(mobile);
+  await tm.goto(`${base}/login/`, { waitUntil: 'networkidle2' });
+  await ready(tm);
+  await tm.click('.kx-btn[data-kx-provider="telegram"]');
+  await tm.waitForSelector('.kx-tg-wait:not([hidden])', { timeout: 10000 });
+  check(await tm.$eval('.kx-qr', (el) => getComputedStyle(el).display === 'none'), 'на телефоне QR скрыт');
+  await pause(500);
+  await tm.bringToFront();
+  await tm.screenshot({ path: `${shots}/tg-wait-375.png`, fullPage: true });
+  const token2 = new URL(await tm.$eval('.kx-tg-again', (el) => el.href)).searchParams.get('start');
+  await tm.close();
+  await hook({ message_id: 3, from, chat: { id: tgUser, type: 'private' }, text: `/start ${token2}` });
+  tgSent.length = 0;
+  await hook({ message_id: 4, from, chat: { id: tgUser, type: 'private' }, contact: { phone_number: '79990001122', first_name: 'Тест', user_id: tgUser } });
+  const back = tgSent.map((m) => m.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url).find(Boolean);
+  check(/\/login\/\?tg=/.test(back || ''), 'бот: «Готово!» с кнопкой «Вернуться на Klypix»');
+  const ctx2 = await browser.createBrowserContext();
+  const lp = await ctx2.newPage();
+  const [lnav] = await Promise.all([
+    lp.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/studio/'), { timeout: 15000 }),
+    lp.goto(back, { waitUntil: 'domcontentloaded' }),
+  ]);
+  check(lnav.url().endsWith('/studio/'), 'ссылка ?tg= выполнила вход: вернувшийся пользователь → /studio/');
+  const again = await fetch(`${authApi}/telegram/link`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ key: new URL(back).searchParams.get('tg') }) }).then((r) => r.json());
+  check(again.status === 'used' && !again.token, 'ссылка одноразовая');
+  await ctx.close();
+  await ctx2.close();
 
   // нижняя карточка лендинга: быстрые кнопки
   const lc = await open(`${base}/`);
@@ -163,5 +236,6 @@ try {
   clearTimeout(killer);
   await browser.close();
   server.close();
+  tgMock.close();
   process.exit(failed ? 1 : 0);
 }

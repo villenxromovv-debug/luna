@@ -332,24 +332,61 @@ async function finishGoogleRedirect(status) {
   return true;
 }
 
-function startTelegram(config, status) {
-  const login = window.Telegram?.Login;
-  if (!login) {
-    setStatus(status, 'Telegram не загрузился. Обновите страницу или войдите по почте.', true);
-    return;
+/* Telegram: вход через бота. Сайт придумывает одноразовый токен и ключ опроса, открывает
+   t.me/<бот>?start=<токен>; пользователь делится контактом, сайт опрашивает сервер и получает сессию. */
+
+const TG_PENDING_KEY = 'klypix_tg_pending';
+
+function randomId(bytes = 18) {
+  const raw = crypto.getRandomValues(new Uint8Array(bytes));
+  let bin = '';
+  for (const b of raw) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function telegramBotName(config) {
+  return (config && config.telegramBot) || String(globalThis.KLYPIX_SITE_CONFIG?.TELEGRAM_BOT || 'KlypixLoginBot');
+}
+
+export function telegramLink(bot, token) {
+  return `https://t.me/${bot}?start=${token}`;
+}
+
+async function finishTelegramLink(status) {
+  const params = new URLSearchParams(window.location.search);
+  const key = params.get('tg');
+  if (!key) return false;
+  params.delete('tg');
+  history.replaceState(null, '', window.location.pathname + (params.toString() ? `?${params}` : ''));
+  setStatus(status, 'Входим через Telegram…');
+  try {
+    const data = await apiFetch('/telegram/link', { key });
+    if (data.token) {
+      finish(data);
+    } else if (session()) {
+      goStudio('login');
+    } else {
+      setStatus(status, 'Эта ссылка уже использована. Нажмите «Продолжить с Telegram» ещё раз.', true);
+    }
+  } catch (error) {
+    setStatus(status, error.message, true);
   }
-  login.auth({ bot_id: config.telegramBotId, request_access: false, lang: 'ru' }, async (user) => {
-    if (!user) {
-      setStatus(status, 'Вход через Telegram отменён.', true);
-      return;
-    }
-    setStatus(status, 'Входим через Telegram…');
-    try {
-      finish(await apiFetch('/telegram', { user }));
-    } catch (error) {
-      setStatus(status, error.message, true);
-    }
-  });
+  return true;
+}
+
+function renderQr(box, text) {
+  loadScript('/vendor/qrcode.js')
+    .then(() => {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 3, scalable: true });
+      const svg = box.querySelector('svg');
+      if (svg) svg.setAttribute('aria-label', 'QR-код для входа через Telegram');
+    })
+    .catch(() => {
+      box.hidden = true;
+    });
 }
 
 function setStatus(el, text, isError = false) {
@@ -393,6 +430,18 @@ const STYLE = `
 .kx-auth .auth-status.is-error{color:var(--danger,#ffb4ab)}
 .kx-auth .auth-status:empty{display:none}
 .kx-fine{margin:0;font-size:13px;color:var(--muted,#a1a4a5)}
+a.kx-btn{text-decoration:none}
+.kx-btn[aria-disabled="true"]{cursor:default;opacity:.6}
+.kx-tg-wait{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:start;padding-top:24px;border-top:1px solid var(--border,rgba(255,255,255,.08))}
+.kx-tg-text{display:grid;gap:16px}
+.kx-tg-title{margin:0;font-family:var(--serif,"Medeo Serif",serif);font-weight:400;font-size:28px;line-height:1.15;color:var(--text,#fcfdff);text-wrap:balance}
+.kx-tg-title:focus{outline:none}
+.kx-tg-steps{margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px;color:var(--text-2,rgba(252,253,255,.86))}
+.kx-tg-timer{font-family:"Medeo Mono",monospace;font-variant-numeric:tabular-nums}
+.kx-qr{margin:0;display:grid;gap:8px;justify-items:center;font-size:13px;color:var(--muted,#a1a4a5);text-align:center;width:168px}
+.kx-qr-box{width:168px;height:168px;border-radius:var(--r-md,8px);background:#fff;overflow:hidden}
+.kx-qr-box svg{display:block;width:100%;height:100%}
+@media (max-width:600px),(pointer:coarse){.kx-tg-wait{grid-template-columns:1fr}.kx-qr{display:none}}
 @media (prefers-reduced-motion:reduce){.kx-btn,.kx-submit{transition:none}}
 `;
 
@@ -416,7 +465,21 @@ export function mountAuth(root, options = {}) {
     <div class="kx-auth">
       <div class="kx-providers">
         <button type="button" class="kx-btn" data-kx-provider="google" disabled aria-busy="true">${ICON_GOOGLE}<span>Продолжить с Google</span></button>
-        <button type="button" class="kx-btn" data-kx-provider="telegram" disabled aria-busy="true">${ICON_TELEGRAM}<span>Продолжить с Telegram</span></button>
+        <a class="kx-btn" data-kx-provider="telegram" href="https://t.me/" target="_blank" rel="noopener" aria-disabled="true" aria-busy="true">${ICON_TELEGRAM}<span>Продолжить с Telegram</span></a>
+      </div>
+      <div class="kx-tg-wait" hidden>
+        <div class="kx-tg-text">
+          <p class="kx-tg-title" tabindex="-1">Ждём подтверждения в Telegram…</p>
+          <ol class="kx-tg-steps">
+            <li>В Telegram нажмите «Запустить».</li>
+            <li>Нажмите «📱 Поделиться контактом».</li>
+            <li>Вернитесь сюда, вход выполнится сам.</li>
+          </ol>
+          <p class="kx-fine">Бот получит только имя и номер. Доступа к вашему Telegram у нас не будет.</p>
+          <div class="kx-links"><a class="kx-link kx-tg-again" href="https://t.me/" target="_blank" rel="noopener">Открыть Telegram ещё раз</a><button type="button" class="kx-link kx-tg-cancel">Отменить</button></div>
+          <p class="kx-fine kx-tg-timer"></p>
+        </div>
+        <figure class="kx-qr"><div class="kx-qr-box"></div><figcaption>Или отсканируйте камерой телефона</figcaption></figure>
       </div>
       <div class="kx-or">или по почте</div>
       <form class="kx-form kx-email" novalidate>
@@ -549,23 +612,135 @@ export function mountAuth(root, options = {}) {
   // Кнопки видны сразу; включаются, когда сервер входа ответил.
   const googleBtn = providers.querySelector('[data-kx-provider="google"]');
   const telegramBtn = providers.querySelector('[data-kx-provider="telegram"]');
-  loadScript('https://telegram.org/js/telegram-widget.js?22').catch(() => {});
+  const tgWait = root.querySelector('.kx-tg-wait');
+  const tgAgain = root.querySelector('.kx-tg-again');
+  const tgTimer = root.querySelector('.kx-tg-timer');
   let loadedConfig = null;
+  let tg = null; // { token, pollKey, expiresAt }
+  let tgNext = { token: randomId(), pollKey: randomId() };
+  let pollTimer = null;
+  let polling = false;
+
+  function setTelegramHref() {
+    const href = telegramLink(telegramBotName(loadedConfig), tgNext.token);
+    telegramBtn.href = href;
+  }
+  setTelegramHref();
+
+  function showTelegramWait(on) {
+    tgWait.hidden = !on;
+    root.querySelectorAll(':scope > .kx-auth > .kx-providers, :scope > .kx-auth > .kx-or, :scope > .kx-auth > .kx-email, :scope > .kx-auth > .kx-verify, :scope > .kx-auth > .kx-fine')
+      .forEach((el) => { el.style.display = on ? 'none' : ''; });
+  }
+
+  function stopTelegram(message, isError) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    tg = null;
+    sessionStorage.removeItem(TG_PENDING_KEY);
+    tgNext = { token: randomId(), pollKey: randomId() };
+    setTelegramHref();
+    showTelegramWait(false);
+    setStatus(status, message || '', isError);
+  }
+
+  async function pollTelegram() {
+    if (!tg || polling) return;
+    if (Date.now() > tg.expiresAt) {
+      stopTelegram('Время на подтверждение вышло. Нажмите «Продолжить с Telegram» ещё раз.', true);
+      return;
+    }
+    const left = Math.max(0, Math.round((tg.expiresAt - Date.now()) / 1000));
+    tgTimer.textContent = `Ссылка действует ещё ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    polling = true;
+    try {
+      const data = await apiFetch('/telegram/poll', { token: tg.token, pollKey: tg.pollKey });
+      if (data.token) {
+        sessionStorage.removeItem(TG_PENDING_KEY);
+        clearInterval(pollTimer);
+        finish(data);
+      } else if (data.status === 'used') {
+        if (session()) goStudio('login');
+        else stopTelegram('Вход уже выполнен в другом окне. Обновите страницу.', true);
+      } else if (data.status === 'expired' || data.status === 'unknown') {
+        stopTelegram('Время на подтверждение вышло. Нажмите «Продолжить с Telegram» ещё раз.', true);
+      } else if (data.opened) {
+        root.querySelector('.kx-tg-title').textContent = 'Бот открыт. Поделитесь контактом в Telegram…';
+      }
+    } catch {
+      /* временная ошибка сети: попробуем на следующем шаге */
+    } finally {
+      polling = false;
+    }
+  }
+
+  function beginTelegram(pending, register) {
+    tg = pending;
+    sessionStorage.setItem(TG_PENDING_KEY, JSON.stringify(tg));
+    const href = telegramLink(telegramBotName(loadedConfig), tg.token);
+    tgAgain.href = href;
+    root.querySelector('.kx-tg-title').textContent = 'Ждём подтверждения в Telegram…';
+    renderQr(root.querySelector('.kx-qr-box'), href);
+    showTelegramWait(true);
+    setStatus(status, '');
+    root.querySelector('.kx-tg-title').focus({ preventScroll: true });
+    if (register) {
+      apiFetch('/telegram/start', { token: tg.token, pollKey: tg.pollKey })
+        .then((data) => {
+          if (tg && data.expiresAt) {
+            tg.expiresAt = data.expiresAt;
+            sessionStorage.setItem(TG_PENDING_KEY, JSON.stringify(tg));
+          }
+        })
+        .catch((error) => stopTelegram(error.message, true));
+    }
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') pollTelegram();
+    }, 2000);
+    pollTelegram();
+  }
+
+  telegramBtn.addEventListener('click', (event) => {
+    if (!loadedConfig || telegramBtn.getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+      if (loadedConfig) setStatus(status, 'Вход через Telegram временно недоступен, войдите по почте.', true);
+      return;
+    }
+    // Ссылка открывается сама (новая вкладка на компьютере, приложение на телефоне).
+    beginTelegram({ ...tgNext, expiresAt: Date.now() + 5 * 60 * 1000 }, true);
+  });
+  root.querySelector('.kx-tg-cancel').addEventListener('click', () => stopTelegram(''));
+  const wake = () => { if (tg && document.visibilityState === 'visible') pollTelegram(); };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('focus', wake);
+  window.addEventListener('storage', (event) => {
+    if (event.key === SESSION_KEY && event.newValue && tg) goStudio('login');
+  });
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TG_PENDING_KEY) || 'null');
+    if (saved && saved.expiresAt > Date.now() && saved.token && saved.pollKey) {
+      // Вернулись на страницу после Telegram (телефон мог перезагрузить вкладку): продолжаем ждать.
+      queueMicrotask(() => beginTelegram(saved, false));
+    }
+  } catch {
+    /* ignore */
+  }
+
   googleBtn.addEventListener('click', () => loadedConfig && startGoogle(loadedConfig));
-  telegramBtn.addEventListener('click', () => loadedConfig && startTelegram(loadedConfig, status));
   if (options.providersOnly) {
-    root.querySelectorAll('.kx-or, .kx-email, .kx-verify, .kx-fine').forEach((el) => el.remove());
+    root.querySelectorAll('.kx-or, .kx-email, .kx-verify, :scope > .kx-auth > .kx-fine').forEach((el) => el.remove());
   }
   authConfig().then((config) => {
     loadedConfig = config;
-    for (const [button, ok] of [[googleBtn, config.googleClientId], [telegramBtn, config.telegramBotId]]) {
-      button.removeAttribute('aria-busy');
-      button.disabled = false;
-      if (!ok) {
-        button.disabled = true;
-        button.title = 'Временно недоступно, войдите по почте';
-      }
-    }
+    googleBtn.removeAttribute('aria-busy');
+    googleBtn.disabled = !config.googleClientId;
+    if (!config.googleClientId) googleBtn.title = 'Временно недоступно, войдите по почте';
+    telegramBtn.removeAttribute('aria-busy');
+    const tgOk = Boolean(config.telegramBot || config.telegramBotId);
+    telegramBtn.setAttribute('aria-disabled', tgOk ? 'false' : 'true');
+    if (!tgOk) telegramBtn.title = 'Временно недоступно, войдите по почте';
+    setTelegramHref();
     if (options.providersOnly) return;
     if (config.turnstileSitekey) {
       loadScript('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit')
@@ -594,6 +769,7 @@ export function mountAuth(root, options = {}) {
     }
   });
   finishGoogleRedirect(status);
+  finishTelegramLink(status);
 }
 
 /* ---------- Пароль: Supabase или локальный аккаунт (если AUTH_API пуст) ---------- */
