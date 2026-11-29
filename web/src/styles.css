@@ -90,9 +90,10 @@ button { cursor: pointer; }
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+  font-weight: 400;
 }
 .hero .lead { display: none; }
-.lead { max-width: 60ch; margin: 12px 0 0; color: var(--text-2); line-height: 1.55; }
+.lead { max-width: 60ch; margin: 12px 0 0; color: var(--text-2); font-size: 19px; line-height: 1.6; }
 
 /* примечание-коллаут: только важные ограничения */
 .note {
@@ -107,7 +108,7 @@ button { cursor: pointer; }
 
 /* студия: сначала загрузка, потом ограничение про ссылки, потом превью и монтажка */
 #view-studio { display: flex; flex-direction: column; }
-#view-studio > .note { order: 1; margin-top: 16px; }
+#view-studio > .note { order: 1; margin-top: 16px; max-width: 75ch; }
 .linkrow { order: 2; }
 #oembed { order: 3; }
 #editor { order: 4; }
