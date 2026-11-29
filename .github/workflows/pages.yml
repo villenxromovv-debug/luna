@@ -30,6 +30,8 @@ jobs:
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
           SITE_BASE: '/'
           KLYPIX_AMO_URL: 'https://addons.mozilla.org/firefox/addon/klypix/'
+          # Каталог Edge: пусто, пока расширение не опубликовано (кнопка Edge скрыта)
+          KLYPIX_EDGE_URL: ''
         run: |
           npm ci
           npm test

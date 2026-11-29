@@ -16,4 +16,4 @@ npm run build:firefox   # firefox/: то же, manifest с background.scripts
 
 Собранный `ext/bridge.js` побайтно совпадает с тем, что лежит в репозитории.
 
-Сборка сайта (`web/scripts/assemble-site.mjs`) упаковывает `ext/` в `site-dist/extension/klypix-extension.zip`.
+Расширение распространяется только через каталоги (Firefox AMO, позже Edge Add-ons). Архив для ручной установки сайт больше не раздаёт.
