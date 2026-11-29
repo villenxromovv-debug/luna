@@ -9,7 +9,7 @@ const isolation = {
 
 export default defineConfig({
   base: studioBase(),
-  server: { headers: isolation, port: 5173 },
+  server: { headers: isolation, port: 5173, fs: { allow: ['..'] } },
   preview: { headers: isolation, port: 4173 },
   build: {
     target: 'esnext',

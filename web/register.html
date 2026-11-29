@@ -8,19 +8,31 @@
   <link rel="icon" href="__BASE__assets/site/klypix-favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="__BASE__assets/fonts/medeo.css">
   <style>
-    :root{--bg:#0a0a0a;--fg:#ededed;--fg-soft:#c8c6c0;--fg-muted:#9b9a95;--line-strong:rgba(244,241,234,.44);--accent:#ff6b54;--accent-ink:#0a0a0a;--font:"Medeo Sans","Segoe UI",system-ui,sans-serif}
-    *{box-sizing:border-box} body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:400 16px/1.6 var(--font)}
-    a{color:inherit} .wrap{max-width:480px;margin:0 auto;padding:48px 24px}
+    :root{--bg:#000000;--surface:#0a0a0c;--text:#fcfdff;--text-2:rgba(252,253,255,.86);--muted:#a1a4a5;--border-strong:rgba(255,255,255,.16);--font:"Medeo Sans",sans-serif;--serif:"Medeo Serif",serif;--r-md:8px;--r-pill:999px;--dur-fast:120ms;--ease:cubic-bezier(.2,0,0,1)}
+    *,*::before,*::after{box-sizing:border-box}
+    html{color-scheme:dark}
+    body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:400 16px/1.55 var(--font);-webkit-font-smoothing:antialiased;caret-color:var(--text)}
+    ::selection{background:var(--text);color:var(--bg)}
+    :focus-visible{outline:2px solid var(--text);outline-offset:3px}
+    a{color:inherit}
+    .wrap{max-width:480px;margin:0 auto;padding:96px 32px 48px}
+    .logo{display:inline-flex}
     .logo img{height:28px;width:auto}
-    h1{margin:28px 0 8px;font-size:32px;line-height:1.1;letter-spacing:-.02em;font-weight:600}
-    p{margin:0;color:var(--fg-soft)}
-    form{display:grid;gap:12px;margin-top:24px}
-    label{display:block;margin-bottom:6px;font-size:14px;font-weight:500;color:var(--fg-soft)}
-    input{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--bg);color:var(--fg);font:inherit}
-    button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:500 15px/1 var(--font);cursor:pointer}
-    .hint,.alt{margin-top:8px;font-size:14px;color:var(--fg-muted)}
-    .auth-status{min-height:1.4em;margin-top:12px;font-size:14px;color:var(--fg-soft)}
-  </style>
+    h1{margin:32px 0 0;font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.1;letter-spacing:-.01em;text-wrap:balance}
+    p{margin:0;color:var(--text-2)}
+    .auth-page>p{margin-top:12px}
+    form{display:grid;gap:16px;margin-top:40px}
+    label{display:block;margin-bottom:8px;font-size:14px;color:var(--text-2)}
+    input{width:100%;min-height:44px;padding:0 16px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+    button{display:inline-flex;align-items:center;justify-content:center;justify-self:start;min-height:44px;padding:0 22px;border:0;border-radius:var(--r-pill);background:var(--text);color:var(--bg);font:inherit;font-size:14px;font-weight:500;line-height:1;cursor:pointer;transition:background-color var(--dur-fast) var(--ease)}
+    button:hover{background:#e8e9eb}
+    .hint{font-size:14px;color:var(--muted)}
+    .auth-status{font-size:14px}
+    .auth-status:empty{display:none}
+    .auth-page>.alt{margin-top:24px;font-size:14px;color:var(--muted)}
+    .alt a{color:var(--text);text-underline-offset:3px}
+    @media (max-width:600px){.wrap{padding:72px 18px 48px}}
+</style>
 </head>
 <body>
   <main class="wrap auth-page">
