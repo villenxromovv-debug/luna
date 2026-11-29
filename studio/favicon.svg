@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="klypixFaviconTitle">
+  <title id="klypixFaviconTitle">Klypix</title>
+  <rect width="32" height="32" rx="6" fill="#0e1014"/>
+  <defs>
+    <clipPath id="klypixIconCutA">
+      <polygon points="0,0 32,0 32,32 17,32 12,-2"/>
+    </clipPath>
+    <clipPath id="klypixIconCutB">
+      <polygon points="0,32 32,32 32,0 17,0 12,34"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#klypixIconCutA)">
+    <text x="4" y="23" fill="#f4f1ea" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.6">K</text>
+  </g>
+  <g clip-path="url(#klypixIconCutB)">
+    <text x="5.5" y="24.5" fill="#f4f1ea" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.6">K</text>
+  </g>
+  <line x1="13.5" y1="-1" x2="18.5" y2="33" stroke="#0e1014" stroke-width="2.2" stroke-linecap="square"/>
+</svg>
