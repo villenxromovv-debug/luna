@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Расширение Klypix: ссылки на видео</title>
-  <meta name="description" content="Бесплатное расширение Klypix: вставьте ссылку на YouTube, TikTok или VK, видео скачается с вашего устройства и откроется в студии.">
+  <meta name="description" content="Необязательное расширение Klypix для Firefox: видео по ссылке скачивается с вашего устройства. Без него ссылки работают через сервер.">
   <meta name="theme-color" content="#0a0a0a">
   <link rel="icon" href="__BASE__assets/site/klypix-favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="__BASE__assets/fonts/medeo.css">
@@ -32,13 +32,7 @@
     .btn:hover{background:#e8e9eb}
     .btn-ghost{border:1px solid var(--border-strong);border-radius:var(--r-md);background:transparent;color:var(--text)}
     .btn-ghost:hover{background:var(--surface-2)}
-    .meta{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-    ol{margin:24px 0 0;padding:0;list-style:none;counter-reset:step}
-    ol li{counter-increment:step;display:grid;grid-template-columns:32px 1fr;gap:12px;padding:16px 0;border-top:1px solid var(--border);color:var(--text-2)}
-    ol li::before{content:counter(step,decimal-leading-zero);font-family:var(--mono);font-size:13px;line-height:1.9;color:var(--muted)}
-    code{font-family:var(--mono);font-size:13px;color:var(--text);padding:0 4px;border:1px solid var(--border-strong);border-radius:6px;white-space:nowrap}
     .fine{margin-top:16px;font-size:13px;color:var(--muted)}
-    .actions .fine{flex-basis:100%;margin-top:0}
     @media (max-width:600px){.wrap{padding:72px 18px 72px}h1{font-size:32px}}
     @media (prefers-reduced-motion:reduce){*{transition:none!important}}
   </style>
@@ -47,41 +41,14 @@
   <main class="wrap">
     <a class="logo" href="__BASE__"><img src="__BASE__assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
     <h1>Расширение Klypix</h1>
-    <p class="lead">Чтобы вставлять ссылки на YouTube, TikTok и VK, поставьте бесплатное расширение. Видео скачается прямо на ваше устройство и сразу откроется в студии.</p>
-
-    <section aria-labelledby="ff">
-      <p class="who">Firefox на компьютере</p>
-      <h2 id="ff">Firefox: из каталога, в один клик</h2>
-      <p>Откройте страницу расширения в каталоге Firefox и нажмите «Добавить в Firefox».</p>
+    <p class="lead">Расширение не обязательно: ссылки на YouTube, TikTok и VK работают и без него, через наш сервер. С расширением видео скачивается прямо с вашего устройства.</p>
+<!--STORES-->
+    <section aria-labelledby="others">
+      <p class="who">Chrome, Яндекс Браузер, Safari, телефоны</p>
+      <h2 id="others">Ничего ставить не нужно</h2>
+      <p>Вставьте ссылку в студии, видео откроется через сервер.</p>
       <div class="actions">
-        <!--AMO-->
-      </div>
-    </section>
-
-    <section aria-labelledby="chrome">
-      <p class="who">Chrome, Яндекс Браузер, Edge, Opera</p>
-      <h2 id="chrome">Chrome и Яндекс: архивом, за пять шагов</h2>
-      <p>В магазин Chrome такие расширения не пускают, поэтому оно ставится из архива. Это займёт пару минут один раз.</p>
-      <div class="actions">
-        <a class="btn" href="__BASE__extension/klypix-extension.zip" download>Скачать расширение</a>
-        <span class="meta">klypix-extension.zip · __ZIP_SIZE__</span>
-      </div>
-      <ol>
-        <li><span>Распакуйте архив в папку, которую не будете удалять, например <code>Документы/Klypix</code>.</span></li>
-        <li><span>Откройте в адресной строке <code>chrome://extensions</code>. В Яндекс Браузере: <code>browser://extensions</code>.</span></li>
-        <li><span>Справа сверху включите «Режим разработчика».</span></li>
-        <li><span>Нажмите «Загрузить распакованное расширение» и выберите эту папку.</span></li>
-        <li><span>Откройте <a href="__BASE__studio/">студию</a> и вставьте ссылку. Студия сама увидит расширение.</span></li>
-      </ol>
-      <p class="fine">Браузер может иногда напоминать, что включён режим разработчика. Это нормально для расширений не из магазина.</p>
-    </section>
-
-    <section aria-labelledby="mobile">
-      <p class="who">Safari, iPhone, iPad, телефоны</p>
-      <h2 id="mobile">Safari и телефоны</h2>
-      <p>Здесь расширение не ставится. Ссылки работают через сервер или загрузите файл: студия откроет его так же.</p>
-      <div class="actions">
-        <a class="btn-ghost btn" href="__BASE__studio/">Открыть студию</a>
+        <a class="btn" href="__BASE__studio/">Открыть студию</a>
       </div>
     </section>
 

@@ -7,4 +7,8 @@ window.KLYPIX_SITE_CONFIG = {
   AUTH_API: 'https://klypix-auth.klypixklypixklypix.workers.dev',
   // Запасной сервер для ссылок (бесплатный Cloudflare Worker). Пусто: только расширение и файл.
   LINK_SERVER: 'https://klypix-link.klypixklypixklypix.workers.dev',
+  // Страница расширения в каталоге Firefox (AMO).
+  AMO_URL: 'https://addons.mozilla.org/firefox/addon/klypix/',
+  // Страница в каталоге Edge Add-ons. Пусто: Edge идёт сразу в обучение, как Chrome.
+  EDGE_URL: '',
 };

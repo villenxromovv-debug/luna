@@ -108,26 +108,8 @@ button { cursor: pointer; }
   line-height: 1.55;
 }
 
-/* студия: сначала загрузка, потом ограничение про ссылки, потом превью и монтажка */
+/* студия: ссылка — главное действие; файл только запасной путь при ошибке */
 #view-studio { display: flex; flex-direction: column; }
-#view-studio > .note { order: 1; margin-top: 16px; max-width: 75ch; }
-.linkrow { order: 2; }
-#oembed { order: 3; }
-#editor { order: 4; }
-
-.drop {
-  margin: 0;
-  padding: 32px 20px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-lg);
-  background: transparent;
-  text-align: center;
-  transition: border-color var(--dur-fast) var(--ease);
-}
-.drop:hover,
-.drop.hot { border-color: var(--text); }
-.drop strong { display: block; font-size: 16px; font-weight: 500; }
-.drop span { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; }
 
 .linkrow,
 .trim {
@@ -136,7 +118,9 @@ button { cursor: pointer; }
   gap: 8px;
   align-items: center;
 }
-.linkrow { margin-top: 16px; }
+.linkrow { margin-top: 4px; }
+.linkrow input { height: 48px; font-size: 16px; }
+.linkrow .btn { min-height: 48px; }
 .linkrow input,
 .trim input,
 .field input,
@@ -492,27 +476,91 @@ video#source { position: absolute; width: 0; height: 0; opacity: 0; pointer-even
   *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
-/* разовое окно после регистрации: поставить расширение */
-#welcome-ext {
-  box-sizing: border-box;
-  width: min(480px, calc(100vw - 32px));
-  max-width: none;
-  margin: auto;
-  padding: 32px;
+
+/* под полем ссылки: примеры, состояние загрузки, запасные пути — текстом, не чипами */
+.examples,
+.ext-notice,
+.link-state p { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.examples button,
+.ext-notice button,
+.link-fallback button,
+.coach__skip {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  transition: color var(--dur-fast) var(--ease), text-decoration-color var(--dur-fast) var(--ease);
+}
+.examples button + button { margin-left: 12px; }
+.examples button:hover,
+.ext-notice button:hover,
+.link-fallback button:hover,
+.coach__skip:hover { color: var(--text); text-decoration-color: var(--text); }
+.link-state { margin-top: 4px; }
+.link-state #link-msg { color: var(--text-2); }
+.link-state[data-state="error"] #link-msg { color: var(--danger); }
+.link-fallback button { color: var(--text); }
+
+/* ——— необязательная карточка расширения (Firefox, позже Edge): не блокирует студию ——— */
+.offer {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 20;
+  width: min(380px, calc(100vw - 32px));
+  padding: 24px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-lg);
   background: var(--bg);
   color: var(--text);
 }
-#welcome-ext::backdrop { background: rgba(0, 0, 0, 0.72); }
-#welcome-ext h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 28px;
-  line-height: 1.15;
-  text-wrap: balance;
+.offer p { margin: 0; }
+.offer__count { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.offer__title { margin-top: 8px !important; font-family: var(--serif); font-size: 28px; line-height: 1.15; text-wrap: balance; }
+.offer__text { margin-top: 8px !important; color: var(--text-2); font-size: 14px; line-height: 1.55; text-wrap: pretty; }
+.offer__hint { margin-top: 8px !important; color: var(--muted); font-size: 13px; }
+.offer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; }
+.offer .btn { display: inline-flex; align-items: center; text-decoration: none; }
+.offer__skip {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  transition: color var(--dur-fast) var(--ease);
 }
-#welcome-ext p { margin: 12px 0 0; color: var(--text-2); font-size: 16px; line-height: 1.55; text-wrap: pretty; }
-.welcome-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.welcome-actions .btn { display: inline-flex; align-items: center; text-decoration: none; }
+.offer__skip:hover { color: var(--text); }
+.offer__wait { margin-top: 16px !important; color: var(--muted); font-size: 14px; }
+.offer[data-state="done"] .offer__wait { color: var(--text); }
+
+/* ——— обучение: подсказка у настоящего элемента ——— */
+.coach {
+  position: absolute;
+  z-index: 20;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  color: var(--text);
+}
+.coach p { margin: 0; }
+.coach__count { color: var(--muted); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.coach__title { margin-top: 8px !important; font-family: var(--serif); font-size: 18px; line-height: 1.3; }
+.coach__text { margin-top: 4px !important; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.coach__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 16px; }
+.coach__next.btn { min-height: 36px; padding: 0 16px; }
+.coach__skip { color: var(--muted); font-size: 13px; }
+.coach-target { outline: 2px solid var(--text); outline-offset: 4px; border-radius: var(--r-md); }
+
+@media (max-width: 600px) {
+  .offer { right: 16px; bottom: 16px; left: 16px; width: auto; padding: 20px; }
+  .offer__title { font-size: 24px; }
+  .linkrow .btn { flex: 1 0 100%; }
+}
