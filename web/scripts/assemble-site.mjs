@@ -67,7 +67,7 @@ await writeFile(studioIndex, studioHtml);
 await cp(resolve(repoRoot, 'luna/assets/site'), resolve(out, 'assets/site'), { recursive: true });
 await cp(resolve(repoRoot, 'luna/assets/fonts'), resolve(out, 'assets/fonts'), { recursive: true });
 const cname = (await readFile(resolve(webRoot, 'CNAME'), 'utf8')).trim();
-if (cname !== 'khrom.space') throw new Error(`CNAME must be exactly khrom.space, got ${cname}`);
+if (cname !== 'klypix.khrom.space') throw new Error(`CNAME must be exactly klypix.khrom.space, got ${cname}`);
 await writeFile(resolve(out, 'index.html'), html);
 await writeFile(resolve(out, 'CNAME'), `${cname}\n`);
 await writeFile(resolve(out, '.nojekyll'), '');
