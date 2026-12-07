@@ -24,6 +24,10 @@ DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_CLIP_LANGUAGE = "en"
 SUPPORTED_CLIP_LANGUAGES = ("en", "ru")
 DEFAULT_STUDIO_BACKGROUND = "obsidian"
+DEFAULT_NAV_LAYOUT = "side"
+SUPPORTED_NAV_LAYOUTS = ("side", "top")
+DEFAULT_UI_THEME = "dark"
+SUPPORTED_UI_THEMES = ("dark", "light")
 SUPPORTED_STUDIO_BACKGROUNDS = (
     "obsidian",
     "lunar-waves",
@@ -111,6 +115,32 @@ def studio_background() -> str:
     return normalize_studio_background(os.getenv("STUDIO_BACKGROUND", "")) or DEFAULT_STUDIO_BACKGROUND
 
 
+def normalize_nav_layout(value: Optional[str]) -> Optional[str]:
+    """Return canonical navigation layout ('side' or 'top'), or None when invalid."""
+    raw = str(value or "").strip().lower()
+    if raw in SUPPORTED_NAV_LAYOUTS:
+        return raw
+    return None
+
+
+def nav_layout() -> str:
+    """Active navigation layout ('side' or 'top')."""
+    return normalize_nav_layout(os.getenv("LUNA_NAV_LAYOUT", "")) or DEFAULT_NAV_LAYOUT
+
+
+def normalize_ui_theme(value: Optional[str]) -> Optional[str]:
+    """Return canonical UI theme ('dark' or 'light'), or None when invalid."""
+    raw = str(value or "").strip().lower()
+    if raw in SUPPORTED_UI_THEMES:
+        return raw
+    return None
+
+
+def ui_theme() -> str:
+    """Active UI theme ('dark' or 'light')."""
+    return normalize_ui_theme(os.getenv("LUNA_UI_THEME", "")) or DEFAULT_UI_THEME
+
+
 # Settings rewrites .env while the app is running, so these read os.getenv on
 # every call instead of freezing the values at import time.
 def gemini_model() -> str:
@@ -128,6 +158,18 @@ def groq_base_url() -> str:
 
 def groq_whisper_model() -> str:
     return os.getenv("GROQ_WHISPER_MODEL", "").strip() or "whisper-large-v3-turbo"
+
+
+DEFAULT_ELEVENLABS_BASE_URL = "https://api.elevenlabs.io"
+DEFAULT_ELEVENLABS_STT_MODEL = "scribe_v3"
+
+
+def elevenlabs_base_url() -> str:
+    return (os.getenv("ELEVENLABS_BASE_URL", "").strip() or DEFAULT_ELEVENLABS_BASE_URL).rstrip("/")
+
+
+def elevenlabs_stt_model() -> str:
+    return os.getenv("ELEVENLABS_STT_MODEL", "").strip() or DEFAULT_ELEVENLABS_STT_MODEL
 
 
 def local_whisper_model() -> str:
@@ -166,23 +208,43 @@ def local_whisper_vad_parameters() -> dict:
     if not raw:
         return dict(DEFAULT_WHISPER_VAD_PARAMETERS)
     import json
-    return json.loads(raw)
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else dict(DEFAULT_WHISPER_VAD_PARAMETERS)
+    except (ValueError, TypeError):
+        return dict(DEFAULT_WHISPER_VAD_PARAMETERS)
 
 TRANSCRIBE_PROVIDER_LABELS = {
+    "auto": "Auto (YouTube Captions First)",
+    "youtube": "YouTube Captions Only (Free)",
     "groq": "Groq Cloud Whisper",
     "gemini": "Gemini AI",
     "whisper": "Faster-Whisper Local",
+    "elevenlabs": "ElevenLabs Scribe",
 }
 
 
 def transcribe_provider() -> str:
-    """"groq" uses hosted Whisper, "gemini" the Gemini audio API, "whisper" faster-whisper on this machine."""
-    return os.getenv("LOCAL_TRANSCRIBE_PROVIDER", "").strip().lower() or "groq"
+    """Return active transcription provider ('auto', 'youtube', 'groq', 'gemini', 'elevenlabs', or 'whisper')."""
+    return os.getenv("LOCAL_TRANSCRIBE_PROVIDER", "").strip().lower() or "auto"
 
 
 def transcribe_provider_label() -> str:
     provider = transcribe_provider()
     return TRANSCRIBE_PROVIDER_LABELS.get(provider, provider)
+
+
+def free_fast_mode() -> bool:
+    """Return True when Free & Fast Mode (Local + YouTube captions + Fast Partial) is enabled."""
+    return os.getenv("FREE_FAST_MODE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def default_fast_partial() -> bool:
+    """Return persistent default for Fast Partial (always True while Free & Fast Mode is active)."""
+    if free_fast_mode():
+        return True
+    raw = os.getenv("FAST_PARTIAL_DEFAULT", "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
 
 
 # These read the environment on each call so a Settings save applies to the next job.
@@ -226,5 +288,14 @@ def require_groq_key() -> str:
     if not api_key:
         raise RuntimeError(
             "GROQ_API_KEY is not set. Add it in Settings or .env, or set LOCAL_TRANSCRIBE_PROVIDER=whisper."
+        )
+    return api_key
+
+
+def require_elevenlabs_key() -> str:
+    api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "ELEVENLABS_API_KEY is not set. Add it in Settings or .env, or choose another transcription provider."
         )
     return api_key

@@ -30,14 +30,14 @@ import traceback
 import urllib.parse
 import uuid
 import zipfile
-from typing import Any, Callable, Dict, List, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
 import requests
 import yt_dlp
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, BackgroundTasks, Query, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -86,20 +86,42 @@ from .clipper.config import (
     SUPPORTED_SUBTITLE_STYLES,
     clip_framing,
     clip_language,
+    default_fast_partial,
+    elevenlabs_base_url,
+    elevenlabs_stt_model,
+    free_fast_mode,
     llm_provider,
+    nav_layout,
     normalize_clip_framing,
     normalize_clip_language,
+    normalize_nav_layout,
     normalize_studio_background,
     normalize_subtitle_style,
+    normalize_ui_theme,
     openai_base_url,
     openai_model,
     studio_background,
     subtitle_style,
     transcribe_provider,
     transcribe_provider_label,
+    ui_theme,
 )
-from .clipper.downloader import CLIPPER_FORMAT_SORT, YOUTUBE_FORMAT_SORT, YTDLP_DOWNLOAD_TUNING, create_youtube_dl
+from .clipper.downloader import (
+    CLIPPER_FORMAT_SORT,
+    YOUTUBE_FORMAT_SORT,
+    YTDLP_DOWNLOAD_TUNING,
+    ActiveLivestreamError,
+    create_youtube_dl,
+    prune_video_cache,
+    reject_active_livestream_filter,
+)
 from .clipper.highlights import clean_caption
+from .cookies import (
+    inspect_cookies_file,
+    is_age_restricted_error,
+    run_ydl_with_cookie_fallback,
+    youtube_cookie_file,
+)
 from .updater import (
     apply_update as run_app_update,
     check_for_updates as check_app_updates,
@@ -528,13 +550,14 @@ def _prune_old_jobs(max_keep: int = 50):
         _cleanup_job_output(k)
 
 
-def cleanup_expired_jobs(max_age_days: int = 30) -> int:
-    """Delete output/<job> folders older than max_age_days that no live job owns.
+def cleanup_expired_jobs(max_age_hours: float = 24.0, max_age_days: Optional[int] = None) -> int:
+    """Delete output/<job> folders older than max_age_hours (default 24h) that no live job owns.
 
     Media Vault keeps its own copy of everything that was saved, so these folders are
-    only the transient working copies. Only 8-hex job ids are touched.
+    only transient crash/working leftovers. Only 8-hex job ids are touched.
     """
-    cutoff = time.time() - max_age_days * 86400
+    age_seconds = (max_age_days * 86400.0) if max_age_days is not None else (float(max_age_hours) * 3600.0)
+    cutoff = time.time() - max(0.0, age_seconds)
     removed = 0
     try:
         entries = os.listdir(OUTPUT_DIR)
@@ -617,20 +640,60 @@ _NETWORK_ERROR_HINTS = (
 )
 
 
-def friendly_error_message(exc: BaseException) -> str:
+def friendly_error_message(
+    exc: BaseException,
+    cookie_info: Optional[Dict[str, Any]] = None,
+) -> str:
     """Translate a technical download/provider error into something the user can act on.
 
     yt-dlp reports things like "[Errno 2] No such file or directory: ...part-Frag7"
     when the network drops mid-fragment; the raw text tells the user nothing.
     """
     raw = str(exc).strip()
+    if isinstance(exc, ActiveLivestreamError):
+        return raw
     text = raw.lower()
+    if "this live event will begin" in text or "premieres in" in text:
+        return (
+            "This YouTube livestream or premiere has not started yet. "
+            "Wait until it finishes, then try again."
+        )
     if any(hint in text for hint in _NETWORK_ERROR_HINTS):
         return "The download was interrupted. Check your internet connection and try again."
-    if "sign in to confirm" in text or "not a bot" in text or "cookies" in text and "sign" in text:
-        return "YouTube asked this request to sign in. Upload cookies in Settings, then try again."
-    if "subscriber" in text or "sub-only" in text:
-        return "This Twitch VOD is subscriber-only. Upload cookies from an account with access and try again."
+    if is_age_restricted_error(exc):
+        info = cookie_info if cookie_info is not None else inspect_cookies_file(
+            os.path.join(BASE_DIR, "cookies.txt")
+        )
+        status = str(info.get("status") or "empty")
+        if status == "no_youtube_login":
+            return (
+                "This YouTube video is age-restricted (18+). Your cookies.txt has no "
+                "signed-in YouTube session; export cookies while logged into YouTube and "
+                "upload in Settings > System Status."
+            )
+        if status == "expired":
+            return (
+                "This YouTube video is age-restricted (18+), and your YouTube login "
+                "cookies have expired. Export fresh cookies while logged in and upload in "
+                "Settings > System Status."
+            )
+        if status == "ready":
+            return (
+                "This YouTube video is age-restricted (18+), and YouTube rejected the "
+                "current cookies.txt session. Re-export fresh cookies from a logged-in, "
+                "age-verified account in Settings > System Status."
+            )
+        return (
+            "This YouTube video is age-restricted (18+). Export valid Netscape cookies "
+            "while logged into an age-verified YouTube account and upload in Settings > "
+            "System Status."
+        )
+    if "sign in to confirm" in text or "not a bot" in text or ("cookies" in text and "sign" in text):
+        return (
+            "YouTube requested sign-in verification for this request. Normal public videos "
+            "usually work without cookies; if this link is restricted or IP-blocked, upload "
+            "a signed-in YouTube cookies.txt in Settings > System Status."
+        )
     if "private video" in text or "video unavailable" in text or "this video is unavailable" in text:
         return "This video is private, deleted, or blocked in your region."
     if "empty media response" in text:
@@ -731,8 +794,8 @@ def get_ytdl_base_opts(extra_opts=None):
         "format_sort": YOUTUBE_FORMAT_SORT,
         **YTDLP_DOWNLOAD_TUNING,
     }
-    cookie_file = os.path.join(BASE_DIR, "cookies.txt")
-    if os.path.exists(cookie_file) and os.path.getsize(cookie_file) > 0:
+    cookie_file = youtube_cookie_file(os.path.join(BASE_DIR, "cookies.txt"))
+    if cookie_file:
         opts["cookiefile"] = cookie_file
     if extra_opts:
         opts.update(extra_opts)
@@ -777,7 +840,6 @@ def is_youtube_short_url(url: str) -> bool:
 
 _SHORT_BLOCKED_ACTIONS = {
     "type_yt_ai_clip": "AI Short Clips is unavailable for YouTube Shorts. Use Full HD Video instead.",
-    "type_ig_ai_clip": "AI Short Clips is unavailable for YouTube Shorts. Use Full HD Video instead.",
     "ai_clip": "AI Short Clips is unavailable for YouTube Shorts. Use Full HD Video instead.",
     "type_yt_clip": "Video Trimmer is unavailable for YouTube Shorts. Use Full HD Video instead.",
     "manual_clip": "Video Trimmer is unavailable for YouTube Shorts. Use Full HD Video instead.",
@@ -794,6 +856,15 @@ def _enforce_youtube_short_policy(req: "ProcessRequest") -> "ProcessRequest":
     if req.aspect_ratio != "original":
         return req.model_copy(update={"aspect_ratio": "original"})
     return req
+
+
+def _enforce_ai_clip_platform_policy(req: "ProcessRequest") -> None:
+    """Reject non-YouTube URLs when AI Clipper is requested."""
+    if req.action in ("type_yt_ai_clip", "ai_clip") and detect_platform(req.url) != "youtube":
+        raise HTTPException(
+            status_code=400,
+            detail="AI Clipper only supports YouTube URLs. Use Downloader in Studio for Instagram or TikTok.",
+        )
 
 
 def _safe_join(base_dir: str, *parts: str) -> str:
@@ -847,6 +918,8 @@ def create_progress_hook(job_id: str, finished_pct: Optional[float] = None):
         event = job_cancel_events.get(job_id)
         if event is not None and event.is_set():
             raise RuntimeError("CANCELLED_BY_USER")
+        if jobs.get(job_id, {}).get("stage") == "fetching_sections":
+            return
         info_d = d.get("info_dict") or {}
         vcodec = info_d.get("vcodec")
         acodec = info_d.get("acodec")
@@ -902,23 +975,28 @@ def create_progress_hook(job_id: str, finished_pct: Optional[float] = None):
                 frags_str = f"{d.get('fragment_index')}/{d.get('fragment_count')} frag"
 
             jobs[job_id]["progress"] = pct
+            jobs[job_id]["step_progress"] = pct
+            jobs[job_id]["updated_at"] = time.time()
             jobs[job_id]["download_speed"] = speed_str
             jobs[job_id]["download_eta"] = eta_str
             jobs[job_id]["download_frags"] = frags_str
             jobs[job_id]["downloaded_bytes"] = downloaded
             jobs[job_id]["total_bytes"] = total or 0
         elif status == "finished":
+            jobs[job_id]["updated_at"] = time.time()
             jobs[job_id]["download_speed"] = ""
             jobs[job_id]["download_eta"] = ""
             jobs[job_id]["download_frags"] = ""
             if is_video_only:
                 # Audio stream runs next for video+audio formats; avoid marking 100% early.
                 jobs[job_id]["progress"] = max(float(jobs[job_id].get("progress") or 0.0), 88.0)
+                jobs[job_id]["step_progress"] = max(float(jobs[job_id].get("step_progress") or 0.0), 88.0)
                 return
+            jobs[job_id]["step_progress"] = 100.0
             if finished_pct is not None:
                 # A job that still has to re-encode is not done when bytes stop.
                 jobs[job_id]["progress"] = finished_pct
-            elif jobs.get(job_id, {}).get("action") in ("type_yt_ai_clip", "type_ig_ai_clip", "ai_clip"):
+            elif jobs.get(job_id, {}).get("action") in ("type_yt_ai_clip", "ai_clip"):
                 jobs[job_id]["progress"] = 25.0
             else:
                 jobs[job_id]["progress"] = 100.0
@@ -926,33 +1004,51 @@ def create_progress_hook(job_id: str, finished_pct: Optional[float] = None):
 
 
 # Download engines
-def download_youtube_video(url: str, output_dir: str, quality: str = "1080", progress_hook: Optional[Callable] = None) -> str:
-    h = {"1080": 1080, "720": 720, "480": 480, "360": 360}.get(quality, 1080)
+def _youtube_video_format_selector(quality: str = "1080", fps: str = "auto") -> str:
+    """Select the requested quality tier while preferring the highest native FPS (e.g. 60 FPS)."""
+    h = {"1080": 1080, "720": 720}.get(quality, 1080)
+    return (
+        f"bestvideo[height={h}][fps>=50]+bestaudio[format_note*=original]/"
+        f"bestvideo[height={h}][fps>=50]+bestaudio/"
+        f"bestvideo[height<={h}]+bestaudio[format_note*=original]/"
+        f"bestvideo[height<={h}]+bestaudio/"
+        f"best[height<={h}]/best"
+    )
+
+
+def download_youtube_video(
+    url: str,
+    output_dir: str,
+    quality: str = "1080",
+    progress_hook: Optional[Callable] = None,
+    fps: str = "auto",
+) -> str:
     base_opts = {
-        "format": (
-            f"bestvideo[height<={h}]+bestaudio[format_note*=original]/"
-            f"bestvideo[height<={h}]+bestaudio/"
-            f"best[height<={h}]/best"
-        ),
+        "format": _youtube_video_format_selector(quality=quality, fps=fps),
         "outtmpl": os.path.join(output_dir, "video.%(ext)s"),
         "merge_output_format": "mp4",
         "noplaylist": True,
+        "match_filter": reject_active_livestream_filter,
     }
     if progress_hook:
         base_opts["progress_hooks"] = [progress_hook]
     opts = get_ytdl_base_opts(base_opts)
-    with create_youtube_dl(opts) as ydl:
-        info = ydl.extract_info(url, download=True)
-        title = info.get("title", "video")
-        clean = sanitize_title(title)
-        for ext in ["mp4", "mkv", "webm"]:
-            candidate = os.path.join(output_dir, f"video.{ext}")
-            if os.path.exists(candidate):
-                dst = os.path.join(output_dir, f"{clean}.{ext}")
-                if os.path.exists(dst): os.remove(dst)
-                os.rename(candidate, dst)
-                return dst
-        return ydl.prepare_filename(info)
+
+    def _run_download(cur_opts):
+        with create_youtube_dl(cur_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            title = info.get("title", "video")
+            clean = sanitize_title(title)
+            for ext in ["mp4", "mkv", "webm"]:
+                candidate = os.path.join(output_dir, f"video.{ext}")
+                if os.path.exists(candidate):
+                    dst = os.path.join(output_dir, f"{clean}.{ext}")
+                    if os.path.exists(dst): os.remove(dst)
+                    os.rename(candidate, dst)
+                    return dst
+            return ydl.prepare_filename(info)
+
+    return run_ydl_with_cookie_fallback(opts, _run_download)
 
 
 def download_instagram_reels(url: str, output_dir: str, progress_hook: Optional[Callable] = None) -> str:
@@ -984,13 +1080,11 @@ def download_instagram_reels(url: str, output_dir: str, progress_hook: Optional[
 
 
 def download_tiktok_video(url: str, output_dir: str, progress_hook: Optional[Callable] = None) -> str:
-    import urllib.request
     if "vt.tiktok.com" in url or "vm.tiktok.com" in url:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                url = resp.url
-        except: pass
+            url = _resolve_safe_redirect(url, {"User-Agent": "Mozilla/5.0"})
+        except Exception:
+            pass
 
     # Try yt-dlp impersonation
     for target in ["Chrome-136", "Firefox-135", "Edge-101"]:
@@ -1214,9 +1308,10 @@ def download_mp3(
     meta_out: Optional[Dict[str, Any]] = None,
 ) -> str:
     base_opts = {
-        "format": "bestaudio[format_note*=original]/bestaudio/best",
+        "format": "bestaudio[format_note*=original]/bestaudio/ba*/best",
         "outtmpl": os.path.join(output_dir, "audio.%(ext)s"),
         "noplaylist": True,
+        "match_filter": reject_active_livestream_filter,
         "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"}],
     }
     if progress_hook:
@@ -1224,12 +1319,17 @@ def download_mp3(
     if postprocessor_hook:
         base_opts["postprocessor_hooks"] = [postprocessor_hook]
     opts = get_ytdl_base_opts(base_opts)
-    with create_youtube_dl(opts) as ydl:
-        info = ydl.extract_info(url, download=True)
-        title = info.get("title", "audio")
-        thumb_url = info.get("thumbnail") or ""
-        if not thumb_url and isinstance(info.get("thumbnails"), list) and info["thumbnails"]:
-            thumb_url = info["thumbnails"][-1].get("url") or ""
+
+    def _run_mp3(cur_opts):
+        with create_youtube_dl(cur_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            title = info.get("title", "audio")
+            thumb_url = info.get("thumbnail") or ""
+            if not thumb_url and isinstance(info.get("thumbnails"), list) and info["thumbnails"]:
+                thumb_url = info["thumbnails"][-1].get("url") or ""
+            return title, thumb_url
+
+    title, thumb_url = run_ydl_with_cookie_fallback(opts, _run_mp3)
     clean = sanitize_title(title)
     if meta_out is not None:
         meta_out["thumbnail_url"] = thumb_url
@@ -1252,11 +1352,11 @@ def extract_clip_segment(
     cancel_event: Optional[threading.Event] = None,
 ) -> str:
     if ratio in ("9:16", "916"):
-        vf = "crop=ih*9/16:ih,scale=1080:1920"
+        vf = "crop=ih*9/16:ih,scale=1080:1920,setsar=1"
     elif ratio in ("3:4", "34"):
-        vf = "crop=ih*3/4:ih,scale=810:1080"
+        vf = "crop=ih*3/4:ih,scale=810:1080,setsar=1"
     elif ratio in ("1:1", "11"):
-        vf = "crop=min(iw\\,ih):min(iw\\,ih),scale=1080:1080"
+        vf = "crop=min(iw\\,ih):min(iw\\,ih),scale=1080:1080,setsar=1"
     elif ratio in ("original", "source"):
         vf = ""
     else:
@@ -1311,22 +1411,75 @@ def _probe_source_height(input_path: str) -> Optional[int]:
     return None
 
 
+def _parse_ffprobe_rate(raw: Any) -> Optional[float]:
+    text = str(raw or "").strip()
+    if not text or text in ("0/0", "N/A"):
+        return None
+    try:
+        if "/" in text:
+            num_s, den_s = text.split("/", 1)
+            num, den = float(num_s), float(den_s)
+            if den <= 0 or num <= 0:
+                return None
+            val = num / den
+        else:
+            val = float(text)
+        return round(val, 3) if 1.0 <= val <= 240.0 else None
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _probe_source_fps(input_path: str) -> Optional[float]:
+    """Return video frame rate via ffprobe, or None when unavailable."""
+    if not input_path or not os.path.exists(input_path):
+        return None
+    try:
+        proc = subprocess.run(
+            [
+                "ffprobe", "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=avg_frame_rate,r_frame_rate",
+                "-of", "json",
+                input_path,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if proc.returncode == 0 and proc.stdout:
+            data = json.loads(proc.stdout)
+            streams = data.get("streams") or []
+            if streams:
+                avg_r = _parse_ffprobe_rate(streams[0].get("avg_frame_rate"))
+                if avg_r is not None:
+                    return avg_r
+                return _parse_ffprobe_rate(streams[0].get("r_frame_rate"))
+    except Exception:
+        pass
+    return None
+
+
+def _evaluate_video_reencode(
+    input_path: str, ratio: str = "original", fps: str = "auto"
+) -> Tuple[bool, Optional[float], Optional[str]]:
+    """Decide whether FFmpeg re-encoding is needed (aspect ratio crop only; native FPS is preserved)."""
+    ratio_changed = ratio not in ("original", "source", "", None)
+    return ratio_changed, None, None
+
+
 def format_video_target(input_path: str, ratio: str = "original", fps: str = "auto", cancel_event: Optional[threading.Event] = None) -> str:
     """
-    Format full video to target aspect ratio (original, 9:16, 3:4, 1:1) and FPS (auto, 60, 30).
-    Avoids upscaling sub-1080p sources when cropping to another aspect ratio.
-    Returns path to the formatted video file (or original if unchanged).
+    Format full video to target aspect ratio (original, 9:16, 3:4, 1:1) while preserving native source FPS.
+    Skips re-encoding completely when aspect ratio is Original.
     """
-    if ratio == "original" and (not fps or fps == "auto"):
+    needs_reencode, _, _ = _evaluate_video_reencode(input_path, ratio=ratio, fps=fps)
+    if not needs_reencode:
         return input_path
 
     base_dir = os.path.dirname(input_path)
     base_name, _ = os.path.splitext(os.path.basename(input_path))
     ratio_tag = ratio.replace(":", "x") if ratio != "original" else ""
-    fps_tag = f"{fps}fps" if fps and fps != "auto" else ""
-    suffix = f"_{ratio_tag}" if ratio_tag else ""
-    if fps_tag:
-        suffix += f"_{fps_tag}"
+    suffix = f"_{ratio_tag}" if ratio_tag else "_formatted"
     out_path = os.path.join(base_dir, f"{base_name}{suffix}.mp4")
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", input_path]
@@ -1337,24 +1490,21 @@ def format_video_target(input_path: str, ratio: str = "original", fps: str = "au
         upscale_ok = src_h is None or src_h >= 1080
         if ratio in ("9:16", "916"):
             vf_filters.append(
-                "crop=ih*9/16:ih,scale=1080:1920" if upscale_ok else "crop=trunc(ih*9/16/2)*2:trunc(ih/2)*2,setsar=1"
+                "crop=ih*9/16:ih,scale=1080:1920,setsar=1" if upscale_ok else "crop=trunc(ih*9/16/2)*2:trunc(ih/2)*2,setsar=1"
             )
         elif ratio in ("3:4", "34"):
             vf_filters.append(
-                "crop=ih*3/4:ih,scale=810:1080" if upscale_ok else "crop=trunc(ih*3/4/2)*2:trunc(ih/2)*2,setsar=1"
+                "crop=ih*3/4:ih,scale=810:1080,setsar=1" if upscale_ok else "crop=trunc(ih*3/4/2)*2:trunc(ih/2)*2,setsar=1"
             )
         elif ratio in ("1:1", "11"):
             vf_filters.append(
-                "crop=min(iw\\,ih):min(iw\\,ih),scale=1080:1080"
+                "crop=min(iw\\,ih):min(iw\\,ih),scale=1080:1080,setsar=1"
                 if upscale_ok
                 else "crop=trunc(min(iw\\,ih)/2)*2:trunc(min(iw\\,ih)/2)*2,setsar=1"
             )
 
     if vf_filters:
         cmd.extend(["-vf", ",".join(vf_filters)])
-
-    if fps in ("60", "30"):
-        cmd.extend(["-r", fps])
 
     cmd.extend([
         *_get_encoder_flags(),
@@ -1376,21 +1526,32 @@ class InfoRequest(BaseModel):
 class ProcessRequest(BaseModel):
     url: str
     action: Literal[
-        "type_yt_ai_clip", "type_ig_ai_clip", "type_yt_video", "type_yt_short", "type_yt_mp3",
-        "type_ig_reels", "ig_reels", "type_tt_video", "tt_video",
+        "type_yt_ai_clip", "type_yt_video", "type_yt_short", "type_yt_mp3",
+        "type_ig_reels", "ig_reels", "type_ig_mp3", "type_tt_video", "tt_video",
         "type_tt_mp3", "type_yt_clip", "ai_clip", "mp3", "manual_clip",
         "type_twitch_video", "twitch_video",
     ]
-    num_clips: int = Field(5, ge=1, le=20)
+    num_clips: int = Field(5, ge=1, le=15)
+    clip_duration_mode: Literal["auto", "custom"] = "auto"
+    min_clip_sec: int = Field(20, ge=15, le=85)
+    max_clip_sec: int = Field(70, ge=20, le=90)
     aspect_ratio: str = "9:16"
     use_face_detect: bool = False
+    framing_mode: Literal["auto", "dual_face", "gaming"] = "auto"
+    fast_mode: bool = True
+    zero_api: bool = False
+    burn_captions: bool = False
+    focus_prompt: Optional[str] = None
+    compile_mode: bool = False
+    hook_5s: bool = False
     quality: str = "1080"
     fps: Optional[str] = "auto"
     clip_language: Optional[str] = None
     start_time: str = "00:00"
     end_time: str = "00:30"
     segments: Optional[List[Dict[str, str]]] = Field(default=None, max_length=20)
-    workspace_name: Optional[str] = "Workspace 01"
+    workspace_name: Optional[str] = None
+    workspace_mode: Optional[Literal["new", "existing"]] = None
 
     @field_validator("aspect_ratio")
     @classmethod
@@ -1404,13 +1565,13 @@ class ProcessRequest(BaseModel):
     @classmethod
     def _check_quality(cls, value: str) -> str:
         cleaned = str(value or "").strip()
-        return cleaned if cleaned in ("1080", "720", "480", "360") else "1080"
+        return cleaned if cleaned in ("1080", "720") else "1080"
 
     @field_validator("fps")
     @classmethod
     def _check_fps(cls, value: Optional[str]) -> str:
-        cleaned = str(value or "auto").strip()
-        return cleaned if cleaned in ("auto", "30", "60") else "auto"
+        # Native highest FPS is always preserved automatically (manual FPS toggle removed).
+        return "auto"
 
     @field_validator("clip_language")
     @classmethod
@@ -1424,14 +1585,32 @@ class ProcessRequest(BaseModel):
 
     @field_validator("workspace_name")
     @classmethod
-    def _check_workspace(cls, value: Optional[str]) -> str:
-        cleaned = " ".join(str(value or "").split()).strip()
-        return cleaned[:80] or "Workspace 01"
+    def _check_workspace(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).split()).strip()
+        return cleaned[:80] or None
+
+    @field_validator("focus_prompt")
+    @classmethod
+    def _check_focus_prompt(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).split()).strip()
+        return cleaned[:240] or None
 
     @model_validator(mode="after")
     def _normalize_face_detect(self) -> "ProcessRequest":
         if self.aspect_ratio in ("16:9", "original"):
             self.use_face_detect = False
+            self.framing_mode = "auto"
+        elif self.framing_mode in ("dual_face", "gaming"):
+            self.use_face_detect = True
+        if self.clip_duration_mode == "auto":
+            self.min_clip_sec = 20
+            self.max_clip_sec = 70
+        elif self.max_clip_sec < self.min_clip_sec + 5:
+            raise ValueError("Max clip duration must be at least 5 seconds greater than min clip duration.")
         return self
 
 
@@ -2411,8 +2590,12 @@ async def api_info(req: InfoRequest):
         opts["socket_timeout"] = 10 if platform in ("tiktok", "instagram", "twitch") else 6
         if platform == "tiktok":
             opts["http_headers"] = _TIKTOK_BROWSER_HEADERS
-        with create_youtube_dl(opts) as ydl:
-            return ydl.extract_info(resolved_url, download=False)
+
+        def _fetch(cur_opts):
+            with create_youtube_dl(cur_opts) as ydl:
+                return ydl.extract_info(resolved_url, download=False)
+
+        return run_ydl_with_cookie_fallback(opts, _fetch)
 
     try:
         ydl_task = asyncio.to_thread(_extract_ydl)
@@ -2439,7 +2622,9 @@ async def api_info(req: InfoRequest):
             }
         detail = str(e)
         lowered = detail.lower()
-        if "empty media response" in lowered or "login" in lowered or "cookies" in lowered:
+        if platform in ("instagram", "tiktok") and (
+            "empty media response" in lowered or "login" in lowered or "cookies" in lowered
+        ):
             # Instagram/TikTok links are short-lived; an empty response usually means
             # the signed URL expired, not that the app is broken.
             warning = (
@@ -2478,8 +2663,11 @@ def _ytdlp_has_subtitles(url: str) -> Optional[bool]:
             "socket_timeout": 5,
             "extractor_args": {"youtube": {"player_skip": ["js"]}},
         })
-        with create_youtube_dl(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
+        def _fetch_subs(cur_opts):
+            with create_youtube_dl(cur_opts) as ydl:
+                return ydl.extract_info(url, download=False)
+
+        info = run_ydl_with_cookie_fallback(opts, _fetch_subs)
         if not isinstance(info, dict):
             return None
         return bool(info.get("subtitles") or info.get("automatic_captions"))
@@ -2606,6 +2794,114 @@ def _save_single_media_to_vault(
         raise
 
 
+WORKSPACE_BUCKET_LABELS = {
+    "ai_clip": "AI Clipper",
+    "yt_video": "YouTube Full Video",
+    "yt_trim": "Video Trimmer",
+    "audio_mp3": "Audio MP3",
+    "ig_reels": "Instagram Reels",
+    "tt_video": "TikTok Video",
+}
+
+
+def get_action_workspace_bucket(action: Optional[str], platform: Optional[str] = None) -> str:
+    """Map a job action string to its strict workspace type bucket."""
+    act = str(action or "").strip().lower()
+    plat = str(platform or "").strip().lower()
+    if "ai_clip" in act:
+        return "ai_clip"
+    if "mp3" in act or act in ("audio_mp3", "youtube_audio") or "audio" in plat:
+        return "audio_mp3"
+    if act in ("type_yt_clip", "manual_clip", "clip") or "trim" in act:
+        return "yt_trim"
+    if "ig_reels" in act or act == "instagram_video" or "instagram" in plat:
+        return "ig_reels"
+    if "tt_video" in act or act == "tiktok_video" or "tiktok" in plat:
+        return "tt_video"
+    return "yt_video"
+
+
+def get_project_workspace_bucket(proj: Optional[Dict[str, Any]]) -> str:
+    """Infer the strict workspace type bucket for an existing vault project."""
+    if not isinstance(proj, dict):
+        return "yt_video"
+    act = str(proj.get("action") or "").strip().lower()
+    cat = str(proj.get("category") or "").strip().lower()
+    plat = str(proj.get("platform") or "").strip().lower()
+    if "ai_clip" in act or "01-ai-clips" in cat:
+        return "ai_clip"
+    files = [f for f in (proj.get("files") or []) if isinstance(f, dict)]
+    all_audio = bool(files) and all(
+        str(f.get("type") or "").strip().lower() == "audio"
+        or str(f.get("filename") or "").strip().lower().endswith(".mp3")
+        for f in files
+    )
+    if "mp3" in act or "audio" in cat or "audio" in plat or all_audio:
+        return "audio_mp3"
+    if act in ("type_yt_clip", "manual_clip", "clip") or "trim" in act or "trim" in cat:
+        return "yt_trim"
+    if "ig_reels" in act or "instagram" in plat or "instagram" in cat or "reels" in cat:
+        return "ig_reels"
+    if "tt_video" in act or "tiktok" in plat or "tiktok" in cat:
+        return "tt_video"
+    return "yt_video"
+
+
+def validate_workspace_assignment(
+    action: str,
+    workspace_name: Optional[str],
+    workspace_mode: Optional[str] = None,
+    existing_projects: Optional[List[Dict[str, Any]]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Enforce strict workspace type isolation and AI Clipper new-workspace-only rules.
+
+    Returns the compatible existing project when merging into a same-type workspace,
+    or None when creating a new workspace. Raises ValueError on policy violation.
+    """
+    ws_name = (workspace_name or "Workspace 01").strip()
+    mode = str(workspace_mode or "").strip().lower()
+    req_bucket = get_action_workspace_bucket(action)
+    req_label = WORKSPACE_BUCKET_LABELS.get(req_bucket, req_bucket)
+
+    projects = existing_projects if existing_projects is not None else list_vault_projects()
+    matched = next(
+        (
+            p for p in projects
+            if isinstance(p, dict)
+            and not p.get("virtual")
+            and (p.get("workspace_name") or "").strip().lower() == ws_name.lower()
+        ),
+        None,
+    )
+
+    if req_bucket == "ai_clip":
+        if mode == "existing":
+            raise ValueError("AI Clipper cannot merge into an existing workspace. Create a new workspace instead.")
+        if matched is not None:
+            raise ValueError(
+                f'Workspace "{ws_name}" already exists. AI Clipper always requires a new workspace name.'
+            )
+        return None
+
+    if matched is None:
+        if mode == "existing":
+            raise ValueError(f'Selected workspace "{ws_name}" was not found.')
+        return None
+
+    existing_bucket = get_project_workspace_bucket(matched)
+    existing_label = WORKSPACE_BUCKET_LABELS.get(existing_bucket, existing_bucket)
+    article = "an" if existing_label[:1].lower() in "aeiou" else "a"
+    if existing_bucket == "ai_clip":
+        raise ValueError(
+            f'Workspace "{ws_name}" is an AI Clipper workspace and cannot be merged with {req_label}.'
+        )
+    if existing_bucket != req_bucket:
+        raise ValueError(
+            f'Workspace "{ws_name}" is {article} {existing_label} workspace and cannot accept {req_label} files.'
+        )
+    return matched
+
+
 def _save_project_to_vault(
     workspace_name: str,
     action: str,
@@ -2617,74 +2913,40 @@ def _save_project_to_vault(
     transcribe_provider: Optional[str] = None,
     aspect_ratio: Optional[str] = None,
     user_id: Optional[int] = None,
+    transcript: Optional[Dict[str, Any]] = None,
+    scoring_mode: Optional[str] = None,
+    download_mode: Optional[str] = None,
+    framing_mode: Optional[str] = None,
+    hook_5s: Optional[bool] = None,
+    burn_captions: Optional[bool] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Save all generated media files for a workspace into its dedicated folder,
     and persist project metadata with file list in meta.json.
-    If workspace already exists, append new files to it without creating duplicates.
-    The project belongs to ``user_id``; a workspace with the same name that another
-    account already owns gets a numbered folder instead of receiving these files.
+    Only merges into an existing workspace when both share the exact same type bucket
+    (and never merges AI Clipper runs into existing workspaces).
     """
     if not files_to_save:
         return None
     try:
         owner = _record_user_id(user_id)
         ws_name = (workspace_name or "Workspace 01").strip()
-        
-        # Check if an existing project with this name and owner already exists in vault
+
+        # Check existing projects and enforce strict type isolation & AI Clipper new-only rule
         all_existing_projects = list_vault_projects()
-
-        def _same_project(project: Dict[str, Any], name: str) -> bool:
-            return (
-                (project.get("workspace_name") or "").strip().lower() == name.lower()
-                and _record_user_id(project.get("user_id")) == owner
-            )
-
-        matched_proj = next(
-            (p for p in all_existing_projects if _same_project(p, ws_name)),
-            None
+        matched_proj = validate_workspace_assignment(
+            action=action,
+            workspace_name=ws_name,
+            existing_projects=all_existing_projects,
         )
-        
+
         if matched_proj and matched_proj.get("folder_path") and os.path.exists(matched_proj.get("folder_path")):
             target_vault_dir = matched_proj["folder_path"]
         else:
-            def _folder_free(folder: str) -> bool:
-                folder_abs = os.path.abspath(folder)
-                return not any(
-                    isinstance(p.get("folder_path"), str)
-                    and p.get("folder_path")
-                    and os.path.abspath(p["folder_path"]) == folder_abs
-                    and _record_user_id(p.get("user_id")) != owner
-                    for p in all_existing_projects
-                )
-
-            candidate_name = ws_name
-            target_vault_dir = get_workspace_folder(action, candidate_name)
-            suffix = 2
-            while not _folder_free(target_vault_dir):
-                candidate_name = f"{ws_name} ({suffix})"
-                target_vault_dir = get_workspace_folder(action, candidate_name)
-                suffix += 1
-                if suffix > 999:
-                    raise ValueError("Too many workspaces with this name")
-            ws_name = candidate_name
-            # Reuse the account's own project even when its name already grew a suffix.
-            target_abs = os.path.abspath(target_vault_dir)
-            matched_proj = next(
-                (
-                    p for p in all_existing_projects
-                    if isinstance(p.get("folder_path"), str)
-                    and p.get("folder_path")
-                    and os.path.abspath(p["folder_path"]) == target_abs
-                    and _record_user_id(p.get("user_id")) == owner
-                ),
-                None
-            )
-            if matched_proj is None:
-                matched_proj = next(
-                    (p for p in all_existing_projects if _same_project(p, ws_name)),
-                    None
-                )
+            target_vault_dir = get_workspace_folder(action, ws_name)
+            # Avoid silently colliding on disk when two distinct workspace names sanitize to the same folder
+            if matched_proj is None and os.path.exists(os.path.join(target_vault_dir, "meta.json")):
+                target_vault_dir = get_workspace_folder(action, f"{ws_name}_{uuid.uuid4().hex[:6]}")
 
         storage_root_path = get_storage_root()
         # folder_path comes from meta.json, which may be stale or edited by hand.
@@ -2706,21 +2968,47 @@ def _save_project_to_vault(
                         fname = f"{stem}_{uuid.uuid4().hex[:6]}{suffix}"
                         dst_path = os.path.join(target_vault_dir, fname)
                     shutil.copy2(src_path, dst_path)
+                    # Preserve per-clip subtitle sidecars (.srt and .words.json) for hook_5s / multi-segment clips
+                    src_stem = os.path.splitext(src_path)[0]
+                    dst_stem = os.path.splitext(dst_path)[0]
+                    for side_ext in (".srt", ".words.json"):
+                        src_side = f"{src_stem}{side_ext}"
+                        if os.path.isfile(src_side):
+                            try:
+                                shutil.copy2(src_side, f"{dst_stem}{side_ext}")
+                            except OSError:
+                                pass
                 rel = os.path.relpath(dst_path, storage_root_path).replace("\\", "/")
+                rel_url = urllib.parse.quote(rel, safe="/")
+                is_zero_api_item = (
+                    item.get("clip_mode") == "zero_api"
+                    or (scoring_mode == "local" and item.get("score") is None and not str(item.get("title") or "").strip())
+                )
+                resolved_title = "" if is_zero_api_item else (item.get("title") or fname)
                 file_record = {
                     "id": item.get("id") or f"f_{uuid.uuid4().hex[:8]}",
-                    "title": item.get("title") or fname,
+                    "title": resolved_title,
                     "filename": fname,
                     "file_path": os.path.abspath(dst_path),
-                    "url": f"/media-vault/{rel}",
+                    "url": f"/media-vault/{rel_url}",
                     "file_size": os.path.getsize(dst_path),
                     "type": item.get("type", "video"),
                     "platform": platform,
                     "action": action,
                 }
-                if owner is not None:
-                    file_record["user_id"] = owner
-                for extra_k in ["score", "caption", "start_time", "end_time", "quality", "aspect_ratio", "thumbnail"]:
+                if is_zero_api_item:
+                    file_record["clip_mode"] = "zero_api"
+                    file_record["score"] = None
+                    file_record["caption"] = ""
+                    if isinstance(item.get("signal_tags"), list):
+                        file_record["signal_tags"] = [str(t) for t in item["signal_tags"] if str(t).strip()]
+                for extra_k in [
+                    "score", "caption", "start_time", "end_time", "quality",
+                    "aspect_ratio", "thumbnail", "burned_captions", "hook_5s", "cue_spans",
+                    "clip_mode", "signal_tags",
+                ]:
+                    if is_zero_api_item and extra_k in ("score", "caption"):
+                        continue
                     if extra_k in item and item[extra_k] not in (None, ""):
                         file_record[extra_k] = item[extra_k]
 
@@ -2737,13 +3025,64 @@ def _save_project_to_vault(
                             cover_dst = os.path.join(covers_dir, cover_fname)
                         shutil.copy2(thumb_src, cover_dst)
                     cover_rel = os.path.relpath(cover_dst, storage_root_path).replace("\\", "/")
-                    file_record["thumbnail"] = f"/media-vault/{cover_rel}"
+                    cover_rel_url = urllib.parse.quote(cover_rel, safe="/")
+                    file_record["thumbnail"] = f"/media-vault/{cover_rel_url}"
                     file_record["thumbnail_path"] = os.path.abspath(cover_dst)
 
                 saved_files.append(file_record)
 
         if not saved_files:
             return None
+
+        # Preserve full-video transcript .srt (and word-level sidecar when available) so Studio always has synced subtitles
+        if action in ("type_yt_ai_clip", "ai_clip"):
+            try:
+                vault_srt = os.path.join(target_vault_dir, "transcript.srt")
+                vault_words = os.path.join(target_vault_dir, "transcript.words.json")
+                if isinstance(transcript, dict) and transcript.get("segments"):
+                    from .clipper.transcriber import _format_srt_timestamp
+
+                    srt_lines: List[str] = []
+                    for s_idx, seg in enumerate(transcript["segments"], start=1):
+                        st_s = _format_srt_timestamp(float(seg.get("start", 0.0)))
+                        en_s = _format_srt_timestamp(float(seg.get("end", 0.0)))
+                        txt = str(seg.get("text") or "").strip().replace("\r", "").replace("\n", " ")
+                        if txt:
+                            srt_lines.extend([str(s_idx), f"{st_s} --> {en_s}", txt, ""])
+                    if srt_lines:
+                        with open(vault_srt, "w", encoding="utf-8") as sf:
+                            sf.write("\n".join(srt_lines))
+                    t_words = transcript.get("words")
+                    if isinstance(t_words, list) and t_words:
+                        with open(vault_words, "w", encoding="utf-8") as wf:
+                            json.dump({"words": t_words}, wf, ensure_ascii=False)
+
+                vid_match = studio_service._extract_youtube_id(source_url) if source_url else None
+                if vid_match and os.path.isdir(OUTPUT_DIR):
+                    if not os.path.isfile(vault_srt):
+                        srt_matches = [
+                            os.path.join(OUTPUT_DIR, fn)
+                            for fn in os.listdir(OUTPUT_DIR)
+                            if vid_match in fn and fn.lower().endswith(".srt") and os.path.isfile(os.path.join(OUTPUT_DIR, fn))
+                        ]
+                        if srt_matches:
+                            srt_matches.sort(key=os.path.getmtime, reverse=True)
+                            chosen_srt = srt_matches[0]
+                            shutil.copy2(chosen_srt, vault_srt)
+                            paired_words = os.path.splitext(chosen_srt)[0] + ".words.json"
+                            if not os.path.isfile(vault_words) and os.path.isfile(paired_words):
+                                shutil.copy2(paired_words, vault_words)
+                    if not os.path.isfile(vault_words):
+                        word_matches = [
+                            os.path.join(OUTPUT_DIR, fn)
+                            for fn in os.listdir(OUTPUT_DIR)
+                            if vid_match in fn and fn.lower().endswith(".words.json") and os.path.isfile(os.path.join(OUTPUT_DIR, fn))
+                        ]
+                        if word_matches:
+                            word_matches.sort(key=os.path.getmtime, reverse=True)
+                            shutil.copy2(word_matches[0], vault_words)
+            except Exception:
+                pass
 
         # Check existing meta.json in target directory to merge
         existing_meta_path = os.path.join(target_vault_dir, "meta.json")
@@ -2796,6 +3135,16 @@ def _save_project_to_vault(
                 existing_record["transcribe_provider"] = transcribe_provider
             if aspect_ratio:
                 existing_record["aspect_ratio"] = aspect_ratio
+            if scoring_mode:
+                existing_record["scoring_mode"] = scoring_mode
+            if download_mode:
+                existing_record["download_mode"] = download_mode
+            if framing_mode:
+                existing_record["framing_mode"] = framing_mode
+            if hook_5s is not None:
+                existing_record["hook_5s"] = bool(hook_5s)
+            if burn_captions is not None:
+                existing_record["burn_captions"] = bool(burn_captions)
             project_record = existing_record
         else:
             project_record = {
@@ -2813,12 +3162,56 @@ def _save_project_to_vault(
                 "files": saved_files,
                 "user_id": owner,
             }
+            if scoring_mode:
+                project_record["scoring_mode"] = scoring_mode
+            if download_mode:
+                project_record["download_mode"] = download_mode
+            if framing_mode:
+                project_record["framing_mode"] = framing_mode
+            if hook_5s is not None:
+                project_record["hook_5s"] = bool(hook_5s)
+            if burn_captions is not None:
+                project_record["burn_captions"] = bool(burn_captions)
 
         save_project_metadata(target_vault_dir, project_record)
-        return project_record
+        return {**project_record, "_saved_files": saved_files}
     except Exception as e:
         print(f"[Vault Project Save Error] {e}", flush=True)
         raise
+
+
+def _repoint_results_to_vault(job_id: str, saved_proj: Optional[Dict[str, Any]]) -> bool:
+    """Update jobs[job_id]['results'] preview/download URLs to Media Vault so output/<job_id>/ can be purged."""
+    if not saved_proj or job_id not in jobs:
+        return False
+    saved_files = saved_proj.get("_saved_files")
+    if not isinstance(saved_files, list) or not saved_files:
+        saved_files = saved_proj.get("files") if isinstance(saved_proj.get("files"), list) else []
+    results = jobs[job_id].get("results")
+    if not isinstance(results, list) or not results or not saved_files:
+        return False
+
+    repointed = 0
+    for idx, res_item in enumerate(results):
+        if not isinstance(res_item, dict):
+            continue
+        vf = saved_files[idx] if idx < len(saved_files) else None
+        if not isinstance(vf, dict):
+            continue
+        v_path = vf.get("file_path")
+        v_url = vf.get("url")
+        v_id = vf.get("id")
+        if not (v_path and os.path.isfile(v_path) and v_url and v_id):
+            continue
+        res_item["url"] = v_url
+        res_item["filename"] = vf.get("filename") or res_item.get("filename")
+        res_item["vault_item_id"] = v_id
+        res_item["vault_file_path"] = v_path
+        res_item["download_url"] = f"/api/vault/download/{v_id}"
+        if isinstance(vf.get("thumbnail"), str) and vf["thumbnail"].startswith("/media-vault/"):
+            res_item["thumbnail"] = vf["thumbnail"]
+        repointed += 1
+    return repointed == len(results) and repointed > 0
 
 
 def _worker_process(job_id: str, req: ProcessRequest):
@@ -2842,6 +3235,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
 
     job_output_dir = os.path.join(OUTPUT_DIR, job_id)
     os.makedirs(job_output_dir, exist_ok=True)
+    vault_saved = False
 
     url = req.url.strip()
     platform = detect_platform(url)
@@ -2850,13 +3244,10 @@ def _worker_process(job_id: str, req: ProcessRequest):
     if ws_name == ".." or "/" in ws_name or "\\" in ws_name:
         ws_name = "Workspace 01"
 
-    # A full video that also has to be re-encoded is not 100% done when the bytes
-    # stop arriving; park the counter at 70 so the bar does not sit at 100 while
-    # ffmpeg still works.
-    needs_conversion = action == "type_yt_video" and (
-        req.aspect_ratio != "original" or (req.fps and req.fps != "auto")
-    )
-    is_audio_mp3 = action in ("type_yt_mp3", "type_tt_mp3", "mp3")
+    # A full video that changes aspect ratio definitely needs FFmpeg re-encoding;
+    # park the download counter at 70 so the bar does not sit at 100 while ffmpeg works.
+    needs_conversion = action == "type_yt_video" and req.aspect_ratio != "original"
+    is_audio_mp3 = action in ("type_yt_mp3", "type_ig_mp3", "type_tt_mp3", "mp3")
     is_video_dl = action in (
         "type_yt_video", "type_yt_short",
         "type_ig_reels", "ig_reels",
@@ -2876,73 +3267,151 @@ def _worker_process(job_id: str, req: ProcessRequest):
     try:
         jobs[job_id]["status"] = "processing"
 
-        if action in ("type_yt_ai_clip", "type_ig_ai_clip", "ai_clip"):
+        if action in ("type_yt_ai_clip", "ai_clip"):
             jobs[job_id]["stage"] = "downloading"
-            jobs[job_id]["logs"].append("Downloading source video...")
+            jobs[job_id]["step_progress"] = 0.0
+            jobs[job_id]["logs"].append(
+                "Reading video metadata..." if req.fast_mode else "Downloading source video..."
+            )
+            jobs[job_id]["stage_detail"] = (
+                "Reading video metadata & heatmap..." if req.fast_mode else "Downloading source video..."
+            )
 
             def on_status(stage: str):
                 if _cancelled():
                     raise RuntimeError("CANCELLED_BY_USER")
+                if stage == "workflow_partial":
+                    jobs[job_id]["use_partial_flow"] = True
+                    return
+                if stage == "workflow_full":
+                    jobs[job_id]["use_partial_flow"] = False
+                    return
                 jobs[job_id]["stage"] = stage
+                jobs[job_id]["updated_at"] = time.time()
                 jobs[job_id]["logs"].append(f"Stage: {stage}")
                 if stage in ("downloading", "queued"):
                     _set_progress(20.0)
+                    jobs[job_id]["step_progress"] = 0.0
+                    jobs[job_id]["stage_detail"] = (
+                        "Reading video metadata & heatmap..."
+                        if jobs[job_id].get("use_partial_flow")
+                        else "Downloading source video..."
+                    )
                 elif stage == "checking_transcript":
                     _set_progress(30.0)
+                    jobs[job_id]["step_progress"] = 0.0
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
                     jobs[job_id]["stage_detail"] = "Checking YouTube captions..."
                 elif stage == "transcript_found":
                     _set_progress(50.0)
+                    jobs[job_id]["step_progress"] = 100.0
+                    jobs[job_id]["transcript_source"] = "YouTube Captions"
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
-                    jobs[job_id]["stage_detail"] = "YouTube transcript found"
+                    jobs[job_id]["stage_detail"] = "YouTube captions extracted"
                 elif stage == "transcribing_groq":
                     _set_progress(40.0)
+                    jobs[job_id]["step_progress"] = 0.0
+                    jobs[job_id]["transcript_source"] = transcribe_provider_label()
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
                     jobs[job_id]["stage_detail"] = f"Transcribing audio with {transcribe_provider_label()}..."
+                elif stage == "transcribing_gemini":
+                    _set_progress(40.0)
+                    jobs[job_id]["step_progress"] = 0.0
+                    jobs[job_id]["transcript_source"] = "Gemini AI"
+                    jobs[job_id]["download_speed"] = ""
+                    jobs[job_id]["download_eta"] = ""
+                    jobs[job_id]["stage_detail"] = "Transcribing audio with Gemini AI..."
+                elif stage == "transcribing_elevenlabs":
+                    _set_progress(40.0)
+                    jobs[job_id]["step_progress"] = 0.0
+                    jobs[job_id]["transcript_source"] = "ElevenLabs Scribe"
+                    jobs[job_id]["download_speed"] = ""
+                    jobs[job_id]["download_eta"] = ""
+                    jobs[job_id]["stage_detail"] = "Transcribing audio with ElevenLabs Scribe..."
                 elif stage == "transcribing_local":
                     _set_progress(40.0)
+                    jobs[job_id]["step_progress"] = 0.0
+                    jobs[job_id]["transcript_source"] = "Local Whisper"
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
                     jobs[job_id]["stage_detail"] = "Transcribing audio with local Faster-Whisper..."
                 elif stage in ("transcribing", "extracting_audio", "uploading"):
                     _set_progress(35.0)
+                    jobs[job_id]["step_progress"] = 0.0
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
                     jobs[job_id]["stage_detail"] = "Extracting and transcribing audio..."
                 elif stage in ("ranking_highlights", "detecting_highlights"):
                     _set_progress(65.0)
+                    jobs[job_id]["step_progress"] = 0.0
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
-                    jobs[job_id]["stage_detail"] = "Analyzing viral potential and clip moments..."
+                    if jobs[job_id].get("analysis_mode") == "local":
+                        jobs[job_id]["stage_detail"] = "Scoring heatmap, reactions, and hooks locally..."
+                    else:
+                        jobs[job_id]["stage_detail"] = "Analyzing viral hooks, emotion, and payoff..."
+                elif stage == "fetching_sections":
+                    jobs[job_id]["use_partial_flow"] = True
+                    _set_progress(66.0)
+                    jobs[job_id]["step_progress"] = 0.0
+                    jobs[job_id]["download_speed"] = ""
+                    jobs[job_id]["download_eta"] = ""
+                    jobs[job_id]["stage_detail"] = "Preparing clip section downloads..."
+                elif stage.startswith("fetching_sections_"):
+                    jobs[job_id]["use_partial_flow"] = True
+                    parts = stage.split("_")
+                    if len(parts) >= 4 and parts[2].isdigit() and parts[3].isdigit():
+                        done_s = int(parts[2])
+                        tot_s = int(parts[3])
+                        pct = 66.0 + (done_s / max(tot_s, 1)) * 6.0
+                        _set_progress(round(pct, 1))
+                        jobs[job_id]["step_progress"] = round((done_s / max(tot_s, 1)) * 100.0, 1)
+                        active_s = min(done_s + 1, max(tot_s, 1))
+                        jobs[job_id]["stage_detail"] = (
+                            f"Downloaded {done_s}/{tot_s} clip sections"
+                            if done_s >= tot_s and tot_s > 0
+                            else f"Downloading section {active_s}/{tot_s} ({done_s}/{tot_s} ready)..."
+                        )
+                    jobs[job_id]["stage"] = "fetching_sections"
+                    jobs[job_id]["download_speed"] = ""
+                    jobs[job_id]["download_eta"] = ""
                 elif stage.startswith("rendering_"):
                     parts = stage.split("_")
                     if len(parts) >= 3 and parts[1].isdigit() and parts[2].isdigit():
                         done_c = int(parts[1])
                         tot_c = int(parts[2])
-                        pct = 68.0 + (done_c / max(tot_c, 1)) * 27.0
+                        pct = 72.0 + (done_c / max(tot_c, 1)) * 23.0
                         _set_progress(round(pct, 1))
-                        jobs[job_id]["stage_detail"] = f"Rendering clip {done_c}/{tot_c}"
+                        jobs[job_id]["step_progress"] = round((done_c / max(tot_c, 1)) * 100.0, 1)
+                        jobs[job_id]["stage_detail"] = (
+                            f"Rendered {done_c}/{tot_c} clips"
+                            if done_c >= tot_c and tot_c > 0
+                            else f"Rendered {done_c}/{tot_c} clips (rendering next...)"
+                        )
                     jobs[job_id]["stage"] = "rendering"
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
                 elif stage in ("clipping", "rendering"):
-                    _set_progress(70.0)
+                    _set_progress(72.0)
+                    jobs[job_id]["step_progress"] = 0.0
                     jobs[job_id]["download_speed"] = ""
                     jobs[job_id]["download_eta"] = ""
                     ratio_label = req.aspect_ratio or "9:16"
                     jobs[job_id]["stage_detail"] = (
-                        "Rendering 16:9 clips..."
+                        f"Rendering 16:9 clips (0/{req.num_clips} done)..."
                         if ratio_label in ("16:9", "original")
-                        else f"Rendering {ratio_label} clips (vertical crop)..."
+                        else f"Rendering {ratio_label} clips (0/{req.num_clips} done)..."
                     )
                 elif stage == "saving":
                     _set_progress(96.0)
+                    jobs[job_id]["step_progress"] = 100.0
                     jobs[job_id]["stage_detail"] = "Saving to Workspace..."
                 elif stage == "done":
                     _set_progress(100.0)
+                    jobs[job_id]["step_progress"] = 100.0
                     jobs[job_id]["stage_detail"] = "Complete"
 
             result = generate_shorts(
@@ -2959,35 +3428,73 @@ def _worker_process(job_id: str, req: ProcessRequest):
                 out_dir=job_output_dir,
                 progress_hook=progress_hook,
                 cancel_event=cancel_event,
+                fast_mode=req.fast_mode,
+                zero_api=True if (req.zero_api or llm_provider() == "local") else None,
+                focus_prompt=req.focus_prompt,
+                compile_mode=req.compile_mode,
+                hook_5s=False,
+                framing_mode=req.framing_mode,
+                burn_captions=req.burn_captions,
+                clip_duration_mode=req.clip_duration_mode,
+                min_clip_sec=req.min_clip_sec,
+                max_clip_sec=req.max_clip_sec,
             )
 
             if jobs.get(job_id, {}).get("cancelled"):
                 return
 
             shorts_list = result.get("shorts", [])
+            result_scoring_mode = result.get("scoring_mode") if isinstance(result, dict) else None
             cleaned_shorts = []
             for s in shorts_list:
                 clip_path = s.get("clip_url")
                 if clip_path and os.path.exists(clip_path):
                     filename = os.path.basename(clip_path)
                     web_url = f"/output/{job_id}/{filename}"
-                    score = s.get("score", 0)
-                    caption = clean_caption(str(s.get("caption") or s.get("title") or ""))
-                    cleaned_shorts.append({
+                    is_zero_api_clip = (
+                        s.get("clip_mode") == "zero_api"
+                        or (result_scoring_mode == "local" and s.get("score") is None)
+                    )
+                    if is_zero_api_clip:
+                        clip_title = ""
+                        clip_caption = ""
+                        clip_score = None
+                    else:
+                        clip_title = s.get("title") or "Highlight"
+                        clip_score = s.get("score", 0)
+                        clip_caption = clean_caption(str(s.get("caption") or clip_title))
+                    rec = {
                         "type": "video",
-                        "title": s.get("title", "Highlight"),
+                        "title": clip_title,
                         "start_time": s.get("start_time"),
                         "end_time": s.get("end_time"),
-                        "score": score,
-                        "caption": caption,
+                        "score": clip_score,
+                        "caption": clip_caption,
                         "url": web_url,
                         "filename": filename,
                         "download_url": f"/api/download-file/{job_id}/{filename}",
-                    })
+                    }
+                    if is_zero_api_clip:
+                        rec["clip_mode"] = "zero_api"
+                        rec["signal_tags"] = list(s.get("signal_tags") or [])
+                    cleaned_shorts.append(rec)
 
             jobs[job_id]["results"] = cleaned_shorts
+            jobs[job_id]["scoring_mode"] = result_scoring_mode
+            if isinstance(result, dict):
+                if result.get("requested_clips") is not None:
+                    jobs[job_id]["requested_clips"] = result.get("requested_clips")
+                if result.get("generated_clips") is not None:
+                    jobs[job_id]["generated_clips"] = result.get("generated_clips")
+                count_note = str(result.get("clip_count_note") or "").strip()
+                if count_note:
+                    jobs[job_id]["warning"] = count_note
+                    jobs[job_id]["logs"].append(count_note)
             jobs[job_id]["stage"] = "saving"
             jobs[job_id]["progress"] = 96.0
+            jobs[job_id]["step_progress"] = 100.0
+            jobs[job_id]["stage_detail"] = "Saving to Workspace..."
+            jobs[job_id]["updated_at"] = time.time()
 
             # Register AI clips to Media Vault as Project & individual files
             try:
@@ -3001,16 +3508,35 @@ def _worker_process(job_id: str, req: ProcessRequest):
                 for s in shorts_list:
                     clip_path = s.get("clip_url")
                     if clip_path and os.path.exists(clip_path):
-                        files_for_proj.append({
+                        is_zero_api_clip = (
+                            s.get("clip_mode") == "zero_api"
+                            or (result_scoring_mode == "local" and s.get("score") is None)
+                        )
+                        if is_zero_api_clip:
+                            item_title = ""
+                            item_caption = ""
+                            item_score = None
+                        else:
+                            item_title = s.get("title") or "Highlight"
+                            item_score = s.get("score", 0)
+                            item_caption = clean_caption(str(s.get("caption") or item_title))
+                        proj_item = {
                             "file_path": clip_path,
-                            "title": s.get("title", "Highlight"),
+                            "title": item_title,
                             "type": "video",
-                            "score": s.get("score", 0),
-                            "caption": clean_caption(str(s.get("caption") or s.get("title") or "")),
+                            "score": item_score,
+                            "caption": item_caption,
                             "start_time": s.get("start_time"),
                             "end_time": s.get("end_time"),
                             "aspect_ratio": req.aspect_ratio,
-                        })
+                            "burned_captions": bool(req.burn_captions),
+                            "hook_5s": bool(s.get("hook_5s")),
+                            "cue_spans": s.get("cue_spans"),
+                        }
+                        if is_zero_api_clip:
+                            proj_item["clip_mode"] = "zero_api"
+                            proj_item["signal_tags"] = list(s.get("signal_tags") or [])
+                        files_for_proj.append(proj_item)
 
                 saved_proj = _save_project_to_vault(
                     workspace_name=ws_name,
@@ -3023,10 +3549,18 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     transcribe_provider=result.get("transcribe_provider") if isinstance(result, dict) else None,
                     aspect_ratio=req.aspect_ratio,
                     user_id=job_user_id,
+                    transcript=result.get("transcript") if isinstance(result, dict) else None,
+                    scoring_mode=result.get("scoring_mode") if isinstance(result, dict) else None,
+                    download_mode=result.get("download_mode") if isinstance(result, dict) else None,
+                    framing_mode=req.framing_mode,
+                    hook_5s=False,
+                    burn_captions=bool(req.burn_captions),
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
                     jobs[job_id]["workspace_name"] = saved_proj.get("workspace_name")
+                    if _repoint_results_to_vault(job_id, saved_proj):
+                        vault_saved = True
                 jobs[job_id]["logs"].append(f"Saved to Workspace ({ws_name}).")
             except Exception as v_err:
                 print(f"[Vault AI Clips Error] {v_err}", flush=True)
@@ -3043,19 +3577,32 @@ def _worker_process(job_id: str, req: ProcessRequest):
             jobs[job_id]["stage"] = "downloading"
             jobs[job_id]["logs"].append(f"Downloading YouTube video ({req.quality}p)...")
 
-            file_path = download_youtube_video(url, job_output_dir, req.quality, progress_hook=progress_hook)
+            file_path = download_youtube_video(
+                url,
+                job_output_dir,
+                req.quality,
+                progress_hook=progress_hook,
+            )
             if jobs.get(job_id, {}).get("cancelled"):
                 return
 
-            if needs_conversion:
+            actual_reencode, _, _ = _evaluate_video_reencode(
+                file_path,
+                ratio=req.aspect_ratio,
+            )
+            if actual_reencode:
                 jobs[job_id]["stage"] = "rendering"
-                jobs[job_id]["stage_detail"] = f"Re-encoding to {req.aspect_ratio} ({req.fps or 'auto'} FPS)"
+                jobs[job_id]["stage_detail"] = f"Converting to {req.aspect_ratio} aspect ratio"
                 jobs[job_id]["progress"] = 70.0
                 jobs[job_id]["download_speed"] = ""
                 jobs[job_id]["download_eta"] = ""
-                jobs[job_id]["logs"].append(f"Converting video to {req.aspect_ratio} aspect ratio ({req.fps or 'auto'} FPS)...")
+                jobs[job_id]["logs"].append(f"Converting video to {req.aspect_ratio} aspect ratio...")
                 try:
-                    file_path = format_video_target(file_path, ratio=req.aspect_ratio, fps=req.fps or "auto", cancel_event=cancel_event)
+                    file_path = format_video_target(
+                        file_path,
+                        ratio=req.aspect_ratio,
+                        cancel_event=cancel_event,
+                    )
                 except Exception as fmt_err:
                     print(f"[Format Video Error] {fmt_err}", flush=True)
                     jobs[job_id]["logs"].append(f"Format conversion warning: {fmt_err}")
@@ -3080,6 +3627,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     action=action,
                     platform="youtube",
                     source_title=filename,
+                    source_url=url,
                     files_to_save=[{
                         "file_path": file_path,
                         "title": filename,
@@ -3151,6 +3699,8 @@ def _worker_process(job_id: str, req: ProcessRequest):
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
                     jobs[job_id]["workspace_name"] = saved_proj.get("workspace_name")
+                    if _repoint_results_to_vault(job_id, saved_proj):
+                        vault_saved = True
                 jobs[job_id]["logs"].append(f"Saved to Workspace ({ws_name}).")
             except Exception as v_err:
                 print(f"[Vault Error] {v_err}", flush=True)
@@ -3190,12 +3740,15 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     action=action,
                     platform="instagram",
                     source_title=filename,
+                    source_url=url,
                     files_to_save=[{"file_path": file_path, "title": filename, "type": "video"}],
                     user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
                     jobs[job_id]["workspace_name"] = saved_proj.get("workspace_name")
+                    if _repoint_results_to_vault(job_id, saved_proj):
+                        vault_saved = True
                 jobs[job_id]["logs"].append(f"Saved to Workspace ({ws_name}).")
             except Exception as v_err:
                 print(f"[Vault Error] {v_err}", flush=True)
@@ -3235,12 +3788,15 @@ def _worker_process(job_id: str, req: ProcessRequest):
                     action=action,
                     platform="tiktok",
                     source_title=filename,
+                    source_url=url,
                     files_to_save=[{"file_path": file_path, "title": filename, "type": "video"}],
                     user_id=job_user_id,
                 )
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
                     jobs[job_id]["workspace_name"] = saved_proj.get("workspace_name")
+                    if _repoint_results_to_vault(job_id, saved_proj):
+                        vault_saved = True
                 jobs[job_id]["logs"].append(f"Saved to Workspace ({ws_name}).")
             except Exception as v_err:
                 print(f"[Vault Error] {v_err}", flush=True)
@@ -3251,7 +3807,7 @@ def _worker_process(job_id: str, req: ProcessRequest):
                 jobs[job_id]["stage"] = "done"
                 jobs[job_id]["progress"] = 100.0
 
-        elif action in ("type_yt_mp3", "type_tt_mp3", "mp3"):
+        elif action in ("type_yt_mp3", "type_ig_mp3", "type_tt_mp3", "mp3"):
             if jobs.get(job_id, {}).get("cancelled"):
                 return
             jobs[job_id]["stage"] = "downloading"
@@ -3318,6 +3874,8 @@ def _worker_process(job_id: str, req: ProcessRequest):
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
                     jobs[job_id]["workspace_name"] = saved_proj.get("workspace_name")
+                    if _repoint_results_to_vault(job_id, saved_proj):
+                        vault_saved = True
                 jobs[job_id]["logs"].append(f"Saved to Workspace ({ws_name}).")
             except Exception as v_err:
                 print(f"[Vault Error] {v_err}", flush=True)
@@ -3367,14 +3925,19 @@ def _worker_process(job_id: str, req: ProcessRequest):
                 "outtmpl": os.path.join(job_output_dir, "full.%(ext)s"),
                 "merge_output_format": "mp4",
                 "noplaylist": True,
+                "match_filter": reject_active_livestream_filter,
             }
             if progress_hook:
                 base_opts["progress_hooks"] = [progress_hook]
             opts = get_ytdl_base_opts(base_opts)
-            with create_youtube_dl(opts) as ydl:
-                info = ydl.extract_info(url, download=True)
-                title = info.get("title", "video")
-                channel = info.get("uploader") or info.get("channel") or ""
+
+            def _run_trim_dl(cur_opts):
+                with create_youtube_dl(cur_opts) as ydl:
+                    return ydl.extract_info(url, download=True)
+
+            info = run_ydl_with_cookie_fallback(opts, _run_trim_dl)
+            title = info.get("title", "video")
+            channel = info.get("uploader") or info.get("channel") or ""
 
             full_path = None
             for ext in ["mp4", "mkv", "webm"]:
@@ -3458,6 +4021,8 @@ def _worker_process(job_id: str, req: ProcessRequest):
                 if saved_proj:
                     jobs[job_id]["project_id"] = saved_proj.get("project_id")
                     jobs[job_id]["workspace_name"] = saved_proj.get("workspace_name")
+                    if _repoint_results_to_vault(job_id, saved_proj):
+                        vault_saved = True
                 jobs[job_id]["logs"].append(
                     f"Saved to Trim Workspace: {ws_name} ({len(files_to_save)} clip(s))."
                 )
@@ -3492,19 +4057,28 @@ def _worker_process(job_id: str, req: ProcessRequest):
         # The worker owns cleanup: deleting the folder from the cancel endpoint
         # pulled the rug out from under yt-dlp/ffmpeg still writing into it.
         job_finished.add(job_id)
-        if _cancelled():
+        final_status = (jobs.get(job_id) or {}).get("status")
+        if _cancelled() or final_status == "failed" or vault_saved:
             _cleanup_job_output(job_id)
         else:
             try:
                 _save_job(job_id)
             except OSError as e:
                 logger.warning(f"Could not save job {job_id}: {e}")
+        try:
+            prune_video_cache()
+        except Exception:
+            pass
 
 
 def _missing_ai_clip_api_keys() -> Optional[str]:
     """Return a clear message if required AI Short Clips API keys are missing before starting download."""
+    if free_fast_mode():
+        return None
     missing: List[str] = []
     active_llm = llm_provider()
+    if active_llm == "local":
+        return None
     if active_llm == "gemini":
         if not os.getenv("GEMINI_API_KEY", "").strip():
             missing.append("Gemini")
@@ -3513,19 +4087,24 @@ def _missing_ai_clip_api_keys() -> Optional[str]:
             missing.append("OpenAI")
 
     active_transcribe = transcribe_provider()
-    if active_transcribe == "groq":
+    if active_transcribe in ("auto", "youtube", "whisper"):
+        pass
+    elif active_transcribe == "groq":
         if not os.getenv("GROQ_API_KEY", "").strip() and "Groq" not in missing:
             missing.append("Groq")
     elif active_transcribe == "gemini":
         if not os.getenv("GEMINI_API_KEY", "").strip() and "Gemini" not in missing:
             missing.append("Gemini")
+    elif active_transcribe == "elevenlabs":
+        if not os.getenv("ELEVENLABS_API_KEY", "").strip():
+            missing.append("ElevenLabs")
 
     if not missing:
         return None
     if len(missing) == 1:
         only = missing[0]
-        if only == "Groq":
-            return "Groq API key is required for audio transcription in AI Short Clips."
+        if only in ("Groq", "ElevenLabs"):
+            return f"{only} API key is required for audio transcription in AI Short Clips."
         return f"{only} API key is required for AI Short Clips."
     joined = " and ".join(missing)
     return f"{joined} API keys are required for AI Short Clips."
@@ -3537,14 +4116,48 @@ async def api_process(req: ProcessRequest, background_tasks: BackgroundTasks, re
     if problem:
         raise HTTPException(status_code=400, detail=problem)
     req = _enforce_youtube_short_policy(req)
-
-    if req.action in ("type_yt_ai_clip", "type_ig_ai_clip", "ai_clip"):
+    _enforce_ai_clip_platform_policy(req)
+    if req.action in ("type_yt_ai_clip", "ai_clip") and free_fast_mode():
+        req = req.model_copy(update={"zero_api": True, "fast_mode": True})
+    if req.action in ("type_yt_ai_clip", "ai_clip") and not req.zero_api:
         missing_key_msg = _missing_ai_clip_api_keys()
         if missing_key_msg:
             raise HTTPException(
                 status_code=400,
                 detail=missing_key_msg,
                 headers={"X-Luna-Error-Code": "MISSING_API_KEYS"},
+            )
+
+    # Strict pre-generation check: custom clip counts > 10 (11-15) require a video strictly longer than 30 minutes
+    if req.action in ("type_yt_ai_clip", "ai_clip") and req.num_clips > 10:
+        from .clipper.downloader import (
+            _extract_youtube_video_id,
+            _load_download_info_sidecar,
+            probe_youtube_metadata,
+            shared_video_cache_dir,
+        )
+        from .clipper.pipeline import validate_clip_count_for_duration
+
+        pre_dur: Optional[float] = None
+        vid = _extract_youtube_video_id(req.url)
+        if vid:
+            cached_meta = _load_download_info_sidecar([shared_video_cache_dir()], vid)
+            if cached_meta and float(cached_meta.get("duration") or 0.0) > 0.0:
+                pre_dur = float(cached_meta["duration"])
+        if pre_dur is None:
+            try:
+                probed = await asyncio.to_thread(probe_youtube_metadata, req.url)
+                if probed and float(probed.get("duration") or 0.0) > 0.0:
+                    pre_dur = float(probed["duration"])
+            except Exception as probe_err:
+                print(f"[api/process] custom clip duration pre-check fallback to worker ({probe_err})", flush=True)
+        try:
+            validate_clip_count_for_duration(req.num_clips, pre_dur)
+        except ValueError as dur_err:
+            raise HTTPException(
+                status_code=400,
+                detail=str(dur_err),
+                headers={"X-Luna-Error-Code": "DURATION_TOO_SHORT_FOR_CUSTOM_CLIPS"},
             )
 
     # Validate trim input before accepting the job: a bad timestamp used to become
@@ -3559,6 +4172,22 @@ async def api_process(req: ProcessRequest, background_tasks: BackgroundTasks, re
                 raise HTTPException(status_code=400, detail=str(e))
             if end_s <= start_s:
                 raise HTTPException(status_code=400, detail="End time must be after start time")
+
+    resolved_ws_name = req.workspace_name
+    if not resolved_ws_name:
+        if req.workspace_mode == "existing":
+            raise HTTPException(status_code=400, detail="Select an existing workspace to continue.")
+        resolved_ws_name = f"Workspace {get_next_workspace_index():02d}"
+        req = req.model_copy(update={"workspace_name": resolved_ws_name})
+
+    try:
+        validate_workspace_assignment(
+            action=req.action,
+            workspace_name=resolved_ws_name,
+            workspace_mode=req.workspace_mode,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     # The quota applies only to signed-in users (public mode); local single-user
     # runs stay anonymous and unchanged. reservation records today's task start.
@@ -3576,6 +4205,7 @@ async def api_process(req: ProcessRequest, background_tasks: BackgroundTasks, re
 
     _prune_old_jobs(50)
     job_id = str(uuid.uuid4())[:8]
+    effective_analysis_mode = "local" if (req.zero_api or llm_provider() == "local") else llm_provider()
     jobs[job_id] = {
         "id": job_id,
         "user_id": user.id if user is not None else None,
@@ -3583,10 +4213,16 @@ async def api_process(req: ProcessRequest, background_tasks: BackgroundTasks, re
         "action": req.action,
         "quality": req.quality,
         "workspace_name": req.workspace_name or "Workspace 01",
+        "fast_mode": bool(req.fast_mode),
+        "use_partial_flow": bool(req.fast_mode),
+        "analysis_mode": effective_analysis_mode,
+        "transcript_source": "",
         "status": "queued",
         "stage": "queued",
         "stage_detail": "",
         "progress": 0.0,
+        "step_progress": 0.0,
+        "updated_at": time.time(),
         "download_speed": "",
         "download_eta": "",
         "download_frags": "",
@@ -3625,6 +4261,49 @@ async def api_retry(job_id: str, background_tasks: BackgroundTasks, request: Req
     if problem:
         raise HTTPException(status_code=400, detail=problem)
     req = _enforce_youtube_short_policy(req)
+    _enforce_ai_clip_platform_policy(req)
+    if req.action in ("type_yt_ai_clip", "ai_clip") and free_fast_mode():
+        req = req.model_copy(update={"zero_api": True, "fast_mode": True})
+    if req.action in ("type_yt_ai_clip", "ai_clip") and not req.zero_api:
+        missing_key_msg = _missing_ai_clip_api_keys()
+        if missing_key_msg:
+            raise HTTPException(
+                status_code=400,
+                detail=missing_key_msg,
+                headers={"X-Luna-Error-Code": "MISSING_API_KEYS"},
+            )
+
+    # Strict pre-generation check: custom clip counts > 10 (11-15) require a video strictly longer than 30 minutes
+    if req.action in ("type_yt_ai_clip", "ai_clip") and req.num_clips > 10:
+        from .clipper.downloader import (
+            _extract_youtube_video_id,
+            _load_download_info_sidecar,
+            probe_youtube_metadata,
+            shared_video_cache_dir,
+        )
+        from .clipper.pipeline import validate_clip_count_for_duration
+
+        pre_dur: Optional[float] = None
+        vid = _extract_youtube_video_id(req.url)
+        if vid:
+            cached_meta = _load_download_info_sidecar([shared_video_cache_dir()], vid)
+            if cached_meta and float(cached_meta.get("duration") or 0.0) > 0.0:
+                pre_dur = float(cached_meta["duration"])
+        if pre_dur is None:
+            try:
+                probed = await asyncio.to_thread(probe_youtube_metadata, req.url)
+                if probed and float(probed.get("duration") or 0.0) > 0.0:
+                    pre_dur = float(probed["duration"])
+            except Exception as probe_err:
+                print(f"[api/process] custom clip duration pre-check fallback to worker ({probe_err})", flush=True)
+        try:
+            validate_clip_count_for_duration(req.num_clips, pre_dur)
+        except ValueError as dur_err:
+            raise HTTPException(
+                status_code=400,
+                detail=str(dur_err),
+                headers={"X-Luna-Error-Code": "DURATION_TOO_SHORT_FOR_CUSTOM_CLIPS"},
+            )
 
     # Retrying never transfers ownership: the job stays with the account that
     # created it, including a legacy owner-None job.
@@ -3632,6 +4311,7 @@ async def api_retry(job_id: str, background_tasks: BackgroundTasks, request: Req
     jobs[job_id].update(
         quality=req.quality,
         status="queued", stage="queued", stage_detail="", progress=0.0,
+        step_progress=0.0, updated_at=time.time(),
         cancelled=False, results=[], error=None, error_detail=None,
     )
     jobs[job_id]["logs"].append("Retrying...")
@@ -3649,7 +4329,29 @@ async def api_status(job_id: str, request: Request):
     # The worker thread mutates this dict continuously; copy before serializing.
     payload = copy.deepcopy(job)
     payload.pop("user_id", None)
-    return {**payload, "retryable": _retryable(job_id)}
+    idle_sec = round(max(0.0, time.time() - float(job.get("updated_at") or time.time())), 1)
+    return {**payload, "idle_sec": idle_sec, "retryable": _retryable(job_id)}
+
+
+def _resolve_job_result_file(job_id: str, filename: str) -> Optional[str]:
+    """Resolve a result file from output/<job_id>/ or its saved Media Vault copy."""
+    try:
+        out_path = _safe_output_file(job_id, filename)
+        if os.path.isfile(out_path):
+            return out_path
+    except HTTPException:
+        pass
+    job = jobs.get(job_id) or {}
+    vault_root = get_storage_root()
+    for item in job.get("results") or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("filename") != filename:
+            continue
+        vpath = item.get("vault_file_path")
+        if vpath and os.path.isfile(vpath) and _path_is_inside(vpath, [vault_root]):
+            return vpath
+    return None
 
 
 @app.get("/api/download-file/{job_id}/{filename}")
@@ -3661,8 +4363,10 @@ async def api_download_file(job_id: str, filename: str, request: Request):
         _record_user_id(job.get("user_id")), _session_user(request)
     ):
         raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
-    file_path = _safe_output_file(job_id, filename)
-    if not os.path.exists(file_path):
+    file_path = _resolve_job_result_file(job_id, filename)
+    if not file_path:
+        # Validate path safety so bad inputs still raise 400 instead of 404
+        _safe_output_file(job_id, filename)
         raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
 
     # FileResponse already builds an RFC 5987 filename; the manual header we used to
@@ -3670,6 +4374,44 @@ async def api_download_file(job_id: str, filename: str, request: Request):
     return FileResponse(
         file_path,
         filename=filename,
+        media_type="application/octet-stream",
+    )
+
+
+@app.get("/api/vault/download/{item_id}")
+async def api_vault_download_file(item_id: str):
+    vault_root = get_storage_root()
+    target_path: Optional[str] = None
+    target_name: Optional[str] = None
+
+    # Fast O(1) lookup across recent in-memory job results first
+    for job in list(jobs.values()):
+        for item in job.get("results") or []:
+            if isinstance(item, dict) and item.get("vault_item_id") == item_id:
+                cand = item.get("vault_file_path")
+                if cand and os.path.isfile(cand) and _path_is_inside(cand, [vault_root]):
+                    target_path = cand
+                    target_name = item.get("filename") or os.path.basename(cand)
+                    break
+        if target_path:
+            break
+
+    if not target_path:
+        vault_items = await asyncio.to_thread(list_vault_items)
+        for v_item in vault_items:
+            if v_item.get("id") == item_id:
+                cand = v_item.get("file_path")
+                if cand and os.path.isfile(cand) and _path_is_inside(cand, [vault_root]):
+                    target_path = cand
+                    target_name = v_item.get("filename") or os.path.basename(cand)
+                break
+
+    if not target_path or not os.path.isfile(target_path):
+        raise HTTPException(status_code=404, detail="Vault file not found")
+
+    return FileResponse(
+        target_path,
+        filename=target_name or os.path.basename(target_path),
         media_type="application/octet-stream",
     )
 
@@ -3692,13 +4434,11 @@ async def api_download_zip(job_id: str, background_tasks: BackgroundTasks, reque
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
         for item in jobs[job_id].get("results", []):
             fname = item.get("filename")
-            if fname:
-                try:
-                    file_full = _safe_output_file(job_id, fname)
-                except HTTPException:
-                    continue
-                if os.path.exists(file_full):
-                    zipf.write(file_full, arcname=fname)
+            if not fname:
+                continue
+            file_full = _resolve_job_result_file(job_id, fname)
+            if file_full and os.path.isfile(file_full):
+                zipf.write(file_full, arcname=fname)
 
     # Temporary file, removed after the response is sent instead of piling up in output/.
     background_tasks.add_task(os.remove, zip_path)
@@ -4003,8 +4743,7 @@ def _system_status_sync() -> Dict[str, Any]:
     storage_writable = is_writable(curr_storage)
 
     cookie_path = os.path.join(BASE_DIR, "cookies.txt")
-    has_cookies = os.path.exists(cookie_path) and os.path.getsize(cookie_path) > 0
-    cookie_size = f"{os.path.getsize(cookie_path) / 1024:.1f} KB" if has_cookies else "0 KB"
+    cookie_info = inspect_cookies_file(cookie_path)
 
     return {
         "status": "success",
@@ -4016,11 +4755,7 @@ def _system_status_sync() -> Dict[str, Any]:
         "opencv_version": opencv_ver,
         "storage": storage_writable,
         "storage_path": curr_storage,
-        "cookies": {
-            "exists": has_cookies,
-            "name": "cookies.txt",
-            "size": cookie_size,
-        },
+        "cookies": cookie_info,
     }
 
 
@@ -4041,21 +4776,26 @@ def _mask_key(value: str) -> str:
 
 # Settings routes
 class SettingsUpdateRequest(BaseModel):
+    free_fast_mode: Optional[bool] = None
+    fast_partial_default: Optional[bool] = None
     llm_provider: Optional[str] = None
     transcribe_provider: Optional[str] = None
     clip_language: Optional[str] = None
     studio_background: Optional[str] = None
     subtitle_style: Optional[str] = None
     clip_framing: Optional[str] = None
+    nav_layout: Optional[str] = None
+    ui_theme: Optional[str] = None
     openai_api_key: Optional[str] = None
     openai_base_url: Optional[str] = None
     openai_model: Optional[str] = None
     gemini_api_key: Optional[str] = None
     groq_api_key: Optional[str] = None
+    elevenlabs_api_key: Optional[str] = None
     storage_dir: Optional[str] = None
     migrate_files: Optional[bool] = False
 
-    @field_validator("openai_api_key", "gemini_api_key", "groq_api_key")
+    @field_validator("openai_api_key", "gemini_api_key", "groq_api_key", "elevenlabs_api_key")
     @classmethod
     def _check_secret(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
@@ -4091,8 +4831,7 @@ class TestKeyRequest(BaseModel):
 @app.get("/api/settings")
 async def api_get_settings():
     cookie_path = os.path.join(BASE_DIR, "cookies.txt")
-    has_cookies = os.path.exists(cookie_path) and os.path.getsize(cookie_path) > 0
-    cookie_size = f"{os.path.getsize(cookie_path) / 1024:.1f} KB" if has_cookies else "0 KB"
+    cookie_info = inspect_cookies_file(cookie_path)
 
     try:
         import cv2  # noqa: F401  (imported only to check that OpenCV is installed)
@@ -4107,14 +4846,19 @@ async def api_get_settings():
     openai_key = os.getenv("OPENAI_API_KEY", "")
     gemini_key = os.getenv("GEMINI_API_KEY", "")
     groq_key = os.getenv("GROQ_API_KEY", "")
+    elevenlabs_key = os.getenv("ELEVENLABS_API_KEY", "")
 
     return {
+        "free_fast_mode": free_fast_mode(),
+        "fast_partial_default": default_fast_partial(),
         "llm_provider": os.getenv("LLM_PROVIDER", "").strip().lower(),
         "transcribe_provider": transcribe_provider(),
         "clip_language": clip_language(),
         "subtitle_style": subtitle_style(),
         "clip_framing": clip_framing(),
         "studio_background": studio_background(),
+        "nav_layout": nav_layout(),
+        "ui_theme": ui_theme(),
         # Secrets are never echoed back; only a hint plus a configured flag.
         "openai_api_key": _mask_key(openai_key),
         "openai_api_key_set": bool(openai_key.strip()),
@@ -4127,6 +4871,9 @@ async def api_get_settings():
         "groq_api_key": _mask_key(groq_key),
         "has_groq_api_key": bool(groq_key.strip()),
         "groq_model": os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo"),
+        "elevenlabs_api_key": _mask_key(elevenlabs_key),
+        "has_elevenlabs_api_key": bool(elevenlabs_key.strip()),
+        "elevenlabs_model": elevenlabs_stt_model(),
         "storage_dir": curr_storage,
         "status": {
             "ffmpeg": has_ffmpeg,
@@ -4134,11 +4881,7 @@ async def api_get_settings():
             "js_runtime": bool(shutil.which("deno")),
             "opencv": has_opencv,
             "storage": is_writable(curr_storage),
-            "cookies": {
-                "exists": has_cookies,
-                "name": "cookies.txt",
-                "size": cookie_size,
-            },
+            "cookies": cookie_info,
         },
     }
 
@@ -4149,14 +4892,29 @@ async def api_save_settings(req: SettingsUpdateRequest):
     # Blank means automatic, see llm_provider() in the clipper config.
     if req.llm_provider is not None:
         value = req.llm_provider.strip().lower()
-        if value not in ("", "openai", "gemini"):
+        if value not in ("", "openai", "gemini", "local"):
             raise HTTPException(status_code=400, detail="Unknown clip analysis provider")
         updates["LLM_PROVIDER"] = value
     if req.transcribe_provider is not None:
         value = req.transcribe_provider.strip().lower()
-        if value not in ("groq", "gemini", "whisper"):
+        if value not in ("auto", "youtube", "groq", "gemini", "elevenlabs", "whisper"):
             raise HTTPException(status_code=400, detail="Unknown transcription provider")
         updates["LOCAL_TRANSCRIBE_PROVIDER"] = value
+    if req.fast_partial_default is not None:
+        updates["FAST_PARTIAL_DEFAULT"] = "1" if req.fast_partial_default else "0"
+    if req.free_fast_mode is True:
+        updates["FREE_FAST_MODE"] = "1"
+        updates["LLM_PROVIDER"] = "local"
+        updates["LOCAL_TRANSCRIBE_PROVIDER"] = "youtube"
+        updates["FAST_PARTIAL_DEFAULT"] = "1"
+    elif req.free_fast_mode is False:
+        updates["FREE_FAST_MODE"] = "0"
+    elif free_fast_mode():
+        next_llm = updates.get("LLM_PROVIDER", os.getenv("LLM_PROVIDER", "").strip().lower())
+        next_tx = updates.get("LOCAL_TRANSCRIBE_PROVIDER", transcribe_provider())
+        next_fp = updates.get("FAST_PARTIAL_DEFAULT", "1" if default_fast_partial() else "0")
+        if next_llm != "local" or next_tx != "youtube" or next_fp != "1":
+            updates["FREE_FAST_MODE"] = "0"
     if req.clip_language is not None:
         normalized_lang = normalize_clip_language(req.clip_language)
         if not normalized_lang:
@@ -4183,6 +4941,16 @@ async def api_save_settings(req: SettingsUpdateRequest):
         if not normalized_bg:
             raise HTTPException(status_code=400, detail="Unsupported studio background preset")
         updates["STUDIO_BACKGROUND"] = normalized_bg
+    if req.nav_layout is not None:
+        normalized_nav = normalize_nav_layout(req.nav_layout)
+        if not normalized_nav:
+            raise HTTPException(status_code=400, detail="Unsupported navigation layout")
+        updates["LUNA_NAV_LAYOUT"] = normalized_nav
+    if req.ui_theme is not None:
+        normalized_theme = normalize_ui_theme(req.ui_theme)
+        if not normalized_theme:
+            raise HTTPException(status_code=400, detail="Unsupported UI theme")
+        updates["LUNA_UI_THEME"] = normalized_theme
     if req.openai_base_url is not None and req.openai_base_url.strip():
         if not req.openai_base_url.strip().startswith(("http://", "https://")):
             raise HTTPException(status_code=400, detail="Base URL must start with http:// or https://")
@@ -4198,6 +4966,7 @@ async def api_save_settings(req: SettingsUpdateRequest):
         ("OPENAI_API_KEY", req.openai_api_key),
         ("GEMINI_API_KEY", req.gemini_api_key),
         ("GROQ_API_KEY", req.groq_api_key),
+        ("ELEVENLABS_API_KEY", req.elevenlabs_api_key),
     ):
         if value and value.strip() != _mask_key(os.getenv(env_key, "")):
             updates[env_key] = value.strip()
@@ -4291,6 +5060,11 @@ def _try_atomic_write(path: str, text: str) -> bool:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        if os.name != "nt":
+            try:
+                os.chmod(tmp_path, 0o600)
+            except OSError:
+                pass
         os.replace(tmp_path, path)
         return True
     except OSError:
@@ -4319,6 +5093,11 @@ def _write_text_compat(path: str, text: str) -> None:
 
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
 
 
 @app.post("/api/settings/openai-models")
@@ -4346,7 +5125,12 @@ async def api_openai_models(req: OpenAIModelsRequest):
 @app.post("/api/settings/test-key")
 async def api_test_key(req: TestKeyRequest):
     provider = req.provider.lower()
-    env_key = {"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}.get(provider)
+    env_key = {
+        "openai": "OPENAI_API_KEY",
+        "gemini": "GEMINI_API_KEY",
+        "groq": "GROQ_API_KEY",
+        "elevenlabs": "ELEVENLABS_API_KEY",
+    }.get(provider)
     if not env_key:
         return {"valid": False, "message": "Unknown provider"}
     # An empty request means test the configured key without returning it to the browser.
@@ -4405,7 +5189,32 @@ async def api_test_key(req: TestKeyRequest):
         except Exception as e:
             return {"valid": False, "message": str(e)[:40]}
 
+    elif provider == "elevenlabs":
+        try:
+            resp = await asyncio.to_thread(
+                requests.get,
+                f"{elevenlabs_base_url()}/v1/models",
+                headers={"xi-api-key": key},
+                timeout=8,
+            )
+            if resp.status_code == 200:
+                return {"valid": True, "message": "200 OK"}
+            # A key scoped to speech_to_text only cannot read /v1/models, but it is a real key.
+            if resp.status_code == 401 and _elevenlabs_error_status(resp) == "missing_permissions":
+                return {"valid": True, "message": "Key OK (scoped)"}
+            return {"valid": False, "message": f"{resp.status_code} Error"}
+        except Exception as e:
+            return {"valid": False, "message": str(e)[:40]}
+
     return {"valid": False, "message": "Unknown provider"}
+
+
+def _elevenlabs_error_status(resp) -> str:
+    try:
+        detail = resp.json().get("detail")
+    except (ValueError, AttributeError):
+        return ""
+    return str(detail.get("status") or "") if isinstance(detail, dict) else ""
 
 
 class CookieUploadRequest(BaseModel):
@@ -4429,8 +5238,28 @@ async def api_upload_cookies(req: CookieUploadRequest):
         _write_text_compat(cookie_path, req.content)
     except OSError as e:
         raise HTTPException(status_code=500, detail=f"Could not write cookies.txt: {e}")
-    size_kb = f"{len(req.content.encode('utf-8')) / 1024:.1f} KB"
-    return {"status": "uploaded", "filename": req.filename or "cookies.txt", "size": size_kb}
+    cookie_info = inspect_cookies_file(cookie_path)
+    return {
+        "status": "uploaded",
+        "filename": req.filename or "cookies.txt",
+        "size": cookie_info["size"],
+        "cookies": cookie_info,
+    }
+
+
+@app.delete("/api/settings/cookies")
+async def api_delete_cookies():
+    cookie_path = os.path.join(BASE_DIR, "cookies.txt")
+    if os.path.exists(cookie_path):
+        try:
+            os.remove(cookie_path)
+        except OSError as e:
+            # Single-file Docker bind mounts fail os.remove with EBUSY; truncate in place instead.
+            try:
+                _write_text_compat(cookie_path, "")
+            except OSError:
+                raise HTTPException(status_code=500, detail=f"Could not clear cookies.txt: {e}") from e
+    return {"status": "deleted", "cookies": inspect_cookies_file(cookie_path)}
 
 
 _update_lock = threading.Lock()
@@ -4441,6 +5270,7 @@ _update_state: Dict[str, Any] = {
     "error": None,
     "updated_sha": "",
     "updated_short_sha": "",
+    "updated_at": 0.0,
 }
 
 
@@ -4453,13 +5283,14 @@ def _has_active_processing_jobs() -> bool:
 
 class ApplyUpdateRequest(BaseModel):
     target_sha: Optional[str] = None
+    target_tag: Optional[str] = None
     auto_restart: bool = True
 
 
 @app.get("/api/system/check-update")
-async def api_check_update():
+async def api_check_update(cached: bool = Query(False)):
     try:
-        result = await asyncio.to_thread(check_app_updates, BASE_DIR)
+        result = await asyncio.to_thread(check_app_updates, BASE_DIR, use_cache=cached)
         result["busy_jobs"] = _has_active_processing_jobs()
         return result
     except Exception as e:
@@ -4480,26 +5311,36 @@ async def api_apply_update(req: ApplyUpdateRequest = ApplyUpdateRequest()):
             detail="A download or clip job is currently running. Wait for it to finish or cancel it before updating.",
         )
 
+    clean_target_tag = str(req.target_tag or "").strip()
+    initial_msg = f"Downloading Luna {clean_target_tag}..." if clean_target_tag else "Downloading latest update..."
+
     with _update_lock:
         if _update_state.get("status") in ("updating", "restarting"):
             return dict(_update_state)
         _update_state.update({
             "status": "updating",
             "stage": "downloading",
-            "message": "Downloading latest update...",
+            "message": initial_msg,
             "error": None,
             "updated_sha": "",
             "updated_short_sha": "",
+            "updated_at": time.time(),
         })
 
     def _set_stage(stage: str, message: str) -> None:
         with _update_lock:
             _update_state["stage"] = stage
             _update_state["message"] = message
+            _update_state["updated_at"] = time.time()
 
     def _run_update_worker() -> None:
         try:
-            res = run_app_update(BASE_DIR, target_sha=req.target_sha, on_stage=_set_stage)
+            res = run_app_update(
+                BASE_DIR,
+                target_sha=req.target_sha,
+                target_tag=req.target_tag,
+                on_stage=_set_stage,
+            )
             if req.auto_restart:
                 with _update_lock:
                     _update_state.update({
@@ -4509,6 +5350,7 @@ async def api_apply_update(req: ApplyUpdateRequest = ApplyUpdateRequest()):
                         "error": None,
                         "updated_sha": res.get("updated_sha", ""),
                         "updated_short_sha": res.get("updated_short_sha", ""),
+                        "updated_at": time.time(),
                     })
                 schedule_server_restart(BASE_DIR, delay_sec=1.5)
             else:
@@ -4520,6 +5362,7 @@ async def api_apply_update(req: ApplyUpdateRequest = ApplyUpdateRequest()):
                         "error": None,
                         "updated_sha": res.get("updated_sha", ""),
                         "updated_short_sha": res.get("updated_short_sha", ""),
+                        "updated_at": time.time(),
                     })
         except Exception as exc:
             with _update_lock:
@@ -4528,6 +5371,7 @@ async def api_apply_update(req: ApplyUpdateRequest = ApplyUpdateRequest()):
                     "stage": "error",
                     "message": str(exc),
                     "error": str(exc),
+                    "updated_at": time.time(),
                 })
 
     threading.Thread(target=_run_update_worker, daemon=True).start()
@@ -4535,9 +5379,355 @@ async def api_apply_update(req: ApplyUpdateRequest = ApplyUpdateRequest()):
         return dict(_update_state)
 
 
-# Old job folders are temporary: the vault keeps its own copy of every saved file.
+from . import studio_service
+
+
+# --- Luna Studio (AI Clipper & Full Video — Isolated Page & Non-Destructive APIs) ---
+@app.get("/studio/{project_id}", response_class=HTMLResponse)
+async def studio_page(project_id: str):
+    found = studio_service.find_studio_project(project_id)
+    if not found:
+        return RedirectResponse("/#vault")
+    proj, _ = found
+    mode = studio_service.get_studio_mode(proj) or "ai_clip"
+    is_fv = mode == "full_video"
+    ws_name = str(proj.get("workspace_name") or ("Full Video Studio" if is_fv else "AI Clipper Studio"))
+    html_path = os.path.join(TEMPLATES_DIR, "studio.html")
+    if not os.path.exists(html_path):
+        return HTMLResponse("<h1>Studio template not found.</h1>", status_code=404)
+    with open(html_path, "r", encoding="utf-8") as f:
+        content = (
+            f.read()
+            .replace("{{ASSET_VERSION}}", _asset_version())
+            .replace("{{PROJECT_ID}}", html.escape(project_id, quote=True))
+            .replace("{{STUDIO_MODE}}", mode)
+            .replace("{{WORKSPACE_NAME}}", html.escape(ws_name))
+            .replace("{{LEFT_HEADING}}", "Videos" if is_fv else "AI Clips")
+            .replace("{{AI_HIDDEN}}", "hidden" if is_fv else "")
+            .replace("{{FV_HIDDEN}}", "" if is_fv else "hidden")
+            .replace("{{INIT_ASPECT}}", "16 / 9" if is_fv else "9 / 16")
+            .replace("{{INIT_FIT_CLASS}}", "w-full" if is_fv else "h-full")
+        )
+    return HTMLResponse(content=content, headers=_html_headers())
+
+
+@app.get("/api/studio/{project_id}")
+async def api_studio_load(project_id: str):
+    data = await asyncio.to_thread(studio_service.load_studio_project, project_id)
+    if not data:
+        raise HTTPException(status_code=404, detail="Studio project not found")
+    return data
+
+
+@app.post("/api/studio/{project_id}/save")
+async def api_studio_save(project_id: str, request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Payload must be an object")
+    saved = await asyncio.to_thread(studio_service.save_studio_state, project_id, payload)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Studio project not found")
+    return {"status": "saved", "state": saved}
+
+
+@app.post("/api/studio/{project_id}/music")
+async def api_studio_upload_music(
+    project_id: str,
+    request: Request,
+    clip_id: str = Query("clip"),
+    filename: str = Query("music.mp3"),
+):
+    display_name = os.path.basename(filename or "music.mp3").strip() or "music.mp3"
+    ext = os.path.splitext(display_name)[1].lower()
+    if ext in studio_service.VIDEO_FILE_EXTS:
+        max_bytes = studio_service.MAX_VIDEO_EXTRACT_BYTES
+        limit_msg = "Video file exceeds 250 MB limit for audio extraction"
+    elif ext in studio_service.ALLOWED_AUDIO_EXTS:
+        max_bytes = studio_service.MAX_AUDIO_BYTES
+        limit_msg = "Audio file exceeds 60 MB limit"
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported audio or video format ({ext or 'unknown'})")
+
+    fd, tmp_upload = tempfile.mkstemp(prefix="luna_upload_", suffix=ext)
+    total_bytes = 0
+    try:
+        with os.fdopen(fd, "wb") as tf:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    raise HTTPException(status_code=413, detail=limit_msg)
+                tf.write(chunk)
+        result, err = await asyncio.to_thread(
+            studio_service.save_studio_music_from_file,
+            project_id,
+            clip_id,
+            display_name,
+            tmp_upload,
+            total_bytes,
+        )
+        if err:
+            if err == "Project not found":
+                code = 404
+            elif "exceeds" in err.lower():
+                code = 413
+            else:
+                code = 400
+            raise HTTPException(status_code=code, detail=err)
+        return result
+    finally:
+        if tmp_upload and os.path.exists(tmp_upload):
+            try:
+                os.remove(tmp_upload)
+            except OSError:
+                pass
+
+
+@app.get("/api/studio/{project_id}/music/{asset_name}")
+async def api_studio_get_music(project_id: str, asset_name: str):
+    path = studio_service.get_studio_music_path(project_id, asset_name)
+    if not path:
+        raise HTTPException(status_code=404, detail="Music file not found")
+    return FileResponse(path)
+
+
+@app.post("/api/studio/{project_id}/export/{clip_id}")
+async def api_studio_export(
+    project_id: str,
+    clip_id: str,
+    request: Request,
+    prepare: int = Query(0),
+):
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    out_path, download_name, err = await asyncio.to_thread(
+        studio_service.export_studio_clip, project_id, clip_id, payload
+    )
+    if err or not out_path or not download_name:
+        code = 404 if err in ("Project not found", "Clip not found") else 500
+        raise HTTPException(status_code=code, detail=err or "Export failed")
+    if prepare:
+        from urllib.parse import quote
+        return {
+            "ok": True,
+            "filename": download_name,
+            "downloadUrl": f"/api/studio/{quote(project_id, safe='')}/download-export/{quote(download_name, safe='')}",
+        }
+    return FileResponse(out_path, media_type="video/mp4", filename=download_name)
+
+
+@app.get("/api/studio/{project_id}/download-export/{filename}")
+async def api_studio_download_export(project_id: str, filename: str):
+    path = studio_service.get_studio_export_path(project_id, filename)
+    if not path:
+        raise HTTPException(status_code=404, detail="Exported video file not found")
+    safe_name = os.path.basename(path)
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        filename=safe_name,
+        content_disposition_type="attachment",
+    )
+
+
+@app.post("/api/studio/{project_id}/jobs/{clip_id}")
+async def api_studio_start_job(project_id: str, clip_id: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    if not await asyncio.to_thread(studio_service.find_studio_project, project_id):
+        raise HTTPException(status_code=404, detail="Project not found")
+    mode = str(body.get("mode") or "download").strip().lower()
+    payload = body.get("payload") if isinstance(body.get("payload"), dict) else body
+    return studio_service.start_studio_render_job(project_id, clip_id, mode, payload)
+
+
+@app.get("/api/studio/jobs/{job_id}")
+async def api_studio_get_job(job_id: str):
+    rec = studio_service.get_studio_render_job(job_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Render job not found")
+    return rec
+
+
+@app.post("/api/studio/jobs/{job_id}/cancel")
+async def api_studio_cancel_job(job_id: str):
+    ok = studio_service.cancel_studio_render_job(job_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Render job not found")
+    return {"ok": True, "status": "cancelled"}
+
+
+@app.post("/api/studio/{project_id}/prerender/{clip_id}")
+async def api_studio_start_prerender(project_id: str, clip_id: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    payload = body.get("payload") if isinstance(body.get("payload"), dict) else body
+    return await asyncio.to_thread(studio_service.start_studio_prerender, project_id, clip_id, payload)
+
+
+@app.post("/api/studio/{project_id}/prerender/{clip_id}/cancel")
+async def api_studio_cancel_prerender(project_id: str, clip_id: str):
+    stopped = studio_service.cancel_studio_prerender(project_id, clip_id)
+    return {"ok": True, "stopped": stopped}
+
+
+@app.post("/api/studio/{project_id}/detect-silence/{clip_id}")
+async def api_studio_detect_silence(project_id: str, clip_id: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    payload = body.get("payload") if isinstance(body.get("payload"), dict) else body
+    result, err = await asyncio.to_thread(
+        studio_service.detect_studio_silence, project_id, clip_id, payload
+    )
+    if err or not result:
+        code = 404 if err in ("Project not found", "Clip not found") else 400
+        raise HTTPException(status_code=code, detail=err or "Silence detection failed")
+    return result
+
+
+@app.get("/api/studio/{project_id}/filmstrip/{clip_id}")
+async def api_studio_filmstrip(project_id: str, clip_id: str):
+    result, err = await asyncio.to_thread(
+        studio_service.get_or_build_studio_filmstrip, project_id, clip_id
+    )
+    if err or not result:
+        code = 404 if err in ("Project not found", "Clip not found") else 500
+        raise HTTPException(status_code=code, detail=err or "Filmstrip unavailable")
+    return result
+
+
+@app.get("/api/studio/{project_id}/cache/{filename}")
+async def api_studio_cache_file(project_id: str, filename: str):
+    path = studio_service.get_studio_cache_path(project_id, filename)
+    if not path:
+        raise HTTPException(status_code=404, detail="Cached artifact not found")
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.post("/api/studio/{project_id}/export-workspace/{clip_id}")
+async def api_studio_export_workspace(project_id: str, clip_id: str, request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    result, err = await asyncio.to_thread(
+        studio_service.export_studio_clip_to_workspace, project_id, clip_id, payload
+    )
+    if err or not result:
+        code = 404 if err in ("Project not found", "Clip not found") else 500
+        raise HTTPException(status_code=code, detail=err or "Export to workspace failed")
+    return result
+
+
+@app.post("/api/studio/{project_id}/extract-audio/{clip_id}")
+async def api_studio_extract_audio(project_id: str, clip_id: str, request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    out_path, download_name, err = await asyncio.to_thread(
+        studio_service.extract_studio_audio, project_id, clip_id, payload
+    )
+    if err or not out_path or not download_name:
+        code = 404 if err in ("Project not found", "Clip not found") else (400 if "No active audio" in str(err) else 500)
+        raise HTTPException(status_code=code, detail=err or "Audio extraction failed")
+    return FileResponse(out_path, media_type="audio/mpeg", filename=download_name)
+
+
+@app.post("/api/studio/{project_id}/preview-frame/{clip_id}")
+async def api_studio_preview_frame(project_id: str, clip_id: str, request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    jpeg_bytes, err = await asyncio.to_thread(
+        studio_service.render_studio_preview_frame, project_id, clip_id, payload
+    )
+    if err or not jpeg_bytes:
+        code = 404 if err in ("Project not found", "Clip not found") else 500
+        raise HTTPException(status_code=code, detail=err or "Preview frame render failed")
+    return Response(content=jpeg_bytes, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/studio/{project_id}/translate/{clip_id}")
+async def api_studio_translate_cues(project_id: str, clip_id: str, request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    target_lang = str(payload.get("targetLang") or payload.get("target_lang") or "id").strip().lower()
+    cues = payload.get("cues") if isinstance(payload.get("cues"), list) else []
+    res_data, err = await asyncio.to_thread(
+        studio_service.translate_studio_cues, project_id, clip_id, target_lang, cues
+    )
+    if err or res_data is None:
+        code = 404 if err in ("Project not found", "Clip not found") else 400
+        raise HTTPException(status_code=code, detail=err or "Translation failed")
+    return res_data
+
+
+@app.post("/api/studio/{project_id}/export-batch/{clip_id}")
+async def api_studio_export_batch(project_id: str, clip_id: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    ratios = body.get("ratios") if isinstance(body.get("ratios"), list) else ["9:16"]
+    edit_payload = body.get("payload") if isinstance(body.get("payload"), dict) else body
+    res_data = await asyncio.to_thread(
+        studio_service.export_studio_batch, project_id, clip_id, edit_payload, ratios
+    )
+    if not isinstance(res_data, dict):
+        raise HTTPException(status_code=500, detail="Batch export failed")
+    err_msg = res_data.get("error")
+    if err_msg and not res_data.get("exports"):
+        code = 404 if err_msg in ("Project not found", "Clip not found") else 500
+        raise HTTPException(status_code=code, detail=str(err_msg))
+    return res_data
+
+
+# Old job folders are temporary crash leftovers: Media Vault owns saved files, so default TTL is 24h.
 try:
-    cleanup_expired_jobs(int(os.getenv("LUNA_JOB_RETENTION_DAYS", "30")))
+    _env_days = os.getenv("LUNA_JOB_RETENTION_DAYS", "").strip()
+    if _env_days:
+        cleanup_expired_jobs(max_age_days=int(_env_days))
+    else:
+        cleanup_expired_jobs(max_age_hours=float(os.getenv("LUNA_JOB_RETENTION_HOURS", "24")))
+    prune_video_cache()
 except Exception as _cleanup_err:  # pragma: no cover - best effort at startup
-    logger.warning(f"Could not clean old job folders: {_cleanup_err}")
+    logger.warning(f"Could not clean old job folders or source cache: {_cleanup_err}")
 
