@@ -20,12 +20,10 @@
     "@fontsource/inter": "^5.2.5",
     "@fontsource/sora": "^5.2.6",
     "@huggingface/transformers": "^3.7.2",
-    "mediabunny": "^1.66.5",
     "mp4-muxer": "^5.2.1"
   },
   "devDependencies": {
     "puppeteer-core": "^24.10.2",
-    "qrcode-generator": "^1.5.2",
     "vite": "^6.3.5",
     "vite-plugin-static-copy": "^2.3.1"
   }

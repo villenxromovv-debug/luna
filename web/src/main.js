@@ -13,8 +13,6 @@ import { detectFace } from './face.js';
 import { getHighlights } from './highlights.js';
 import { callLlm } from './llm.js';
 import { fetchYouTubePreview } from './oembed.js';
-import { extensionReady, extensionVersion, fetchLink, pingExtension } from './link.js';
-import { browserKind, createTutorial, EXAMPLE_LINK, markExtensionSeen, OFFER_KEY, offerDismissed, runExtensionOffer, storeUrl } from './onboarding.js';
 import { loadSettings, PROVIDERS, saveSettings } from './settings.js';
 import { buildScreens, drawScreen, screenAt, STYLE_LABELS } from './subtitles.js';
 import { formatTimecode, parseTimecode } from './time.js';
@@ -23,6 +21,7 @@ import { transcribeFile } from './transcribe.js';
 const els = {
   video: document.getElementById('source'),
   canvas: document.getElementById('preview'),
+  drop: document.getElementById('drop'),
   file: document.getElementById('file'),
   editor: document.getElementById('editor'),
   status: document.getElementById('status'),
@@ -189,8 +188,6 @@ async function loadFile(file) {
   state.duration = els.video.duration || 0;
   applyTrim(0, state.duration);
   draw();
-  linkState('');
-  tutorial?.editorShown();
   decodeAudioFile(file).then((buffer) => {
     state.audioBuffer = buffer;
     log('Звук декодирован в браузере.');
@@ -435,57 +432,6 @@ async function sampleFace() {
   }
 }
 
-const KIND = browserKind(navigator.userAgent, navigator.maxTouchPoints);
-const STORE_URL = storeUrl(KIND, globalThis.KLYPIX_SITE_CONFIG || {});
-const CAN_EXT = Boolean(STORE_URL); // расширение есть в каталоге для этого браузера
-const LINK_SERVER = (globalThis.KLYPIX_SITE_CONFIG?.LINK_SERVER || '').replace(/\/$/, '');
-let tutorial = null;
-
-function setExtension(ver) {
-  document.body.dataset.ext = ver ? 'yes' : 'no';
-  markExtensionSeen(ver);
-  document.getElementById('ext-notice').hidden = Boolean(ver) || !CAN_EXT;
-}
-
-// Строка под полем ссылки: прогресс, ошибка и (только при ошибке) запасной путь с файлом.
-function linkState(text, failed = false) {
-  const box = document.getElementById('link-state');
-  box.hidden = !text;
-  box.dataset.state = failed ? 'error' : 'busy';
-  document.getElementById('link-msg').textContent = text;
-  document.getElementById('link-fallback').hidden = !failed;
-  document.getElementById('ext-fallback').hidden = !(failed && CAN_EXT && !extensionVersion());
-}
-
-// После входа: Firefox (и Edge, когда появится в каталоге) видит лёгкую карточку расширения, остальные — сразу обучение.
-async function onboarding({ force = false } = {}) {
-  if (!CAN_EXT || extensionVersion() || (!force && offerDismissed())) return;
-  tutorial?.pause();
-  const how = await runExtensionOffer({ kind: KIND, url: STORE_URL, ping: pingExtension, version: extensionVersion });
-  setExtension(extensionVersion());
-  document.body.dataset.offer = how;
-}
-
-async function openLink(url) {
-  if (!url) return;
-  tutorial?.linkStarted();
-  linkState('Скачиваю видео…');
-  try {
-    const { file, via } = await fetchLink(url, {
-      server: LINK_SERVER,
-      onProgress: (p) => {
-        if (p.stage === 'download' && p.total) linkState(`Скачиваю видео: ${Math.round((p.loaded / p.total) * 100)}%`);
-        if (p.stage === 'mux') linkState('Склеиваю видео и звук…');
-      },
-    });
-    await loadFile(file);
-    log(via === 'extension' ? 'Видео скачано расширением с вашего устройства.' : 'Видео скачано через сервер Klypix.');
-  } catch (error) {
-    linkState(`Не получилось скачать видео: ${error.message}.`, true);
-    tutorial?.linkFailed();
-  }
-}
-
 function bind() {
   document.getElementById('logout').onclick = () => {
     logout();
@@ -495,56 +441,29 @@ function bind() {
   if (pending) {
     const link = document.getElementById('link');
     link.value = pending;
-    sessionStorage.removeItem('klypix_pending_link');
+    setStatus(`Ссылка сохранена: ${pending}. Без сервера она не скачивается — загрузите файл. Для YouTube можно запросить превью.`);
   }
-  const fromQuery = new URLSearchParams(location.search).get('src');
-  if (fromQuery) document.getElementById('link').value = fromQuery;
-  const params = new URLSearchParams(location.search);
-  tutorial = createTutorial({ editorReady: () => !els.editor.hidden });
-  extensionReady(1200).then(async (ver) => {
-    // ?welcome=1 и ?ext=installed убираем только сейчас: coi-serviceworker может перезагрузить страницу раньше.
-    if (params.has('welcome') || params.has('ext')) {
-      params.delete('welcome');
-      params.delete('ext');
-      const qs = params.toString();
-      history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
-    }
-    setExtension(ver);
-    await onboarding();
-    const link = document.getElementById('link');
-    const value = link.value.trim();
-    if (value) {
-      tutorial.start();
-      openLink(value);
-    } else if (tutorial.start()) {
-      link.value = EXAMPLE_LINK;
-    }
-  });
   document.getElementById('tab-studio').onclick = () => show('studio');
   document.getElementById('tab-projects').onclick = () => show('projects');
   document.getElementById('tab-settings').onclick = () => show('settings');
-  for (const btn of document.querySelectorAll('.example')) {
-    btn.onclick = () => {
-      document.getElementById('link').value = btn.dataset.sample;
-      openLink(btn.dataset.sample);
-    };
-  }
-  for (const btn of document.querySelectorAll('.open-onboard')) {
-    btn.onclick = async () => {
-      try { localStorage.removeItem(OFFER_KEY); } catch { /* приватный режим */ }
-      await onboarding({ force: true });
-      tutorial.resume();
-    };
-  }
-  document.getElementById('file-fallback').onclick = () => els.file.click();
-  document.getElementById('link').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') openLink(event.target.value.trim());
+  els.drop.addEventListener('click', () => els.file.click());
+  els.drop.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') els.file.click();
+  });
+  els.drop.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    els.drop.classList.add('hot');
+  });
+  els.drop.addEventListener('dragleave', () => els.drop.classList.remove('hot'));
+  els.drop.addEventListener('drop', (event) => {
+    event.preventDefault();
+    els.drop.classList.remove('hot');
+    loadFile(event.dataTransfer.files?.[0]).catch((error) => setStatus(error.message, 'error'));
   });
   els.file.addEventListener('change', () => {
     loadFile(els.file.files?.[0]).catch((error) => setStatus(error.message, 'error'));
   });
-  document.getElementById('link-btn').onclick = () => openLink(document.getElementById('link').value.trim());
-  document.getElementById('link-preview')?.addEventListener('click', async () => {
+  document.getElementById('link-btn').onclick = async () => {
     const box = document.getElementById('oembed');
     const preview = await fetchYouTubePreview(document.getElementById('link').value);
     box.hidden = false;
@@ -560,9 +479,9 @@ function bind() {
       box.append(img);
     }
     const text = document.createElement('div');
-    text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong><div>${escapeHtml(preview.author)}</div>`;
+    text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong><div>${escapeHtml(preview.author)}</div><div>Это только превью. Загрузите файл, чтобы монтировать.</div>`;
     box.append(text);
-  });
+  };
   document.getElementById('play').onclick = async () => {
     if (!state.file) return;
     if (!els.video.paused) {
@@ -657,5 +576,5 @@ if (!session()) {
   bind();
   requestAnimationFrame(loop);
   const who = session()?.email ? ` Вы вошли как ${session().email}.` : '';
-  if (who) log(who.trim());
+  if (!sessionStorage.getItem('klypix_pending_link')) setStatus(`Загрузите видео с устройства.${who}`, 'idle');
 }

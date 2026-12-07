@@ -28,7 +28,7 @@ npm run build:site
 
 В корне `site-dist/` лежит `CNAME` со значением `klypix.khrom.space`. Каталог можно раздать любым статическим сервером. На GitHub Pages изоляцию включает `coi-serviceworker.js` (заголовки Pages не ставит). Для Cloudflare Pages в корне сборки лежит `_headers` с `Cross-Origin-Opener-Policy` и `Cross-Origin-Embedder-Policy: credentialless`.
 
-Вход и регистрация (`/login/`, `/register/` и гейт на лендинге) идут через бесплатный Worker `klypix-auth` (каталог `auth-server/`): Google, Telegram и код на почту, перед письмом галочка Cloudflare Turnstile. Адрес Worker задаёт `AUTH_API` в `web/site-config.js`. Кнопки Google и Telegram появляются сами, когда в Worker заданы `GOOGLE_CLIENT_ID` и `TELEGRAM_BOT_TOKEN`, пересобирать сайт не нужно. Если `AUTH_API` пуст, работает старый вход паролем (Supabase или аккаунт в этом браузере). E2E входа: `node scripts/e2e-auth.mjs` (см. `auth-server/README.md`).
+Вход и регистрация (`/login/`, `/register/` и форма на лендинге) без сервера. Пока `web/site-config.js` пустой, аккаунт хранится в этом браузере: пароль хешируется PBKDF2 и в localStorage не попадает открытым текстом. Чтобы переключить вход на Supabase Auth, впишите в `site-config.js` `SUPABASE_URL` и публичный `SUPABASE_ANON_KEY` (не service role). Google и Telegram на статической странице не подключены: для них нужны OAuth-ключи.
 
 ## Ограничения
 

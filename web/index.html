@@ -31,19 +31,18 @@
     <section id="view-studio">
       <div class="hero">
         <h1>Klypix</h1>
-        <p class="lead">Студия в браузере: вставьте ссылку на видео, выберите клип и скачайте вертикальный ролик с субтитрами.</p>
+        <p class="lead">Студия в браузере: обрезка по таймкоду, кадр 9:16 / 1:1 / 3:4, расшифровка Whisper и вшитые субтитры. Файл остаётся на устройстве.</p>
       </div>
-      <div class="linkrow">
-        <input id="link" type="url" inputmode="url" placeholder="Ссылка на YouTube, TikTok или VK" autocomplete="off" spellcheck="false" aria-label="Ссылка на видео" />
-        <button type="button" id="link-btn" class="btn">Открыть</button>
+      <p class="note">Ссылку YouTube, TikTok, Twitch или Reels здесь скачать нельзя — для этого нужен сервер. Загрузите видео с устройства. Ниже можно запросить только превью YouTube (oEmbed), без самого ролика.</p>
+      <div id="drop" class="drop" tabindex="0" role="button">
+        <strong>Загрузить видео</strong>
+        <span>Перетащите файл или нажмите, чтобы выбрать</span>
       </div>
-      <p class="examples">Пример: <button type="button" class="example" data-sample="https://www.youtube.com/watch?v=iG9CE55wbtY">TED на YouTube</button> <button type="button" class="example" data-sample="https://www.tiktok.com/@scout2015/video/6718335390845095173">TikTok</button></p>
-      <div id="link-state" class="link-state" role="status" aria-live="polite" hidden>
-        <p id="link-msg"></p>
-        <p id="link-fallback" class="link-fallback" hidden>Не выходит по ссылке? <button type="button" id="file-fallback">Загрузить файл с устройства</button><span id="ext-fallback" hidden> или <button type="button" class="open-onboard">установить расширение</button></span></p>
-      </div>
-      <p id="ext-notice" class="ext-notice" hidden>Ссылки идут через наш сервер. С расширением быстрее: <button type="button" class="open-onboard">установить в 1 клик</button></p>
       <input id="file" type="file" accept="video/*,.mp4,.webm,.mov,.mkv" hidden />
+      <div class="linkrow">
+        <input id="link" type="url" placeholder="Ссылка YouTube — только название и обложка" autocomplete="off" />
+        <button type="button" id="link-btn" class="btn secondary">Превью</button>
+      </div>
       <div id="oembed" class="oembed" hidden></div>
       <section id="editor" hidden>
         <div class="preview-card">
@@ -136,26 +135,6 @@
       </form>
     </section>
   </main>
-  <div id="offer" class="offer" role="dialog" aria-labelledby="offer-title" hidden>
-    <p class="offer__count">Необязательно</p>
-    <p id="offer-title" class="offer__title">Установить расширение (1 клик)</p>
-    <p class="offer__text">Ссылки уже работают через наш сервер. С расширением видео скачивается прямо с вашего устройства: быстрее и надёжнее.</p>
-    <p class="offer__hint" id="offer-hint">Нажмите «Добавить в Firefox» и вернитесь на эту вкладку.</p>
-    <div class="offer__actions">
-      <a id="offer-install" class="btn" href="https://addons.mozilla.org/firefox/addon/klypix/" target="_blank" rel="noopener">Установить</a>
-      <button type="button" id="offer-skip" class="offer__skip">Пропустить</button>
-    </div>
-    <p id="offer-wait" class="offer__wait" aria-live="polite" hidden></p>
-  </div>
-  <div id="coach" class="coach" role="dialog" aria-live="polite" hidden>
-    <p class="coach__count"></p>
-    <p class="coach__title"></p>
-    <p class="coach__text"></p>
-    <div class="coach__actions">
-      <button type="button" class="coach__next btn secondary"></button>
-      <button type="button" class="coach__skip">Пропустить обучение</button>
-    </div>
-  </div>
   <footer class="foot">
     <span id="isolation">Проверяю изоляцию страницы…</span>
     <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a>
