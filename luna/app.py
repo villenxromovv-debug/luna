@@ -239,8 +239,14 @@ async def _reject_cross_origin_mutations(request: Request, call_next):
     """Block cross-origin browser CSRF on state-changing routes while preserving local/CLI calls."""
     if request.method in _MUTATING_HTTP_METHODS:
         origin = (request.headers.get("origin") or "").strip()
+        request_host = (request.url.hostname or "").lower()
+        local_host = request_host in ("127.0.0.1", "localhost", "::1")
         if origin:
-            if not _origin_is_allowed(origin):
+            # Chrome присылает opaque origin ("null") на локальных формах — на
+            # локальном хосте пропускаем, на проде null остаётся запрещённым.
+            if origin.lower() == "null" and local_host:
+                pass
+            elif not _origin_is_allowed(origin):
                 return JSONResponse(status_code=403, content={"detail": "Cross-origin requests are not allowed."})
         elif (request.headers.get("sec-fetch-site") or "").strip().lower() == "cross-site":
             return JSONResponse(status_code=403, content={"detail": "Cross-origin requests are not allowed."})
@@ -2023,6 +2029,23 @@ async def login_submit(request: Request):
     email = accounts.normalize_email(_form_value(form, "email"))
     password = _form_value(form, "password")
     next_path = _safe_next(_form_value(form, "next") or "/app")
+    # Гостевой вход для локального превью: LUNA_GUEST_LOGIN=1, пустые поля —
+    # кнопка пускает в студию без аккаунта. На проде флаг не ставится.
+    if (
+        os.getenv("LUNA_GUEST_LOGIN", "").strip() == "1"
+        and not email
+        and not password
+    ):
+        user = accounts.get_user_by_email("guest@klypix.local")
+        if user is None:
+            try:
+                user = accounts.create_user("guest@klypix.local", "guest-klypix-only")
+            except Exception:
+                user = accounts.get_user_by_email("guest@klypix.local")
+        if user is not None:
+            analytics.record_event(user.id, "auth", "login", {"provider": "guest"})
+            response = RedirectResponse(next_path or "/app", status_code=303)
+            return _start_session(response, request, user)
     if not accounts.valid_email(email) or not password:
         return _auth_page(
             request,
