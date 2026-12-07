@@ -7062,7 +7062,7 @@ async function translateStudioCues() {
   }
   const prevCuesSnapshot = JSON.parse(JSON.stringify(clip.cues || []));
   const prevWordsSnapshot = JSON.parse(JSON.stringify(clip.words || []));
-  const targetLang = langEl.value || 'id';
+  const targetLang = langEl.value || 'ru';
   const langLabel = langEl.options?.[langEl.selectedIndex]?.text || targetLang;
   btn.disabled = true;
   btn.textContent = 'Translating...';

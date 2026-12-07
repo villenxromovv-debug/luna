@@ -1719,50 +1719,35 @@
 
           <div id="subTranslateRow" class="space-y-1.5 pt-2 border-t border-white/[0.06] shrink-0">
             <div class="flex items-center justify-between px-1">
-              <span class="text-xs font-medium text-neutral-300">Translate</span>
-              <button type="button" id="btnUndoTranslate" onclick="undoTranslateCues()" class="hidden text-[11px] text-neutral-400 hover:text-white transition cursor-pointer">Undo</button>
+              <span class="text-xs font-medium text-neutral-300">Перевод</span>
+              <button type="button" id="btnUndoTranslate" onclick="undoTranslateCues()" class="hidden text-[11px] text-neutral-400 hover:text-white transition cursor-pointer">Отменить</button>
             </div>
             <div class="flex items-center gap-1.5">
               <div id="subTranslateLangWrap" class="relative flex-1 min-w-0">
                 <select id="subTranslateLang" class="hidden" aria-hidden="true" tabindex="-1">
-                  <option value="id">Indonesian</option>
+                  <option value="ru">Русский</option>
                   <option value="en">English</option>
-                  <option value="ms">Malay</option>
-                  <option value="ja">Japanese</option>
-                  <option value="ko">Korean</option>
                 </select>
                 <button type="button" id="subTranslateLangBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="subTranslateLangMenu"
                   onclick="toggleSubTranslateMenu(event)" class="studio-select-btn w-full">
-                  <span id="subTranslateLangLabel" class="truncate">Indonesian</span>
+                  <span id="subTranslateLangLabel" class="truncate">Русский</span>
                   <svg class="studio-select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M4.5 6.5L8 10l3.5-3.5"></path>
                   </svg>
                 </button>
-                <div id="subTranslateLangMenu" role="listbox" aria-label="Target subtitle language" class="studio-select-menu">
-                  <button type="button" role="option" aria-selected="true" data-lang="id" onclick="selectSubTranslateLang('id', 'Indonesian')" class="studio-select-option is-active">
-                    <span>Indonesian</span>
+                <div id="subTranslateLangMenu" role="listbox" aria-label="Целевой язык субтитров" class="studio-select-menu">
+                  <button type="button" role="option" aria-selected="true" data-lang="ru" onclick="selectSubTranslateLang('ru', 'Русский')" class="studio-select-option is-active">
+                    <span>Русский</span>
                     <svg class="studio-opt-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 5"></path></svg>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-lang="en" onclick="selectSubTranslateLang('en', 'English')" class="studio-select-option">
                     <span>English</span>
                     <svg class="studio-opt-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 5"></path></svg>
                   </button>
-                  <button type="button" role="option" aria-selected="false" data-lang="ms" onclick="selectSubTranslateLang('ms', 'Malay')" class="studio-select-option">
-                    <span>Malay</span>
-                    <svg class="studio-opt-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 5"></path></svg>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-lang="ja" onclick="selectSubTranslateLang('ja', 'Japanese')" class="studio-select-option">
-                    <span>Japanese</span>
-                    <svg class="studio-opt-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 5"></path></svg>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-lang="ko" onclick="selectSubTranslateLang('ko', 'Korean')" class="studio-select-option">
-                    <span>Korean</span>
-                    <svg class="studio-opt-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 5"></path></svg>
-                  </button>
                 </div>
               </div>
               <button type="button" id="btnTranslateCues" onclick="translateStudioCues()" class="studio-translate-btn">
-                Translate
+                Перевести
               </button>
             </div>
             <p id="subTranslateStatus" class="hidden text-[10.5px] leading-snug px-1"></p>

@@ -5,7 +5,7 @@ const LUNA_DEFAULT_STUDIO_BG = 'obsidian';
 const LUNA_STUDIO_BACKGROUNDS = [
   {
     id: 'obsidian',
-    name: 'Default Dark',
+    name: 'Тёмная по умолчанию',
     badge: 'Default',
     type: 'obsidian',
     css: '#0d0d0d',
@@ -35,7 +35,7 @@ const LUNA_STUDIO_BACKGROUNDS = [
   },
   {
     id: 'dark-horizon',
-    name: 'Dark Horizon',
+    name: 'Тёмная Horizon',
     badge: 'Static',
     type: 'css',
     css: 'radial-gradient(125% 125% at 50% 90%, #000000 40%, #0d1a36 100%)',
@@ -508,72 +508,72 @@ const GUIDE_DOCS_ORDER = [
   {
     id: 'wf-youtube',
     label: 'YouTube',
-    title: 'YouTube Workflow',
-    subtitle: 'Select a YouTube mode below to trace every node from URL input to Workspace output.',
+    title: 'Сценарии работы с YouTube',
+    subtitle: 'Выберите режим YouTube ниже и просмотрите весь путь от ссылки до файлов в медиатеке.',
   },
   {
     id: 'wf-instagram',
     label: 'Instagram Reels',
-    title: 'Instagram Reels Workflow',
-    subtitle: 'Select Video MP4 or Audio MP3 to inspect each processing node from link to saved output.',
+    title: 'Сценарии работы с Instagram Reels',
+    subtitle: 'Выберите режим «Видео MP4» или «Аудио MP3», чтобы изучить каждый этап обработки от ссылки до сохранённого файла.',
   },
   {
     id: 'wf-tiktok',
     label: 'TikTok',
-    title: 'TikTok Workflow',
-    subtitle: 'Select Video MP4 or Audio MP3 to inspect each processing node from link to saved output.',
+    title: 'Сценарии работы с TikTok',
+    subtitle: 'Выберите режим «Видео MP4» или «Аудио MP3», чтобы изучить каждый этап обработки от ссылки до сохранённого файла.',
   },
   {
     id: 'modes',
-    label: 'Features & Modes',
-    title: 'Features & Modes',
-    subtitle: 'Compare the four download, trimming, and AI clipping modes to pick what fits your content.',
+    label: 'Возможности и режимы',
+    title: 'Возможности и режимы',
+    subtitle: 'Сравните четыре режима скачивания, нарезки и ИИ-клипов и выберите подходящий для вашего контента.',
   },
   {
     id: 'studio',
-    label: 'Luna Studio',
-    title: 'Luna Studio',
-    subtitle: 'Non-destructive Full Video Studio and AI Clipper Studio: timeline cuts, speed curves, reframing, color grading, multi-layer audio, and GPU-accelerated export.',
+    label: 'Студия Klypix',
+    title: 'Студия Klypix',
+    subtitle: 'Неразрушающие Студия полного видео и Студия ИИ-клипов: нарезка на таймлинии, кривые скорости, перекадрирование, цветокоррекция, многослойное аудио и экспорт с GPU-ускорением.',
   },
   {
     id: 'setup',
-    label: 'Setup & Requirements',
-    title: 'Setup & Requirements',
-    subtitle: 'What Luna sets up automatically via install.ps1, install.sh, or Docker, and what is optional.',
+    label: 'Установка и требования',
+    title: 'Установка и требования',
+    subtitle: 'Что Klypix настраивает автоматически через install.ps1, install.sh или Docker, а что — по желанию.',
   },
   {
     id: 'vault',
-    label: 'Workspace',
-    title: 'Workspace',
-    subtitle: 'Luna organizes outputs into structured category folders, customizable anytime from Move Folder in Settings.',
+    label: 'Медиатека',
+    title: 'Медиатека',
+    subtitle: 'Klypix раскладывает вывод по папкам категорий; их можно в любой момент изменить через «Перенести папку» в Настройках.',
   },
   {
     id: 'faq',
     label: 'FAQ',
-    title: 'FAQ & Troubleshooting',
-    subtitle: 'Quick answers to common setup, download, and configuration questions.',
+    title: 'Вопросы и ответы',
+    subtitle: 'Быстрые ответы на частые вопросы по установке, загрузке и настройке.',
   },
 ];
 
 function createSocialMp3Workflow(platformName, urlLabel) {
   return {
-    summary: `Extract ${platformName} audio track or soundtrack directly to 320 kbps MP3. No API key needed.`,
-    phases: ['1. Input', '2. Extract Audio', '3. Output'],
+    summary: `Извлечение аудиодорожки или саундтрека ${platformName} сразу в MP3 320 кбит/с. Без API-ключей.`,
+    phases: ['1. Ссылка', '2. Извлечение аудио', '3. Результат'],
     studio: [
       {
         align: 'bottom',
         nodes: [
           { id: 'u-url', kind: 'box', label: urlLabel, step: 0 },
-          { id: 'u-cfg', kind: 'pill', label: 'Audio MP3 Mode', step: 0 },
+          { id: 'u-cfg', kind: 'pill', label: 'Режим Аудио MP3', step: 0 },
         ],
       },
       { align: 'bottom', nodes: [] },
       {
         align: 'bottom',
         nodes: [
-          { id: 'u-open', kind: 'pill', label: 'Open Folder', step: 2 },
-          { id: 'u-play', kind: 'pill', label: 'Play Audio', step: 2 },
-          { id: 'u-vault', kind: 'box', label: 'Workspace', step: 2 },
+          { id: 'u-open', kind: 'pill', label: 'Открыть папку', step: 2 },
+          { id: 'u-play', kind: 'pill', label: 'Слушать аудио', step: 2 },
+          { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
         ],
       },
     ],
@@ -581,14 +581,14 @@ function createSocialMp3Workflow(platformName, urlLabel) {
       {
         align: 'top',
         nodes: [
-          { id: 'p-dlp', kind: 'box', label: 'yt-dlp Audio', step: 0 },
-          { id: 'p-trk', kind: 'pill', label: 'Fetch Audio Track', step: 0 },
+          { id: 'p-dlp', kind: 'box', label: 'Аудио yt-dlp', step: 0 },
+          { id: 'p-trk', kind: 'pill', label: 'Получение аудиодорожки', step: 0 },
         ],
       },
       {
         align: 'top',
         nodes: [
-          { id: 'p-ff', kind: 'box', label: 'FFmpeg Transcode', step: 1 },
+          { id: 'p-ff', kind: 'box', label: 'Перекодирование FFmpeg', step: 1 },
           { id: 'p-br', kind: 'pill', label: '320 kbps MP3', step: 1 },
         ],
       },
@@ -602,39 +602,39 @@ function createSocialMp3Workflow(platformName, urlLabel) {
     ],
     edges: [
       { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-      { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Submit' } },
+      { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
       { from: 'p-dlp', to: 'p-trk', route: 'left-branch', style: 'green' },
       { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
       { from: 'p-ff', to: 'p-br', route: 'left-branch', style: 'green' },
       { from: 'p-ff', to: 'p-out', route: 'h', style: 'green' },
       { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
-      { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Ready' } },
+      { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
       { from: 'u-vault', to: 'u-play', route: 'right-up', style: 'green' },
       { from: 'u-vault', to: 'u-open', route: 'right-up', style: 'green' },
     ],
     steps: [
       {
-        tag: 'Studio + yt-dlp',
-        title: 'Validate Link & Extract Source Audio Track',
-        detail: `Paste any ${platformName} link and select Audio MP3 mode. Zero AI keys required.`,
+        tag: 'Студия + yt-dlp',
+        title: 'Проверка ссылки и извлечение исходной аудиодорожки',
+        detail: `Вставьте любую ссылку ${platformName} и выберите режим «Аудио MP3». ИИ-ключи не нужны.`,
         points: [
-          `<strong>Audio-Only Fetch:</strong> Validates the ${platformName} URL and pulls the clean audio track via yt-dlp without rendering unnecessary video copies.`,
+          `<strong>Только аудио:</strong> проверяет ссылку ${platformName} и вытягивает чистую аудиодорожку через yt-dlp, не создавая лишние копии видео.`,
         ],
       },
       {
         tag: 'FFmpeg',
-        title: 'Transcode to 320 kbps High-Bitrate MP3',
-        detail: 'FFmpeg processes the pulled audio track through FFmpegExtractAudio into a standardized high-quality MP3.',
+        title: 'Перекодирование в MP3 320 kbps с высоким битрейтом',
+        detail: 'FFmpeg обрабатывает полученную аудиодорожку через FFmpegExtractAudio и кодирует качественный MP3.',
         points: [
-          '<strong>Uniform Quality:</strong> Outputs clean 320 kbps stereo MP3 compatible with editors, DAWs, and mobile players.',
+          '<strong>Единое качество:</strong> чистый стерео MP3 320 кбит/с, совместимый с редакторами, DAW и мобильными плеерами.',
         ],
       },
       {
         tag: 'Storage + UI',
-        title: 'Save to 05-Audio-MP3 & Workspace',
-        detail: 'Completed MP3 tracks share the central audio folder across platforms, separated cleanly by Workspace.',
+        title: 'Сохранение в 05-Audio-MP3 и медиатеку',
+        detail: 'Готовые MP3 лежат в общей папке аудио для всех платформ и аккуратно разделены по медиатекам.',
         points: [
-          '<strong>Destination & Playback:</strong> Stores the .mp3 file + meta.json inside 05-Audio-MP3\\{Workspace}, tagged as an Audio MP3 workspace and kept separate from video workspaces.',
+          '<strong>Где лежит результат:</strong> .mp3 и meta.json сохраняются в 05-Audio-MP3\\{Имя_медиатеки} как медиатека «Аудио MP3», отдельно от видео.',
         ],
       },
     ],
@@ -648,14 +648,14 @@ const GUIDE_WORKFLOWS = {
     summaryId: 'wfYoutubeSummary',
     modes: {
       ai_clip: {
-        summary: 'Dedicated AI Clipper tab pipeline: runs with an LLM key or 100% offline with Local (No API Key) + Auto (YouTube Captions First).',
-        phases: ['1. Input', '2. Speech & Cache', '3. AI & Render', '4. Output'],
+        summary: 'Отдельный конвейер вкладки ИИ-клипов: работает с LLM-ключом или полностью офлайн — «Локально (без API-ключа)» + «Авто (сначала субтитры YouTube)».',
+        phases: ['1. Ссылка', '2. Речь и кэш', '3. ИИ и рендер', '4. Результат'],
         studio: [
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-url', kind: 'box', label: 'YouTube URL', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: 'Framing & Options', step: 0 },
+              { id: 'u-url', kind: 'box', label: 'Ссылка YouTube', step: 0 },
+              { id: 'u-cfg', kind: 'pill', label: 'Кадрирование и параметры', step: 0 },
             ],
           },
           { align: 'bottom', nodes: [] },
@@ -663,9 +663,9 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-studio', kind: 'pill', label: 'AI Studio', step: 3 },
-              { id: 'u-zip', kind: 'pill', label: 'Download .ZIP', step: 3 },
-              { id: 'u-canv', kind: 'box', label: 'Clipper Canvas', step: 3 },
+              { id: 'u-studio', kind: 'pill', label: 'ИИ Студия', step: 3 },
+              { id: 'u-zip', kind: 'pill', label: 'Скачать .ZIP', step: 3 },
+              { id: 'u-canv', kind: 'box', label: 'Холст нарезки', step: 3 },
             ],
           },
         ],
@@ -680,30 +680,30 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-stt', kind: 'box', label: 'Transcription', step: 1 },
-              { id: 'p-srt', kind: 'pill', label: 'YouTube Captions / .SRT', step: 1 },
+              { id: 'p-stt', kind: 'box', label: 'Транскрипция', step: 1 },
+              { id: 'p-srt', kind: 'pill', label: 'Субтитры YouTube / .SRT', step: 1 },
               { id: 'p-asr', kind: 'pill', label: 'Groq · Gemini · ElevenLabs · Whisper', step: 1 },
             ],
           },
           {
             align: 'top',
             nodes: [
-              { id: 'p-ai', kind: 'box', label: 'Ranking + FFmpeg', step: 2 },
-              { id: 'p-llm', kind: 'pill', label: 'LLM or Local Offline', step: 2 },
-              { id: 'p-crop', kind: 'pill', label: 'Center · Face · Dual · Gaming', step: 2 },
+              { id: 'p-ai', kind: 'box', label: 'Рейтинг + FFmpeg', step: 2 },
+              { id: 'p-llm', kind: 'pill', label: 'LLM или локально офлайн', step: 2 },
+              { id: 'p-crop', kind: 'pill', label: 'Центр · Лицо · Двойной · Игровой', step: 2 },
             ],
           },
           {
             align: 'top',
             nodes: [
               { id: 'p-vault', kind: 'box', label: '01-AI-Clips', step: 3 },
-              { id: 'p-meta', kind: 'pill', label: 'Clean Clips + Sidecars', step: 3 },
+              { id: 'p-meta', kind: 'pill', label: 'Чистые клипы + сайдкары', step: 3 },
             ],
           },
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Submit' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-h264', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-stt', route: 'h', style: 'green' },
           { from: 'p-stt', to: 'p-srt', route: 'left-branch', style: 'green' },
@@ -713,68 +713,68 @@ const GUIDE_WORKFLOWS = {
           { from: 'p-ai', to: 'p-crop', route: 'left-branch', style: 'green' },
           { from: 'p-ai', to: 'p-vault', route: 'h', style: 'green' },
           { from: 'p-vault', to: 'p-meta', route: 'left-branch', style: 'green' },
-          { from: 'p-vault', to: 'u-canv', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Ready' } },
+          { from: 'p-vault', to: 'u-canv', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-canv', to: 'u-zip', route: 'right-up', style: 'green' },
           { from: 'u-canv', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
-            tag: 'AI Clipper',
-            title: 'Input URL & Framing Configuration',
-            detail: 'Open the dedicated AI Clipper tab and paste a YouTube URL. Luna validates the link, fetches quick metadata, and locks in your ratio, clip count, framing mode, and optional Moment Focus.',
+            tag: 'ИИ-клипы',
+            title: 'Ссылка и настройка кадрирования',
+            detail: 'Откройте вкладку ИИ-клипы и вставьте ссылку YouTube. Klypix проверит ссылку, получит метаданные и зафиксирует соотношение, число клипов, режим кадрирования и необязательный «Фокус момента».',
             points: [
-              '<strong>Target Aspect Ratio:</strong> Choose 9:16 (vertical Reels/Shorts/TikTok), 16:9, 1:1, or 3:4.',
-              '<strong>Framing Modes:</strong> Pick Center Crop, Face Track (1 speaker), Dual Split (top and bottom 2 speakers, 9:16), or Gaming Split (facecam top, gameplay bottom, 9:16).',
-              '<strong>Clean Output:</strong> Generated clips stay clean without hardcoded captions so AI Clipper Studio handles all subtitle styling non-destructively.',
+              '<strong>Целевое соотношение:</strong> выбирайте 9:16 (вертикальные Reels/Shorts/TikTok), 16:9, 1:1 или 3:4.',
+              '<strong>Режимы кадрирования:</strong> обрезка по центру, слежение за лицом (один спикер), двойной сплит (два спикера сверху и снизу, 9:16) или игровой сплит (фейскам сверху, геймплей снизу, 9:16).',
+              '<strong>Чистый результат:</strong> клипы генерируются без вшитых субтитров — Студия ИИ-клипов применяет стили неразрушающе.',
             ],
           },
           {
-            tag: 'yt-dlp + Speech',
-            title: 'Fast Partial Ingest & Transcript',
-            detail: 'For long videos (>10m), Fast Partial fetches captions first and downloads only the exact selected clip sections with PTS timestamp precision.',
+            tag: 'yt-dlp + речь',
+            title: 'Частичная загрузка и транскрипт',
+            detail: 'Для длинных видео (>10 мин) Fast Partial сначала берёт субтитры и скачивает только выбранные фрагменты клипов с точностью до таймкодов PTS.',
             points: [
-              '<strong>Auto (YouTube Captions First):</strong> Reads built-in YouTube json3/VTT captions for free before falling back to Groq Whisper, ElevenLabs Scribe, Gemini, or local Faster-Whisper.',
-              '<strong>Cookies Support:</strong> Automatically attaches cookies.txt if uploaded in Settings to bypass YouTube sign-in or 403 challenges.',
+              '<strong>Авто (сначала субтитры YouTube):</strong> бесплатно читает встроенные субтитры YouTube (json3/VTT), а если их нет — Groq Whisper, ElevenLabs Scribe, Gemini или локальный Faster-Whisper.',
+              '<strong>Поддержка cookies:</strong> автоматически подставляет cookies.txt из настроек, чтобы обойти вход YouTube или ошибки 403.',
             ],
           },
           {
-            tag: 'Ranking + FFmpeg',
-            title: 'Moment Scoring, Reframing & Rendering',
-            detail: 'Ranks standalone hooks using Gemini, OpenAI-compatible models, or Local (No API Key) offline scoring, then renders clips in parallel with hardware acceleration.',
+            tag: 'Рейтинг + FFmpeg',
+            title: 'Оценка моментов, кадрирование и рендер',
+            detail: 'Отбирает самостоятельные хуки через Gemini, модели OpenAI-compatible или локальный офлайн-отбор, затем рендерит клипы параллельно с аппаратным ускорением.',
             points: [
-              '<strong>Hook Scoring (0-100):</strong> Ranks standalone story arcs with complete opening and closing boundaries into distinct non-overlapping clips.',
-              '<strong>Clean Single-Pass Render:</strong> Cuts and reframes each highlight directly at exact sentence and pause boundaries for natural pacing.',
+              '<strong>Оценка хуков (0–100):</strong> отбирает самостоятельные сюжетные арки с полными границами начала и конца в отдельные непересекающиеся клипы.',
+              '<strong>Чистый рендер за один проход:</strong> режет и кадрирует каждый момент точно по границам фраз и пауз, сохраняя естественный ритм.',
             ],
           },
           {
-            tag: 'Storage + Studio',
-            title: 'Save to Workspace & AI Clipper Studio',
-            detail: 'Finished clips and synced subtitle sidecars are indexed into a dedicated workspace under 01-AI-Clips.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в медиатеку и Студию ИИ-клипов',
+            detail: 'Готовые клипы и синхронизированные субтитры попадают в отдельную медиатеку в 01-AI-Clips.',
             points: [
-              '<strong>Folder Structure:</strong> Saves clean MP4 clips, transcript sidecars, and meta.json into 01-AI-Clips\\{Workspace}.',
-              '<strong>AI Clipper Studio:</strong> Apply 6 subtitle styles, verify with Check Frame, translate captions, mix background music, or run Multi-Ratio batch export.',
+              '<strong>Структура папок:</strong> чистые MP4-клипы, транскрипты и meta.json сохраняются в 01-AI-Clips\\{Имя_медиатеки}.',
+              '<strong>Студия ИИ-клипов:</strong> 6 стилей субтитров, проверка кадра, перевод подписей, наложение фоновой музыки или пакетный экспорт в нескольких соотношениях.',
             ],
           },
         ],
       },
       video: {
-        summary: 'Default YouTube mode: direct Full HD video download with optional crop, native FPS preservation, and Full Video Studio editing. No API key needed.',
-        phases: ['1. Input', '2. Download & Format', '3. Output'],
+        summary: 'Режим YouTube по умолчанию: прямое скачивание Full HD с опциональным кропом, нативным FPS и монтажом в Студии полного видео. Без API-ключей.',
+        phases: ['1. Ссылка', '2. Скачивание и формат', '3. Результат'],
         studio: [
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-url', kind: 'box', label: 'YouTube URL', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: 'Quality, Ratio & FPS', step: 0 },
+              { id: 'u-url', kind: 'box', label: 'Ссылка YouTube', step: 0 },
+              { id: 'u-cfg', kind: 'pill', label: 'Качество, соотношение и FPS', step: 0 },
             ],
           },
           { align: 'bottom', nodes: [] },
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-studio', kind: 'pill', label: 'Full Video Studio', step: 2 },
-              { id: 'u-prev', kind: 'pill', label: 'Preview & Folder', step: 2 },
-              { id: 'u-vault', kind: 'box', label: 'Workspace', step: 2 },
+              { id: 'u-studio', kind: 'pill', label: 'Студия полного видео', step: 2 },
+              { id: 'u-prev', kind: 'pill', label: 'Просмотр и папка', step: 2 },
+              { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
         ],
@@ -782,15 +782,15 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp Mux', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Сборка yt-dlp', step: 1 },
               { id: 'p-res', kind: 'pill', label: '1080p / 720p', step: 1 },
             ],
           },
           {
             align: 'top',
             nodes: [
-              { id: 'p-ff', kind: 'box', label: 'FFmpeg Format', step: 1 },
-              { id: 'p-ratio', kind: 'pill', label: 'Aspect Ratio Crop', step: 1 },
+              { id: 'p-ff', kind: 'box', label: 'Формат FFmpeg', step: 1 },
+              { id: 'p-ratio', kind: 'pill', label: 'Обрезка по соотношению', step: 1 },
             ],
           },
           {
@@ -803,65 +803,65 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Submit' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-res', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
           { from: 'p-ff', to: 'p-ratio', route: 'left-branch', style: 'green' },
           { from: 'p-ff', to: 'p-out', route: 'h', style: 'green' },
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
-          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Ready' } },
+          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-prev', route: 'right-up', style: 'green' },
           { from: 'u-vault', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
             tag: 'Studio',
-            title: 'Input URL & Format Options',
-            detail: 'Paste a standard YouTube or Shorts URL and choose your desired resolution and aspect ratio without configuring any AI API keys.',
+            title: 'Ввод URL и параметров формата',
+            detail: 'Вставьте обычную ссылку YouTube или Shorts и выберите разрешение и соотношение сторон — без настройки ИИ-ключей.',
             points: [
-              '<strong>Video Quality:</strong> Select 1080p or 720p. Luna automatically fetches the highest native frame rate available (60 FPS when offered, otherwise 30/24 FPS).',
-              '<strong>Aspect Ratio:</strong> Keep Original to preserve native dimensions with zero re-encoding, or enforce 9:16 Vertical, 3:4 Portrait, or 1:1 Square crop.',
-              '<strong>Clean Workspace Type:</strong> Create a new workspace or append only into an existing YouTube Full Video workspace (cross-type merges are blocked).',
+              '<strong>Качество видео:</strong> выберите 1080p или 720p. Klypix автоматически берёт максимальный нативный FPS (60, если доступно, иначе 30/24).',
+              '<strong>Соотношение сторон:</strong> «Исходное» сохраняет нативные размеры без перекодирования, либо принудительный кроп: 9:16 вертикальный, 3:4 вертикальный или 1:1 квадратный.',
+              '<strong>Тип медиатеки:</strong> создавайте новую медиатеку или добавляйте только в существующую медиатеку полного видео YouTube (смешивание типов заблокировано).',
             ],
           },
           {
             tag: 'yt-dlp + FFmpeg',
-            title: 'Download, Mux & Conditional Crop',
-            detail: 'Luna pulls separate best-match video and audio streams via yt-dlp + Deno runtime and merges them into a standard H.264 MP4 container.',
+            title: 'Скачивание, муксинг и условный кроп',
+            detail: 'Klypix получает лучшие отдельные потоки видео и аудио через yt-dlp + Deno и собирает их в стандартный контейнер H.264 MP4.',
             points: [
-              '<strong>Direct Stream Copy vs. Crop Re-Encode:</strong> When Original ratio is selected, muxing finishes quickly without re-encoding pixels and keeps exact native FPS.',
-              '<strong>Custom Aspect Ratio:</strong> If 9:16, 3:4, or 1:1 crop is chosen, FFmpeg applies clean center framing while preserving native frame rate.',
+              '<strong>Копирование потока или перекодирование с кропом:</strong> если выбрано «Исходное», муксинг завершается быстро, без перекодирования пикселей и с точным нативным FPS.',
+              '<strong>Своё соотношение:</strong> при выборе кропа 9:16, 3:4 или 1:1 FFmpeg делает чистое центрирование, сохраняя нативную частоту кадров.',
             ],
           },
           {
-            tag: 'Storage + Studio',
-            title: 'Save to Workspace & Edit in Full Video Studio',
-            detail: 'Completed files are organized inside your storage root and ready for instant playback or non-destructive editing.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в медиатеку и монтаж в Студии полного видео',
+            detail: 'Готовые файлы упорядочены в хранилище и сразу готовы к воспроизведению или неразрушающему монтажу.',
             points: [
-              '<strong>Destination & Metadata:</strong> Stores the final MP4 and meta.json inside 02-YouTube-Full\\{Workspace}.',
-              '<strong>Open in Full Video Studio:</strong> Launch the NLE editor directly from Workspace for timeline cuts, Auto Cut Silence, 2D speed curves, crop reframing, Adjust looks, Smart Audio, and multi-layer music.',
+              '<strong>Где лежит результат и метаданные:</strong> итоговые MP4 и meta.json сохраняются в 02-YouTube-Full\\{Имя_медиатеки}.',
+              '<strong>Открыть в Студии полного видео:</strong> запускайте редактор прямо из медиатеки: нарезка на таймлинии, авто-обрезка тишины, 2D-кривые скорости, перекадрирование, стили коррекции, умное аудио и многослойная музыка.',
             ],
           },
         ],
       },
       mp3: {
-        summary: 'Fast audio-only extraction directly to high-bitrate MP3. No API key needed.',
-        phases: ['1. Input', '2. Extract Audio', '3. Output'],
+        summary: 'Быстрое извлечение только звука сразу в MP3 с высоким битрейтом. API-ключ не нужен.',
+        phases: ['1. Ссылка', '2. Извлечение аудио', '3. Результат'],
         studio: [
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-url', kind: 'box', label: 'YouTube URL', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: 'Audio MP3 Mode', step: 0 },
+              { id: 'u-url', kind: 'box', label: 'Ссылка YouTube', step: 0 },
+              { id: 'u-cfg', kind: 'pill', label: 'Режим Аудио MP3', step: 0 },
             ],
           },
           { align: 'bottom', nodes: [] },
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-open', kind: 'pill', label: 'Open Folder', step: 2 },
-              { id: 'u-play', kind: 'pill', label: 'Play Audio', step: 2 },
-              { id: 'u-vault', kind: 'box', label: 'Workspace', step: 2 },
+              { id: 'u-open', kind: 'pill', label: 'Открыть папку', step: 2 },
+              { id: 'u-play', kind: 'pill', label: 'Слушать аудио', step: 2 },
+              { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
         ],
@@ -869,14 +869,14 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp Audio', step: 1 },
-              { id: 'p-trk', kind: 'pill', label: 'Best Audio Track', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Аудио yt-dlp', step: 1 },
+              { id: 'p-trk', kind: 'pill', label: 'Лучшая аудиодорожка', step: 1 },
             ],
           },
           {
             align: 'top',
             nodes: [
-              { id: 'p-ff', kind: 'box', label: 'FFmpeg Transcode', step: 1 },
+              { id: 'p-ff', kind: 'box', label: 'Перекодирование FFmpeg', step: 1 },
               { id: 'p-br', kind: 'pill', label: '320 kbps MP3', step: 1 },
             ],
           },
@@ -890,62 +890,62 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Submit' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-trk', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
           { from: 'p-ff', to: 'p-br', route: 'left-branch', style: 'green' },
           { from: 'p-ff', to: 'p-out', route: 'h', style: 'green' },
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
-          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Ready' } },
+          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-play', route: 'right-up', style: 'green' },
           { from: 'u-vault', to: 'u-open', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
             tag: 'Studio',
-            title: 'Input YouTube Link',
-            detail: 'Paste a YouTube link (music track, podcast, interview, or video) and choose Audio MP3 mode. Zero AI tokens or API keys are required.',
+            title: 'Ввод ссылки YouTube',
+            detail: 'Вставьте ссылку YouTube (музыка, подкаст, интервью или видео) и выберите режим «Аудио MP3». Токены ИИ и API-ключи не нужны.',
             points: [
-              '<strong>Fast Metadata Check:</strong> Validates the URL host and pulls title/thumbnail metadata before starting extraction.',
+              '<strong>Быстрая проверка метаданных:</strong> проверяет хост ссылки и получает название и обложку до начала извлечения.',
             ],
           },
           {
             tag: 'yt-dlp + FFmpeg',
-            title: 'Fetch Audio Stream & Transcode 320 kbps MP3',
-            detail: 'Instead of pulling large 1080p video files, yt-dlp grabs only the highest-bitrate audio track and pipes it into FFmpeg.',
+            title: 'Получение аудиопотока и перекодирование в MP3 320 kbps',
+            detail: 'Вместо загрузки больших видео 1080p yt-dlp берёт только аудиодорожку с максимальным битрейтом и передаёт её в FFmpeg.',
             points: [
-              '<strong>High-Bitrate Output:</strong> FFmpeg runs FFmpegExtractAudio with preferredcodec mp3 and preferredquality 320 kbps.',
-              '<strong>Cookie Support:</strong> Automatically uses Settings cookies.txt if YouTube requires sign-in verification.',
+              '<strong>Высокий битрейт:</strong> FFmpeg запускает FFmpegExtractAudio с кодеком mp3 и качеством 320 кбит/с.',
+              '<strong>Поддержка cookies:</strong> автоматически использует cookies.txt из настроек, если YouTube требует подтверждение входа.',
             ],
           },
           {
             tag: 'Storage + UI',
-            title: 'Save to 05-Audio-MP3 & Workspace',
-            detail: 'Once conversion finishes, the audio file is registered in your workspace.',
+            title: 'Сохранение в 05-Audio-MP3 и медиатеку',
+            detail: 'Когда преобразование закончено, аудиофайл регистрируется в вашей медиатеке.',
             points: [
-              '<strong>Destination & Playback:</strong> Saves the .mp3 alongside meta.json inside 05-Audio-MP3\\{Workspace}, tagged as an Audio MP3 workspace and isolated from video workspaces.',
+              '<strong>Где лежит результат:</strong> .mp3 и meta.json сохраняются в 05-Audio-MP3\\{Имя_медиатеки} как медиатека «Аудио MP3», отдельно от видео.',
             ],
           },
         ],
       },
       trim: {
-        summary: 'Exact multi-segment cutter (up to 20 ranges per job) with aspect ratio framing. Uses zero AI quota.',
-        phases: ['1. Input & Ranges', '2. Cut & Frame', '3. Output'],
+        summary: 'Точная нарезка нескольких фрагментов (до 20 диапазонов за задачу) с кадрированием по соотношению сторон. Лимиты ИИ не расходуются.',
+        phases: ['1. Ссылка и диапазоны', '2. Нарезка и кадрирование', '3. Результат'],
         studio: [
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-url', kind: 'box', label: 'YouTube URL', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: '1–20 Timestamps', step: 0 },
+              { id: 'u-url', kind: 'box', label: 'Ссылка YouTube', step: 0 },
+              { id: 'u-cfg', kind: 'pill', label: '1–20 таймкодов', step: 0 },
             ],
           },
           { align: 'bottom', nodes: [] },
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-zip', kind: 'pill', label: 'Download .ZIP', step: 2 },
-              { id: 'u-prev', kind: 'pill', label: 'Preview Clips', step: 2 },
-              { id: 'u-vault', kind: 'box', label: 'Workspace', step: 2 },
+              { id: 'u-zip', kind: 'pill', label: 'Скачать .ZIP', step: 2 },
+              { id: 'u-prev', kind: 'pill', label: 'Просмотр клипов', step: 2 },
+              { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
         ],
@@ -953,16 +953,16 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp Source', step: 1 },
-              { id: 'p-src', kind: 'pill', label: 'Up to 1080p MP4', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Источник yt-dlp', step: 1 },
+              { id: 'p-src', kind: 'pill', label: 'MP4 до 1080p', step: 1 },
             ],
           },
           {
             align: 'top',
             nodes: [
-              { id: 'p-ff', kind: 'box', label: 'FFmpeg Trimmer', step: 1 },
-              { id: 'p-rng', kind: 'pill', label: 'Exact Timecodes', step: 1 },
-              { id: 'p-crop', kind: 'pill', label: 'Ratio Crop', step: 1 },
+              { id: 'p-ff', kind: 'box', label: 'Обрезка FFmpeg', step: 1 },
+              { id: 'p-rng', kind: 'pill', label: 'Точные таймкоды', step: 1 },
+              { id: 'p-crop', kind: 'pill', label: 'Обрезка по соотношению', step: 1 },
             ],
           },
           {
@@ -975,42 +975,42 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Submit' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-src', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
           { from: 'p-ff', to: 'p-rng', route: 'left-branch', style: 'green' },
           { from: 'p-ff', to: 'p-crop', route: 'left-branch', style: 'green' },
           { from: 'p-ff', to: 'p-out', route: 'h', style: 'green' },
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
-          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Ready' } },
+          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-prev', route: 'right-up', style: 'green' },
           { from: 'u-vault', to: 'u-zip', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
             tag: 'Studio',
-            title: 'Input Link & Exact Timestamp Ranges',
-            detail: 'Select Video Trimmer mode when you already know the exact timestamps to extract: uses zero AI quota and requires no API keys.',
+            title: 'Ввод ссылки и точных диапазонов',
+            detail: 'Выбирайте режим «Нарезка видео», когда таймкоды известны точно: нулевой расход ИИ-квоты и без ключей.',
             points: [
-              '<strong>Multi-Segment Queue:</strong> Add between 1 and 20 start/end timestamp ranges in a single job.',
-              '<strong>Aspect Ratio Framing:</strong> Pick Original, 9:16, 3:4, or 1:1 crop to apply uniformly across every trimmed cut.',
+              '<strong>Очередь из нескольких фрагментов:</strong> добавьте от 1 до 20 диапазонов начала и конца в одну задачу.',
+              '<strong>Кадрирование по соотношению:</strong> выберите «Оригинал», 9:16, 3:4 или 1:1 — обрезка применится одинаково ко всем фрагментам.',
             ],
           },
           {
             tag: 'yt-dlp + FFmpeg',
-            title: 'Download Source Once & Cut Every Segment',
-            detail: 'Luna downloads the source video up to 1080p locally once, then runs FFmpeg sequentially over your timestamp list for frame-accurate cuts.',
+            title: 'Однократная загрузка источника и нарезка всех фрагментов',
+            detail: 'Klypix один раз скачивает исходное видео до 1080p локально, затем последовательно прогоняет список таймкодов через FFmpeg для покадровой точности.',
             points: [
-              '<strong>Precise Seeking:</strong> Trims each start-to-end range cleanly with synchronized audio and video.',
-              '<strong>Optional Reframing:</strong> Applies the requested aspect ratio filter on each output segment during rendering.',
+              '<strong>Точная перемотка:</strong> чисто вырезает каждый диапазон от начала до конца с синхронными звуком и видео.',
+              '<strong>Необязательное перекадрирование:</strong> применяет выбранный фильтр соотношения сторон к каждому фрагменту при рендере.',
             ],
           },
           {
             tag: 'Storage + UI',
-            title: 'Save Trimmed Clips to 02-YouTube-Full & .ZIP',
-            detail: 'All generated segments from the batch are stored together and bundled for easy delivery.',
+            title: 'Сохранение нарезанных клипов в 02-YouTube-Full и .ZIP',
+            detail: 'Все фрагменты пакета сохраняются вместе и упаковываются для удобной выдачи.',
             points: [
-              '<strong>Destination & Batch Export:</strong> Writes numbered clips + meta.json into 02-YouTube-Full\\{Workspace} under a dedicated Video Trimmer workspace, with inline preview and a single .ZIP archive for all segments.',
+              '<strong>Результат и пакетный экспорт:</strong> нумерованные клипы и meta.json записываются в 02-YouTube-Full\\{Имя_медиатеки} как отдельная медиатека «Нарезка видео», с встроенным превью и одним .ZIP-архивом для всех фрагментов.',
             ],
           },
         ],
@@ -1023,23 +1023,23 @@ const GUIDE_WORKFLOWS = {
     summaryId: 'wfInstagramSummary',
     modes: {
       reels: {
-        summary: 'Direct Instagram Reels video download at full available quality. No API key needed.',
-        phases: ['1. Input', '2. Fetch Reel', '3. Output'],
+        summary: 'Прямое скачивание видео Instagram Reels в доступном качестве. API-ключ не нужен.',
+        phases: ['1. Ссылка', '2. Загрузка Reels', '3. Результат'],
         studio: [
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-url', kind: 'box', label: 'Reels URL', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: 'Start Download', step: 0 },
+              { id: 'u-url', kind: 'box', label: 'Ссылка Reels', step: 0 },
+              { id: 'u-cfg', kind: 'pill', label: 'Начать загрузку', step: 0 },
             ],
           },
           { align: 'bottom', nodes: [] },
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-studio', kind: 'pill', label: 'Full Video Studio', step: 2 },
-              { id: 'u-prev', kind: 'pill', label: 'Preview & Folder', step: 2 },
-              { id: 'u-vault', kind: 'box', label: 'Workspace', step: 2 },
+              { id: 'u-studio', kind: 'pill', label: 'Студия полного видео', step: 2 },
+              { id: 'u-prev', kind: 'pill', label: 'Просмотр и папка', step: 2 },
+              { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
         ],
@@ -1047,15 +1047,15 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-val', kind: 'box', label: 'URL Validator', step: 0 },
-              { id: 'p-sec', kind: 'pill', label: 'HTTPS Public Check', step: 0 },
+              { id: 'p-val', kind: 'box', label: 'Проверка URL', step: 0 },
+              { id: 'p-sec', kind: 'pill', label: 'Проверка HTTPS и хоста', step: 0 },
             ],
           },
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp Reels', step: 1 },
-              { id: 'p-mp4', kind: 'pill', label: 'Full Quality MP4', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Reels через yt-dlp', step: 1 },
+              { id: 'p-mp4', kind: 'pill', label: 'MP4 в полном качестве', step: 1 },
             ],
           },
           {
@@ -1068,45 +1068,45 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Submit' } },
+          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-val', to: 'p-sec', route: 'left-branch', style: 'green' },
           { from: 'p-val', to: 'p-dlp', route: 'h', style: 'green' },
           { from: 'p-dlp', to: 'p-mp4', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-out', route: 'h', style: 'green' },
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
-          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Ready' } },
+          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-prev', route: 'right-up', style: 'green' },
           { from: 'u-vault', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
-            tag: 'Studio + Guard',
-            title: 'Input & Validate Instagram Reels URL',
-            detail: 'Paste any public Instagram Reels link in Studio. No AI API key is needed to download Reels.',
+            tag: 'Студия + защита',
+            title: 'Ввод и проверка ссылки Instagram Reels',
+            detail: 'Вставьте любую публичную ссылку Instagram Reels в Студии. Для скачивания Reels API-ключ ИИ не нужен.',
             points: [
-              '<strong>Host & Safety Validation:</strong> Verifies HTTPS scheme and valid public Instagram hostnames before queuing the request.',
-              '<strong>Instant Feedback:</strong> Rejects malformed or private/local host targets upfront with a clear alert modal.',
+              '<strong>Проверка хоста и безопасности:</strong> проверяет схему HTTPS и допустимые публичные домены Instagram до постановки задачи в очередь.',
+              '<strong>Мгновенная реакция:</strong> сразу отклоняет некорректные, приватные или локальные адреса с понятным окном предупреждения.',
             ],
           },
           {
             tag: 'yt-dlp',
-            title: 'Fetch Full-Quality Reels MP4 Stream',
-            detail: 'Luna hands the validated URL to yt-dlp to pull the highest-quality MP4 video + audio stream available for that Reel.',
+            title: 'Загрузка MP4 Reels в полном качестве',
+            detail: 'Klypix передаёт проверенную ссылку в yt-dlp, чтобы получить лучший доступный MP4-поток видео и аудио этого Reels.',
             points: [
-              '<strong>Cookie Fallback Ready:</strong> If Instagram rate-limits or requests authentication on a session, cookies uploaded in Settings are used automatically.',
+              '<strong>Запасной вариант с cookies:</strong> если Instagram ограничивает частоту запросов или требует авторизацию, используются cookies, загруженные в настройках.',
             ],
           },
           {
-            tag: 'Storage + Studio',
-            title: 'Save to 03-Instagram-Reels & Edit in Studio',
-            detail: 'Completed Reels are isolated under dedicated Instagram Reels workspaces so they never mix with YouTube or TikTok downloads.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в 03-Instagram-Reels и монтаж в Студии',
+            detail: 'Загруженные Reels изолированы в отдельных медиатеках Instagram и никогда не смешиваются с загрузками YouTube или TikTok.',
             points: [
-              '<strong>Destination & Editing:</strong> Writes the MP4 alongside meta.json into 03-Instagram-Reels\\{Workspace} with immediate Workspace preview, Open Folder, and direct entry into Full Video Studio.',
+              '<strong>Где лежит результат:</strong> MP4 и meta.json записываются в 03-Instagram-Reels\\{Имя_медиатеки} — с мгновенным превью в медиатеке, открытием папки и прямым входом в Студию полного видео.',
             ],
           },
         ],
       },
-      mp3: createSocialMp3Workflow('Instagram Reels', 'Reels URL'),
+      mp3: createSocialMp3Workflow('Instagram Reels', 'Ссылка Reels'),
     },
   },
   tiktok: {
@@ -1115,23 +1115,23 @@ const GUIDE_WORKFLOWS = {
     summaryId: 'wfTiktokSummary',
     modes: {
       video: {
-        summary: 'Clean TikTok MP4 download without watermark. No API key needed.',
-        phases: ['1. Input', '2. Clean Fetch', '3. Output'],
+        summary: 'Чистая загрузка MP4 из TikTok без водяного знака. API-ключ не нужен.',
+        phases: ['1. Ссылка', '2. Чистая загрузка', '3. Результат'],
         studio: [
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-url', kind: 'box', label: 'TikTok URL', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: 'oEmbed Preview', step: 0 },
+              { id: 'u-url', kind: 'box', label: 'Ссылка TikTok', step: 0 },
+              { id: 'u-cfg', kind: 'pill', label: 'Предпросмотр oEmbed', step: 0 },
             ],
           },
           { align: 'bottom', nodes: [] },
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-studio', kind: 'pill', label: 'Full Video Studio', step: 2 },
-              { id: 'u-prev', kind: 'pill', label: 'Preview & Folder', step: 2 },
-              { id: 'u-vault', kind: 'box', label: 'Workspace', step: 2 },
+              { id: 'u-studio', kind: 'pill', label: 'Студия полного видео', step: 2 },
+              { id: 'u-prev', kind: 'pill', label: 'Просмотр и папка', step: 2 },
+              { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
         ],
@@ -1139,15 +1139,15 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-val', kind: 'box', label: 'URL Validator', step: 0 },
-              { id: 'p-sec', kind: 'pill', label: 'Host & Link Check', step: 0 },
+              { id: 'p-val', kind: 'box', label: 'Проверка URL', step: 0 },
+              { id: 'p-sec', kind: 'pill', label: 'Проверка хоста и ссылки', step: 0 },
             ],
           },
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp Clean', step: 1 },
-              { id: 'p-mp4', kind: 'pill', label: 'No Watermark MP4', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Чистый yt-dlp', step: 1 },
+              { id: 'p-mp4', kind: 'pill', label: 'MP4 без водяного знака', step: 1 },
             ],
           },
           {
@@ -1160,44 +1160,44 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Submit' } },
+          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-val', to: 'p-sec', route: 'left-branch', style: 'green' },
           { from: 'p-val', to: 'p-dlp', route: 'h', style: 'green' },
           { from: 'p-dlp', to: 'p-mp4', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-out', route: 'h', style: 'green' },
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
-          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Ready' } },
+          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-prev', route: 'right-up', style: 'green' },
           { from: 'u-vault', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
-            tag: 'Studio + Guard',
-            title: 'Input Link, Validate & Preview Metadata',
-            detail: 'Paste a full or shortened TikTok video link in Studio. No AI API key is needed.',
+            tag: 'Студия + защита',
+            title: 'Ввод ссылки, проверка и предпросмотр метаданных',
+            detail: 'Вставьте полную или сокращённую ссылку на видео TikTok в Студии. API-ключ ИИ не нужен.',
             points: [
-              '<strong>Preview & Safety Check:</strong> Fetches video title, author, and thumbnail via TikTok oEmbed (with yt-dlp fallback) while enforcing public HTTPS URL validation.',
+              '<strong>Предпросмотр и проверка безопасности:</strong> получает название, автора и обложку через oEmbed TikTok (с фолбэком на yt-dlp), проверяя публичность HTTPS-ссылки.',
             ],
           },
           {
             tag: 'yt-dlp',
-            title: 'Download Clean Watermark-Free MP4',
-            detail: 'Luna extracts the source video stream directly via yt-dlp without TikTok overlay watermarks.',
+            title: 'Загрузка чистого MP4 без водяного знака',
+            detail: 'Klypix напрямую извлекает исходный видеопоток через yt-dlp, без наложенного водяного знака TikTok.',
             points: [
-              '<strong>Original Fidelity:</strong> Preserves source vertical resolution and audio sync directly inside a clean MP4 container.',
+              '<strong>Исходное качество:</strong> сохраняет вертикальное разрешение источника и синхронизацию звука в чистом контейнере MP4.',
             ],
           },
           {
-            tag: 'Storage + Studio',
-            title: 'Save to 04-TikTok-Clean & Edit in Studio',
-            detail: 'Finished downloads are isolated inside dedicated TikTok video workspaces and ready for immediate editing.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в 04-TikTok-Clean и монтаж в Студии',
+            detail: 'Загруженные файлы изолированы в отдельных медиатеках TikTok и сразу готовы к монтажу.',
             points: [
-              '<strong>Destination & Editing:</strong> Saves the clean MP4 and meta.json inside 04-TikTok-Clean\\{Workspace} so you can preview, open the folder, or edit directly in Full Video Studio.',
+              '<strong>Где лежит результат:</strong> чистый MP4 и meta.json сохраняются в 04-TikTok-Clean\\{Имя_медиатеки} — можно смотреть, открывать папку или монтировать прямо в Студии полного видео.',
             ],
           },
         ],
       },
-      mp3: createSocialMp3Workflow('TikTok', 'TikTok URL'),
+      mp3: createSocialMp3Workflow('TikTok', 'Ссылка TikTok'),
     },
   },
 };
@@ -1437,14 +1437,14 @@ function renderGuideWorkflow(platform) {
       <div class="sl-head-row">${headsHtml}</div>
       <div class="sl-lane">
         <div class="sl-lane-grid">
-          <div class="sl-lane-rail">Studio</div>
+          <div class="sl-lane-rail">Студия</div>
           ${studioHtml}
         </div>
       </div>
       <div class="sl-lane-gap"></div>
       <div class="sl-lane">
         <div class="sl-lane-grid">
-          <div class="sl-lane-rail">Pipeline</div>
+          <div class="sl-lane-rail">Конвейер</div>
           ${pipeHtml}
         </div>
       </div>

@@ -453,15 +453,15 @@ class TestV310WorkflowAndFreeFastMode(unittest.TestCase):
         # Workflow Option A steps, 0-100% step progress, & stall guards exist in app.js
         for token in (
             "buildAiClipTaskSteps",
-            "Download Clip Sections",
-            "Moment Analysis",
+            "Скачивание фрагментов клипов",
+            "Анализ моментов",
             "resolveAiStepProgressPct",
             "syncAiTaskLayout",
             "toggleFreeFastMode",
-            "Turn off Free & Fast Mode?",
+            "Выключить режим Free & Fast?",
             "consecutivePollErrors",
             "AbortController",
-            "Connection lost",
+            "Соединение потеряно",
             "_stallHint",
         ):
             self.assertIn(token, js)
@@ -493,7 +493,20 @@ class TestV310WorkflowAndFreeFastMode(unittest.TestCase):
             "updated_at": time.time() - 5.0,
         }
         try:
-            payload = asyncio.run(luna_app.api_status("_test_status_job"))
+            # api_status(job_id, request) resolves the owner via the session cookie;
+            # a stub request with no cookie keeps the job invisible -> pass the owner id.
+            class _StubRequest:
+                class state:
+                    klypix_user = None
+
+                def __init__(self, user):
+                    self.state = type("S", (), {"klypix_user": user})()
+
+            luna_app.jobs["_test_status_job"]["user_id"] = 1
+            with __import__("unittest").mock.patch.object(
+                luna_app, "_session_user", lambda request: type("U", (), {"id": 1})()
+            ):
+                payload = asyncio.run(luna_app.api_status("_test_status_job", _StubRequest(None)))
             self.assertEqual(payload["step_progress"], 50.0)
             self.assertGreaterEqual(payload["idle_sec"], 4.0)
         finally:
@@ -512,11 +525,11 @@ class TestV310WorkflowAndFreeFastMode(unittest.TestCase):
 
         for expected in (
             'id="whatsNewModal"',
-            "New Feature: Free &amp; Fast Mode",
+            "Новая функция: режим Free &amp; Fast",
             'id="whatsNewDemoVideo"',
             "free-fast-demo.mp4",
-            "Got it",
-            "Open Settings",
+            "Понятно",
+            "Откройте Настройки",
         ):
             self.assertIn(expected, html)
 

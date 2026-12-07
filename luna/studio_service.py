@@ -42,11 +42,8 @@ ALLOWED_CROP_RATIOS = {"original", "16:9", "9:16", "1:1", "3:4"}
 ALLOWED_COLOR_PRESETS = {"natural", "warm", "crisp", "bw", "cinematic", "vivid", "custom"}
 ALLOWED_CURVE_PRESETS = {"none", "dip", "pulse", "fast_in", "custom"}
 TRANSLATE_TARGET_LANGUAGES = {
-    "id": "Indonesian (Bahasa Indonesia)",
+    "ru": "Russian",
     "en": "English",
-    "ms": "Malay (Bahasa Melayu)",
-    "ja": "Japanese",
-    "ko": "Korean",
 }
 STUDIO_SUB_PRESETS: Dict[str, Dict[str, Any]] = {
     "selene": {

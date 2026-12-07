@@ -193,7 +193,7 @@ class TestHybridAndZeroApiHighlights(unittest.TestCase):
             duration=72.0,
             num_clips=1,
             compile_mode=True,
-            clip_language="id",
+            clip_language="ru",
         )
         self.assertEqual(len(res), 1)
         self.assertTrue(res[0].get("segments"))
@@ -402,7 +402,7 @@ class TestStudioKaraokePreviewTranslateBatch(unittest.TestCase):
                 self.assertTrue(jpg.startswith(b"\xff\xd8"))
 
                 with patch.dict(os.environ, {"LLM_PROVIDER": "local"}, clear=False):
-                    local_res, local_err = studio_service.translate_studio_cues("p_test", "clip_1", "id", cues)
+                    local_res, local_err = studio_service.translate_studio_cues("p_test", "clip_1", "ru", cues)
                 self.assertIsNone(local_res)
                 self.assertIn("AI provider", local_err or "")
 
@@ -414,7 +414,7 @@ class TestStudioKaraokePreviewTranslateBatch(unittest.TestCase):
                     ),
                 ):
                     tr_data, tr_err = studio_service.translate_studio_cues(
-                        "p_test", "clip_1", "id", [{**cues[0], "splitTime": 1.8}]
+                        "p_test", "clip_1", "ru", [{**cues[0], "splitTime": 1.8}]
                     )
                 self.assertIsNone(tr_err)
                 self.assertEqual(tr_data["cues"][0]["start"], 0.4)
@@ -480,9 +480,9 @@ class TestApiRoutesAndAntislopContracts(unittest.TestCase):
         with patch.object(
             studio_service,
             "translate_studio_cues",
-            return_value=({"cues": [{"start": 0.0, "end": 2.0, "text": "Halo"}], "words": [], "target_lang": "id"}, None),
+            return_value=({"cues": [{"start": 0.0, "end": 2.0, "text": "Halo"}], "words": [], "target_lang": "ru"}, None),
         ):
-            res_tr = client.post("/api/studio/proj1/translate/c1", json={"targetLang": "id", "cues": [{"start": 0.0, "end": 2.0, "text": "Hello"}]})
+            res_tr = client.post("/api/studio/proj1/translate/c1", json={"targetLang": "ru", "cues": [{"start": 0.0, "end": 2.0, "text": "Hello"}]})
             self.assertEqual(res_tr.status_code, 200)
             self.assertEqual(res_tr.json()["cues"][0]["text"], "Halo")
 
@@ -938,7 +938,7 @@ class TestApiRoutesAndAntislopContracts(unittest.TestCase):
             num_clips=4,
             heatmap=None,
             media_path=None,
-            clip_language="id",
+            clip_language="ru",
             reactions=rx,
         )
         self.assertEqual(len(picks), 4)
@@ -955,7 +955,7 @@ class TestApiRoutesAndAntislopContracts(unittest.TestCase):
             duration=3600.0,
             num_clips=2,
             focus_prompt="marahan",
-            clip_language="id",
+            clip_language="ru",
             reactions=rx,
         )
         self.assertTrue(1750.0 <= focused[0]["start_time"] <= 1830.0)

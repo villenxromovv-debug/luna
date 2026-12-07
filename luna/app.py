@@ -5710,7 +5710,7 @@ async def api_studio_translate_cues(project_id: str, clip_id: str, request: Requ
         payload = {}
     if not isinstance(payload, dict):
         payload = {}
-    target_lang = str(payload.get("targetLang") or payload.get("target_lang") or "id").strip().lower()
+    target_lang = str(payload.get("targetLang") or payload.get("target_lang") or "ru").strip().lower()
     cues = payload.get("cues") if isinstance(payload.get("cues"), list) else []
     res_data, err = await asyncio.to_thread(
         studio_service.translate_studio_cues, project_id, clip_id, target_lang, cues

@@ -6,7 +6,7 @@ var currentActiveProjectId = null;
 var vaultItems = [];
 var vaultProjects = [];
 var nextWorkspaceIndex = 1;
-var vaultStats = { storage_root: 'D:\\Luna-Media', total_files: 0, total_bytes: 0, total_mb: 0, total_gb: 0 };
+var vaultStats = { storage_root: 'D:\\Klypix-Media', total_files: 0, total_bytes: 0, total_mb: 0, total_gb: 0 };
 var currentVaultFilter = 'all';
 var currentVaultModeFilter = 'all';
 var currentVaultSort = 'newest';
@@ -58,7 +58,7 @@ function _createHeroTabState() {
     previewBulletHidden: true,
     previewDuration: '',
     previewDurationHidden: true,
-    previewTitle: 'Video Title',
+    previewTitle: 'Название видео',
     youtubeShortLocked: false,
     selectedQuality: '1080',
     latestVideoTitle: { url: '', title: '' },
@@ -77,7 +77,7 @@ function _createHeroTabState() {
     resultsVisible: false,
     completionBannerVisible: false,
     cancelVisible: false,
-    cancelLabel: 'Cancel',
+    cancelLabel: 'Отмена',
     pollInterval: null,
   };
 }
@@ -188,7 +188,7 @@ function renderTrimSegments() {
       row.innerHTML = `
         <!-- Start Pill -->
         <div class="pill-control !py-0 !px-2.5 flex items-center gap-1 cursor-text flex-shrink-0" onclick="this.querySelector('input')?.focus()">
-          <span class="text-zinc-400 text-[11px] select-none pointer-events-none">Start:</span>
+          <span class="text-zinc-400 text-[11px] select-none pointer-events-none">Начало:</span>
           <input type="text" maxlength="8" value="${escapeHtml(seg.start_time || '00:00')}"
             class="trim-input-field bg-transparent text-white text-xs font-mono text-center focus:outline-none w-[68px] selection:bg-white/20"
             placeholder="00:00" data-seg-id="${seg.id}" data-field="start_time" />
@@ -196,7 +196,7 @@ function renderTrimSegments() {
 
         <!-- End Pill -->
         <div class="pill-control !py-0 !px-2.5 flex items-center gap-1 cursor-text flex-shrink-0" onclick="this.querySelector('input')?.focus()">
-          <span class="text-zinc-400 text-[11px] select-none pointer-events-none">End:</span>
+          <span class="text-zinc-400 text-[11px] select-none pointer-events-none">Конец:</span>
           <input type="text" maxlength="8" value="${escapeHtml(seg.end_time || '00:30')}"
             class="trim-input-field bg-transparent text-white text-xs font-mono text-center focus:outline-none w-[68px] selection:bg-white/20"
             placeholder="00:30" data-seg-id="${seg.id}" data-field="end_time" />
@@ -205,7 +205,7 @@ function renderTrimSegments() {
         <!-- Delete Button -->
         <button type="button" onclick="removeTrimSegment('${seg.id}')"
           class="pill-control !w-7 !h-7 !p-0 flex items-center justify-center text-zinc-500 hover:text-red-400 hover:bg-white/[0.08] transition-colors flex-shrink-0"
-          aria-label="Delete this clip">
+          aria-label="Удалить фрагмент">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
         </button>
       `;
@@ -259,7 +259,7 @@ window.addEventListener('resize', alignExtraTrimSegments);
 
 function addTrimSegmentUI() {
   if (trimSegments.length >= 20) {
-    showToast('Maximum 20 clip segments reached.', true);
+    showToast('Достигнут максимум в 20 фрагментов.', true);
     return;
   }
   // Sync row 0 from DOM first
@@ -543,7 +543,7 @@ function toggleTrimRatioDropdown(e) {
 
 function selectTrimRatioFromMenu(r, label) {
   const nextRatio = isYoutubeShortLocked ? 'original' : r;
-  const nextLabel = isYoutubeShortLocked ? 'Original' : label;
+  const nextLabel = isYoutubeShortLocked ? 'Исходное' : label;
   selectedTrimRatio = nextRatio;
   const labelEl = document.getElementById('currentTrimRatioLabel');
   if (labelEl) labelEl.innerText = nextLabel;
@@ -556,8 +556,8 @@ function selectTrimRatioFromMenu(r, label) {
   closeDropdownSmoothly('trimRatioMenu', 'trimRatioChevron', 'trimRatioDropdownBtn', 80);
   requestAnimationFrame(alignExtraTrimSegments);
 }
-var currentLang = 'id';
-var defaultClipLanguage = 'id';
+var currentLang = 'ru';
+var defaultClipLanguage = 'ru';
 
 var activeJobId = null;
 var pollInterval = null;
@@ -568,17 +568,17 @@ if (window.lucide && typeof window.lucide.createIcons === 'function') {
 
 const SUB_FEATURES = {
   youtube: [
-    { id: 'type_yt_video', label: 'Full HD Video', desc: '1080p / 720p MP4', icon: 'film', btnText: 'Download', drawer: 'quality' },
-    { id: 'type_yt_mp3', label: 'Audio MP3', desc: '320kbps High Quality', icon: 'music', btnText: 'Download', drawer: null },
-    { id: 'type_yt_clip', label: 'Video Trimmer', desc: 'Manually trim video duration', icon: 'scissors', btnText: 'Download', drawer: 'trimmer' }
+    { id: 'type_yt_video', label: 'Видео Full HD', desc: '1080p / 720p MP4', icon: 'film', btnText: 'Скачать', drawer: 'quality' },
+    { id: 'type_yt_mp3', label: 'Аудио MP3', desc: '320 кбит/с, высокое качество', icon: 'music', btnText: 'Скачать', drawer: null },
+    { id: 'type_yt_clip', label: 'Нарезка видео', desc: 'Ручная нарезка по времени', icon: 'scissors', btnText: 'Скачать', drawer: 'trimmer' }
   ],
   instagram: [
-    { id: 'type_ig_reels', label: 'Video MP4', desc: 'HD Video MP4', icon: 'film', btnText: 'Download', drawer: null },
-    { id: 'type_ig_mp3', label: 'Audio MP3', desc: 'Reels song / soundtrack', icon: 'music', btnText: 'Download', drawer: null }
+    { id: 'type_ig_reels', label: 'Видео MP4', desc: 'HD-видео MP4', icon: 'film', btnText: 'Скачать', drawer: null },
+    { id: 'type_ig_mp3', label: 'Аудио MP3', desc: 'Песня / саундтрек Reels', icon: 'music', btnText: 'Скачать', drawer: null }
   ],
   tiktok: [
-    { id: 'type_tt_video', label: 'Video MP4', desc: 'HD Video MP4', icon: 'film', btnText: 'Download', drawer: null },
-    { id: 'type_tt_mp3', label: 'Audio MP3', desc: 'TikTok song / soundtrack', icon: 'music', btnText: 'Download', drawer: null }
+    { id: 'type_tt_video', label: 'Видео MP4', desc: 'HD-видео MP4', icon: 'film', btnText: 'Скачать', drawer: null },
+    { id: 'type_tt_mp3', label: 'Аудио MP3', desc: 'Песня / саундтрек TikTok', icon: 'music', btnText: 'Скачать', drawer: null }
   ]
 };
 
@@ -688,15 +688,15 @@ async function selectNavLayout(layout) {
   if (prev !== next) {
     const statusEl = document.getElementById('navLayoutSaveStatus');
     if (statusEl) {
-      statusEl.textContent = 'Saved';
+      statusEl.textContent = 'Сохранено';
       statusEl.className = 'text-[11px] text-emerald-400 font-sans';
       clearTimeout(__navLayoutStatusTimer);
       __navLayoutStatusTimer = setTimeout(() => {
-        statusEl.textContent = 'Auto-saves on click';
+        statusEl.textContent = 'Сохраняется по клику';
         statusEl.className = 'text-[11px] text-zinc-500 font-sans';
       }, 1800);
     }
-    showToast(`Navigation layout set to ${next === 'side' ? 'Side' : 'Top'}`);
+    showToast(`Раскладка навигации: ${next === 'side' ? 'сбоку' : 'сверху'}`);
   }
 }
 
@@ -710,7 +710,7 @@ function openLunaSidebar() {
   if (scrim) scrim.classList.add('is-open');
   if (brandBtn) {
     brandBtn.setAttribute('aria-expanded', 'true');
-    brandBtn.setAttribute('aria-label', 'Luna Studio');
+    brandBtn.setAttribute('aria-label', 'Студия Klypix');
   }
   if (spaceTip) spaceTip.classList.remove('is-visible');
   renderSidebarWorkspaces();
@@ -725,7 +725,7 @@ function closeLunaSidebar() {
   if (scrim) scrim.classList.remove('is-open');
   if (brandBtn) {
     brandBtn.setAttribute('aria-expanded', 'false');
-    brandBtn.setAttribute('aria-label', 'Open sidebar');
+    brandBtn.setAttribute('aria-label', 'Открыть боковую панель');
   }
   if (spaceTip) spaceTip.classList.remove('is-visible');
 }
@@ -778,8 +778,8 @@ function renderUiThemeSidebarUI() {
   const lightBtn = document.getElementById('sbThemeLightBtn');
   const bgNotice = document.getElementById('studioBgLightNotice');
 
-  if (row) row.setAttribute('data-tooltip', isLight ? 'Theme: Light' : 'Theme: Dark');
-  if (iconBtn) iconBtn.setAttribute('aria-label', isLight ? 'Switch to Dark mode' : 'Switch to Light mode');
+  if (row) row.setAttribute('data-tooltip', isLight ? 'Тема: светлая' : 'Тема: тёмная');
+  if (iconBtn) iconBtn.setAttribute('aria-label', isLight ? 'Переключить на тёмную тему' : 'Переключить на светлую тему');
   if (darkBtn) {
     darkBtn.classList.toggle('is-active', !isLight);
     darkBtn.setAttribute('aria-pressed', !isLight ? 'true' : 'false');
@@ -795,7 +795,17 @@ function renderUiThemeSidebarUI() {
 
 function applyUiTheme(theme) {
   const next = theme === 'light' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
+  const root = document.documentElement;
+  if (root.getAttribute('data-theme') !== next) {
+    // cross-fade colors while switching between Dark and Light
+    root.classList.add('theme-anim');
+    clearTimeout(applyUiTheme._animTimer);
+    applyUiTheme._animTimer = setTimeout(() => {
+      root.classList.remove('theme-anim');
+      applyUiTheme._animTimer = null;
+    }, 520);
+  }
+  root.setAttribute('data-theme', next);
   try {
     window.localStorage.setItem(LUNA_UI_THEME_STORAGE_KEY, next);
   } catch (_) {}
@@ -832,7 +842,7 @@ async function handleLunaThemePreviewClick(mode) {
     __uiThemeSaving = false;
   }
   if (prev !== target) {
-    showToast(`Theme set to ${target === 'light' ? 'Light' : 'Dark'}`);
+    showToast(`Theme set to ${target === 'light' ? 'Светлая' : 'Тёмная'}`);
   }
 }
 
@@ -860,7 +870,7 @@ function syncLunaSidebarNavState() {
 function getSidebarProjectBadgeLabel(proj) {
   const bucket = typeof getProjectWorkspaceBucket === 'function' ? getProjectWorkspaceBucket(proj) : '';
   const map = {
-    ai_clip: 'AI Clips',
+    ai_clip: 'ИИ-клипы',
     audio_mp3: 'Audio MP3',
     yt_trim: 'Trimmer',
     ig_reels: 'Reels',
@@ -900,7 +910,7 @@ function renderSidebarWorkspaces() {
   if (projects.length === 0) {
     if (__lastSidebarWsSignature === 'EMPTY' && listEl.children.length > 0) return;
     __lastSidebarWsSignature = 'EMPTY';
-    listEl.innerHTML = '<div class="luna-sb-ws-empty">No workspaces yet</div>';
+    listEl.innerHTML = '<div class="luna-sb-ws-empty">Медиатек пока нет</div>';
     return;
   }
 
@@ -1002,7 +1012,7 @@ function saveHeroTabState(tabKey) {
     st.previewBulletHidden = previewBullet ? previewBullet.classList.contains('hidden') : true;
     st.previewDuration = previewDuration ? previewDuration.innerText : '';
     st.previewDurationHidden = previewDuration ? previewDuration.classList.contains('hidden') : true;
-    st.previewTitle = previewTitle ? previewTitle.innerText : 'Video Title';
+    st.previewTitle = previewTitle ? previewTitle.innerText : 'Название видео';
   }
   st.progressVisible = Boolean(progressStateCard && !progressStateCard.classList.contains('hidden'));
   st.resultsVisible = Boolean(resultsShowcase && !resultsShowcase.classList.contains('hidden'));
@@ -1010,7 +1020,7 @@ function saveHeroTabState(tabKey) {
   st.completionBannerVisible = Boolean(compBanner && !compBanner.classList.contains('hidden'));
   const cancelBtn = document.getElementById('btnCancelJob');
   st.cancelVisible = Boolean(cancelBtn && !cancelBtn.classList.contains('hidden'));
-  st.cancelLabel = cancelBtn?.querySelector('span')?.textContent || 'Cancel';
+  st.cancelLabel = cancelBtn?.querySelector('span')?.textContent || 'Отмена';
   st.taskStartTimestamps = { ...taskStartTimestamps };
   st.taskDurations = { ...taskDurations };
   st.highestProgress = highestJobProgress;
@@ -1067,7 +1077,7 @@ function restoreHeroTabState(tabKey) {
       previewDuration.innerText = st.previewDuration || '';
       previewDuration.classList.toggle('hidden', st.previewDurationHidden);
     }
-    if (previewTitle) previewTitle.innerText = st.previewTitle || 'Video Title';
+    if (previewTitle) previewTitle.innerText = st.previewTitle || 'Название видео';
   }
 
   activeJobId = st.jobId || null;
@@ -1108,7 +1118,7 @@ function restoreHeroTabState(tabKey) {
     } else if (st.jobStatus === 'failed') {
       if (st.jobData) updateProgressUI(st.jobData.stage || 'queued', st.jobData);
       if (compBanner) compBanner.classList.add('hidden');
-      setCancelButtonVisible(true, st.cancelLabel || 'Close');
+      setCancelButtonVisible(true, st.cancelLabel || 'Закрыть');
       currentTaskRows.forEach(r => {
         if (r.status === 'running') {
           r.status = 'failed';
@@ -1122,7 +1132,7 @@ function restoreHeroTabState(tabKey) {
       });
     } else {
       if (compBanner) compBanner.classList.add('hidden');
-      setCancelButtonVisible(st.cancelVisible, st.cancelLabel || 'Cancel');
+      setCancelButtonVisible(st.cancelVisible, st.cancelLabel || 'Отмена');
       updateProgressUI(st.jobData?.stage || 'queued', st.jobData || {});
     }
   } else {
@@ -1148,58 +1158,58 @@ const __lunaSessionHeroGreetings = {};
 const LUNA_HERO_GREETINGS = {
   morning: {
     studio: [
-      'Good morning.',
-      'Morning session.',
-      'What are we saving today?',
-      'Ready when you are.',
+      'Доброе утро.',
+      'Утренняя сессия.',
+      'Что сохраняем сегодня?',
+      'Готово, когда будете готовы.',
     ],
     clipper: [
-      'Good morning.',
-      'Ready to clip?',
-      'Morning cut.',
-      'What should we clip today?',
+      'Доброе утро.',
+      'Готовы нарезать?',
+      'Утренняя нарезка.',
+      'Что нарезаем сегодня?',
     ],
   },
   afternoon: {
     studio: [
-      'Good afternoon.',
-      'What are we grabbing next?',
-      'Back in Studio.',
-      'Ready when you are.',
+      'Добрый день.',
+      'Что скачиваем дальше?',
+      'Снова в Студии.',
+      'Готово, когда будете готовы.',
     ],
     clipper: [
-      'Good afternoon.',
-      'What should we clip today?',
-      'Afternoon edit.',
-      'Turn long into short.',
+      'Добрый день.',
+      'Что нарезаем сегодня?',
+      'Дневной монтаж.',
+      'Длинное — в короткое.',
     ],
   },
   evening: {
     studio: [
-      'Good evening.',
-      'Evening studio.',
-      'Working on something tonight?',
-      'What are we creating?',
+      'Добрый вечер.',
+      'Вечерняя студия.',
+      'Работаем над чем-то вечером?',
+      'Что создаём?',
     ],
     clipper: [
-      'Good evening.',
-      'Ready for vertical cuts?',
-      'Evening clip run.',
-      'What are we clipping tonight?',
+      'Добрый вечер.',
+      'Готовы к вертикальным нарезкам?',
+      'Вечерние клипы.',
+      'Что нарезаем сегодня вечером?',
     ],
   },
   night: {
     studio: [
-      'Good night.',
-      'Up late creating?',
-      'Late-night session.',
-      'Still rolling.',
+      'Доброй ночи.',
+      'Допоздна за творчеством?',
+      'Ночная сессия.',
+      'Продолжаем.',
     ],
     clipper: [
-      'Up late clipping?',
-      'Late-night cut.',
-      'Good night.',
-      'Night shift in Clipper.',
+      'Допоздна за нарезкой?',
+      'Ночная нарезка.',
+      'Доброй ночи.',
+      'Ночная смена в ИИ-клипах.',
     ],
   },
 };
@@ -1218,7 +1228,7 @@ function getRollingHeroGreeting(mode) {
   const slotData = LUNA_HERO_GREETINGS[slot] || LUNA_HERO_GREETINGS.evening;
   const pool = slotData[normalizedMode] || slotData.studio;
   if (!Array.isArray(pool) || pool.length === 0) {
-    return 'Ready when you are.';
+    return 'Готово, когда будете готовы.';
   }
   if (__lunaSessionHeroGreetings[cacheKey]) {
     return __lunaSessionHeroGreetings[cacheKey];
@@ -1316,10 +1326,10 @@ function syncHeroModeUI() {
     closeDropdownSmoothly('platformMenu', 'platformChevron', 'platformDropdownBtn', 0);
     currentPlatform = 'youtube';
     applyPlatformVisuals('youtube');
-    if (mainUrlInput) mainUrlInput.placeholder = 'Paste a YouTube link';
+    if (mainUrlInput) mainUrlInput.placeholder = 'Вставьте ссылку YouTube';
     const action = resolveCurrentAction();
     setMainActionLabel('Generate');
-    updateDrawer({ id: action, label: 'AI Short Clips', btnText: 'Generate', drawer: 'ai-clip' });
+    updateDrawer({ id: action, label: 'ИИ-клипы', btnText: 'Generate', drawer: 'ai-clip' });
     syncFaceDetectLockUI();
   } else {
     populateSubFeatureMenu(currentPlatform);
@@ -1422,7 +1432,7 @@ function extractVideoInfoInstant(url) {
       return {
         platform: isYoutubeShortUrl(url) ? 'YouTube Shorts' : 'YouTube',
         thumbnail: `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`,
-        title: 'Loading video title...'
+        title: 'Загружаем название видео...'
       };
     }
     return null;
@@ -1431,14 +1441,14 @@ function extractVideoInfoInstant(url) {
     return {
       platform: 'TikTok',
       thumbnail: null,
-      title: 'Loading media title...'
+      title: 'Загружаем название...'
     };
   }
   if (host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am' || host.endsWith('.instagr.am')) {
     return {
       platform: 'Instagram',
       thumbnail: null,
-      title: 'Loading Reels title...'
+      title: 'Загружаем название Reels...'
     };
   }
   return null;
@@ -1538,8 +1548,8 @@ mainUrlInput.addEventListener('keydown', (e) => {
 const LUNA_LOCK_ICON_PATHS = '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>';
 
 const YOUTUBE_SHORT_LOCKED_FEATURES = {
-  type_yt_ai_clip: 'AI Short Clips is unavailable for YouTube Shorts',
-  type_yt_clip: 'Video Trimmer is unavailable for YouTube Shorts',
+  type_yt_ai_clip: 'ИИ-клипы недоступны для YouTube Shorts',
+  type_yt_clip: 'Нарезка видео недоступна для YouTube Shorts',
 };
 
 function createLockBadgeElement(wrapperClass, svgClass) {
@@ -1550,7 +1560,7 @@ function createLockBadgeElement(wrapperClass, svgClass) {
   return badge;
 }
 
-function syncRatioControlLock(btnId, chevId, locked, lockTitle = 'YouTube Shorts always use Original ratio') {
+function syncRatioControlLock(btnId, chevId, locked, lockTitle = 'Для YouTube Shorts всегда используется исходное соотношение') {
   const btn = document.getElementById(btnId);
   const chev = document.getElementById(chevId);
   if (btn) {
@@ -1576,8 +1586,8 @@ function syncFaceDetectLockUI() {
   const locked = selectedRatio === '16:9' || selectedRatio === 'original';
   const isVertical916 = selectedRatio === '9:16';
   const lockTitle = selectedRatio === 'original'
-    ? 'Face Track is unavailable for Original ratio'
-    : 'Face Track is unavailable for 16:9 Wide ratio';
+    ? 'Отслеживание лица недоступно для исходного соотношения'
+    : 'Отслеживание лица недоступно для широкого соотношения 16:9';
   syncRatioControlLock(
     'faceDetectDropdownBtn',
     'faceChevron',
@@ -1587,7 +1597,7 @@ function syncFaceDetectLockUI() {
 
   const centerDesc = document.getElementById('fdCenterCropDesc');
   if (centerDesc) {
-    centerDesc.innerText = locked ? 'Full frame (no crop)' : `Static ${selectedRatio} center crop`;
+    centerDesc.innerText = locked ? 'Полный кадр (без обрезки)' : `Статичная обрезка ${selectedRatio} по центру`;
   }
 
   document.querySelectorAll('#faceDetectMenu .fd-menu-item[data-ratio-only="9:16"]').forEach((item) => {
@@ -1597,7 +1607,7 @@ function syncFaceDetectLockUI() {
     const sub = item.querySelector('.fd-item-sub');
     if (sub) {
       if (!sub.dataset.origText) sub.dataset.origText = (sub.textContent || '').trim();
-      sub.textContent = disabled ? '9:16 vertical only' : sub.dataset.origText;
+      sub.textContent = disabled ? 'только 9:16 вертикаль' : sub.dataset.origText;
     }
   });
 
@@ -1605,9 +1615,9 @@ function syncFaceDetectLockUI() {
   if (locked) {
     if (selectedFaceDetect || selectedFramingMode !== 'auto') {
       preferredFramingState = { fd: selectedFaceDetect, framing: selectedFramingMode };
-      selectFramingModeFromMenu(false, 'auto', 'Full Frame');
+      selectFramingModeFromMenu(false, 'auto', 'Полный кадр');
     } else if (labelEl) {
-      labelEl.innerText = 'Full Frame';
+      labelEl.innerText = 'Полный кадр';
     }
     const menu = document.getElementById('faceDetectMenu');
     const btn = document.getElementById('faceDetectDropdownBtn');
@@ -1620,16 +1630,16 @@ function syncFaceDetectLockUI() {
       const canUsePrev = isVertical916 || (prev.framing !== 'dual_face' && prev.framing !== 'gaming');
       if (canUsePrev) {
         const lbl = !prev.fd
-          ? 'Center Crop'
-          : (prev.framing === 'gaming' ? 'Gaming Split' : (prev.framing === 'dual_face' ? 'Dual Split' : 'Face Track'));
+          ? 'Обрезка по центру'
+          : (prev.framing === 'gaming' ? 'Игровой сплит' : (prev.framing === 'dual_face' ? 'Двойной сплит' : 'Слежение за лицом'));
         selectFramingModeFromMenu(prev.fd, prev.framing, lbl);
       } else {
-        selectFramingModeFromMenu(true, 'auto', 'Face Track');
+        selectFramingModeFromMenu(true, 'auto', 'Слежение за лицом');
       }
     } else if (!isVertical916 && (selectedFramingMode === 'dual_face' || selectedFramingMode === 'gaming')) {
-      selectFramingModeFromMenu(true, 'auto', 'Face Track');
-    } else if (!selectedFaceDetect && labelEl && labelEl.innerText === 'Full Frame') {
-      labelEl.innerText = 'Center Crop';
+      selectFramingModeFromMenu(true, 'auto', 'Слежение за лицом');
+    } else if (!selectedFaceDetect && labelEl && labelEl.innerText === 'Полный кадр') {
+      labelEl.innerText = 'Обрезка по центру';
     }
   }
 }
@@ -1663,8 +1673,8 @@ function syncYoutubeShortLockUI() {
   syncSubFeatureShortLockUI();
 
   if (locked) {
-    if (selectedVideoRatio !== 'original') selectVideoRatioFromMenu('original', 'Original');
-    if (selectedTrimRatio !== 'original') selectTrimRatioFromMenu('original', 'Original');
+    if (selectedVideoRatio !== 'original') selectVideoRatioFromMenu('original', 'Исходное');
+    if (selectedTrimRatio !== 'original') selectTrimRatioFromMenu('original', 'Исходное');
     const vMenu = document.getElementById('videoRatioMenu');
     const tMenu = document.getElementById('trimRatioMenu');
     if (vMenu) { vMenu.setAttribute('data-open', 'false'); vMenu.classList.remove('open'); }
@@ -1693,7 +1703,7 @@ function syncYoutubeShortState(url) {
   isYoutubeShortLocked = nextShort;
 
   if (nextShort && currentPlatform === 'youtube' && currentMainTab === 'clipper') {
-    _redirectUrlFromClipperToStudio(url, 'youtube', 'YouTube Shorts use Full HD Video in Studio.');
+    _redirectUrlFromClipperToStudio(url, 'youtube', 'Для YouTube Shorts используется «Видео Full HD» в Студии.');
     isYoutubeShortLocked = true;
     heroTabStates.studio.youtubeShortLocked = true;
   } else if (
@@ -1713,7 +1723,7 @@ function detectUrlPlatform(url) {
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com') || (!host && checkHost.includes('tiktok.com'))) {
     isYoutubeShortLocked = false;
     if (currentMainTab === 'clipper') {
-      _redirectUrlFromClipperToStudio(trimmed, 'tiktok', 'TikTok links open in Studio.');
+      _redirectUrlFromClipperToStudio(trimmed, 'tiktok', 'Ссылки TikTok открываются в Студии.');
       return;
     }
     switchPlatform('tiktok', false);
@@ -1722,7 +1732,7 @@ function detectUrlPlatform(url) {
   if (host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am' || host.endsWith('.instagr.am') || (!host && (checkHost.includes('instagram.com') || checkHost.includes('instagr.am')))) {
     isYoutubeShortLocked = false;
     if (currentMainTab === 'clipper') {
-      _redirectUrlFromClipperToStudio(trimmed, 'instagram', 'Instagram links open in Studio.');
+      _redirectUrlFromClipperToStudio(trimmed, 'instagram', 'Ссылки Instagram открываются в Студии.');
       return;
     }
     switchPlatform('instagram', false);
@@ -1746,7 +1756,7 @@ let lastUnavailableUrl = '';
 function showUnavailablePreview(message, url, notify = true) {
   latestVideoTitle = { url: '', title: '' };
   previewPlatformTag.innerText = 'Unavailable';
-  previewTitle.innerText = 'Link unavailable';
+  previewTitle.innerText = 'Ссылка недоступна';
   previewDuration.innerText = '';
   previewDuration.classList.add('hidden');
   if (previewBullet) previewBullet.classList.add('hidden');
@@ -1772,7 +1782,7 @@ function fetchVideoInfo(url, delay = 150) {
       debounceTimer = setTimeout(() => {
         if (mainUrlInput.value.trim() !== cleanUrl) return;
         showUnavailablePreview(
-          'Invalid URL. Paste a link starting with https:// from YouTube, Instagram, or TikTok.',
+          'Недопустимая ссылка. Вставьте ссылку, начинающуюся с https://, — с YouTube, Instagram или TikTok.',
           cleanUrl,
           false
         );
@@ -1790,7 +1800,7 @@ function fetchVideoInfo(url, delay = 150) {
       debounceTimer = setTimeout(() => {
         if (mainUrlInput.value.trim() !== cleanUrl) return;
         showUnavailablePreview(
-          'Unsupported URL. Only YouTube, Instagram, and TikTok links are supported.',
+          'Неподдерживаемая ссылка. Поддерживаются только ссылки YouTube, Instagram, TikTok и Twitch.',
           cleanUrl,
           true
         );
@@ -1817,7 +1827,7 @@ function fetchVideoInfo(url, delay = 150) {
       if (res.ok) {
         const data = await res.json();
         if (currentMainTab !== reqTab || mainUrlInput.value.trim() !== cleanUrl) return;
-        if (data.title && data.title !== 'Media Item') {
+        if (data.title && data.title !== 'Медиафайл') {
           lastUnavailableUrl = '';
           latestVideoTitle = { url: cleanUrl, title: data.title };
           latestVideoDurationSec = { url: cleanUrl, duration: Number(data.duration || 0) };
@@ -1841,12 +1851,12 @@ function fetchVideoInfo(url, delay = 150) {
           videoInfoCard.classList.remove('hidden');
         } else {
           showUnavailablePreview(
-            data.warning || 'Could not read video details from this link. Check the URL and try again.',
+            data.warning || 'Не удалось прочитать данные видео по ссылке. Проверьте ссылку и попробуйте снова.',
             cleanUrl
           );
         }
       } else {
-        let detailMsg = 'Could not read this link. Make sure it is a supported YouTube, Instagram, or TikTok URL.';
+        let detailMsg = 'Не удалось прочитать ссылку. Убедитесь, что это поддерживаемая ссылка YouTube, Instagram, TikTok или Twitch.';
         try {
           const errData = await res.json();
           if (errData && errData.detail) detailMsg = errData.detail;
@@ -1857,7 +1867,7 @@ function fetchVideoInfo(url, delay = 150) {
       if (e && e.name === 'AbortError') return;
       if (currentMainTab !== reqTab || mainUrlInput.value.trim() !== cleanUrl) return;
       showUnavailablePreview(
-        'Could not read this link. Check the URL, or copy a fresh link from the app.',
+        'Не удалось прочитать ссылку. Проверьте адрес или скопируйте свежую ссылку из приложения.',
         cleanUrl
       );
     } finally {
@@ -2036,9 +2046,9 @@ function switchPlatform(plat, manualSwitch = false) {
   if (subBtn) subBtn.style.cursor = 'pointer';
 
   // Update placeholder
-  if (plat === 'youtube') mainUrlInput.placeholder = 'Paste a YouTube link';
-  else if (plat === 'instagram') mainUrlInput.placeholder = 'Paste link Reels';
-  else if (plat === 'tiktok') mainUrlInput.placeholder = 'Paste link TikTok';
+  if (plat === 'youtube') mainUrlInput.placeholder = 'Вставьте ссылку YouTube';
+  else if (plat === 'instagram') mainUrlInput.placeholder = 'Вставьте ссылку на Reels';
+  else if (plat === 'tiktok') mainUrlInput.placeholder = 'Вставьте ссылку на TikTok';
 }
 
 function populateSubFeatureMenu(plat) {
@@ -2251,8 +2261,8 @@ function selectRatioFromMenu(r, label) {
 
 function setRatio(r) {
   const labels = {
-    '9:16': '9:16 Vertical',
-    '16:9': '16:9 Wide',
+    '9:16': '9:16 вертикальный',
+    '16:9': '16:9 широкий',
     '1:1': '1:1 Square',
     '3:4': '3:4 Portrait'
   };
@@ -2310,13 +2320,13 @@ function applyCustomClipCount(e) {
   const input = document.getElementById('customClipCountInput');
   const raw = input ? parseInt(String(input.value || '').trim(), 10) : NaN;
   if (!Number.isFinite(raw) || raw < 3 || raw > 15) {
-    showToast('Enter a clip count between 3 and 15.', 'error');
+    showToast('Укажите количество клипов от 3 до 15.', 'error');
     if (input) input.focus();
     return;
   }
   const url = (mainUrlInput?.value || '').trim();
   if (raw > 10 && latestVideoDurationSec.url === url && latestVideoDurationSec.duration > 0 && latestVideoDurationSec.duration <= 1800) {
-    showToast('11-15 clips require a video longer than 30 minutes.', 'error');
+    showToast('Для 11–15 клипов нужно видео длиннее 30 минут.', 'error');
   }
   selectClipCountFromMenu(raw, `${raw} Clips`);
 }
@@ -2354,7 +2364,7 @@ function selectFramingModeFromMenu(val, framing, label) {
   }
   selectedFaceDetect = locked ? false : (val === true || val === 'true');
   selectedFramingMode = (locked || !selectedFaceDetect) ? 'auto' : reqFraming;
-  const displayLabel = locked ? 'Full Frame' : (selectedFaceDetect ? label : 'Center Crop');
+  const displayLabel = locked ? 'Полный кадр' : (selectedFaceDetect ? label : 'Обрезка по центру');
   const labelEl = document.getElementById('currentFaceDetectLabel');
   const iconEl = document.getElementById('currentFaceDetectIcon');
   if (labelEl) labelEl.innerText = displayLabel;
@@ -2387,7 +2397,7 @@ function selectFaceDetectFromMenu(val, label) {
 
 function setFaceDetect(val) {
   const isTrue = (val === true || val === 'true');
-  selectFramingModeFromMenu(isTrue, 'auto', isTrue ? 'Face Track' : 'Center Crop');
+  selectFramingModeFromMenu(isTrue, 'auto', isTrue ? 'Слежение за лицом' : 'Обрезка по центру');
 }
 
 let optionInfoPopoverHoverTimer = null;
@@ -2678,7 +2688,7 @@ function updateAiOptionsButtonsUI() {
   syncClipCountLabel();
   const lbl = document.getElementById('aiOptionsBtnLabel');
   if (lbl) {
-    lbl.innerText = 'Options';
+    lbl.innerText = 'Опции';
   }
 }
 
@@ -2686,9 +2696,9 @@ async function toggleAiFlag(flagName) {
   if (flagName === 'fastMode') {
     if (aiFastMode && freeFastModeEnabled) {
       const proceed = await showConfirmModal(
-        'Turn off Free & Fast Mode?',
-        'Turning off Fast Partial will disable Free & Fast Mode. Continue?',
-        'Continue'
+        'Выключить режим Free & Fast?',
+        'Отключение Fast Partial выключит режим Free & Fast. Продолжить?',
+        'Продолжить'
       );
       if (!proceed) return;
       aiFastMode = false;
@@ -2707,7 +2717,7 @@ async function toggleAiFlag(flagName) {
           savedSettingsSnapshot.fast_partial_default = false;
         }
         if (typeof syncSettingsDirtyState === 'function') syncSettingsDirtyState();
-        showToast('Free & Fast Mode turned off');
+        showToast('Режим Free & Fast выключен');
       } catch (e) {
         console.warn('[FreeFastMode] Could not persist toggle off:', e);
       }
@@ -2775,7 +2785,7 @@ function toggleVideoRatioDropdown(e) {
 
 function selectVideoRatioFromMenu(r, label) {
   const nextRatio = isYoutubeShortLocked ? 'original' : r;
-  const nextLabel = isYoutubeShortLocked ? 'Original' : label;
+  const nextLabel = isYoutubeShortLocked ? 'Исходное' : label;
   selectedVideoRatio = nextRatio;
   const labelEl = document.getElementById('currentVideoRatioLabel');
   if (labelEl) labelEl.innerText = nextLabel;
@@ -2823,7 +2833,7 @@ document.addEventListener('click', (e) => {
 });
 
 function setLang(lang) {
-  currentLang = lang || 'id';
+  currentLang = lang || 'ru';
 }
 
 // Initialize Default Platform & Sub-features (preserve #clipper pre-paint UI before hash router runs)
@@ -2832,7 +2842,7 @@ if (document.documentElement.getAttribute('data-init-clipper') === '1') {
 } else {
   switchPlatform('youtube', false);
 }
-setLang('id');
+setLang('ru');
 
 function getEffectiveAnalysisMode() {
   if (typeof freeFastModeEnabled !== 'undefined' && freeFastModeEnabled) return 'local';
@@ -2847,39 +2857,39 @@ function getEffectiveAnalysisMode() {
 function buildAiClipTaskSteps(usePartial, qualityBadge, analysisMode) {
   const isLocal = String(analysisMode || '').toLowerCase() === 'local';
   const analysisBadge = isLocal
-    ? 'Local Engine'
-    : (analysisMode === 'gemini' ? 'Gemini AI' : (analysisMode === 'openai' ? 'OpenAI' : 'AI Scoring'));
+    ? 'Локальный движок'
+    : (analysisMode === 'gemini' ? 'Gemini AI' : (analysisMode === 'openai' ? 'OpenAI' : 'ИИ-отбор'));
   const analysisDetails = isLocal
     ? [
-        { label: 'Offline heatmap, reaction, hook & audio scoring', meta: 'No API Key' },
-        { label: 'Topic boundary & deduplication pass', meta: 'Fast Local' }
+        { label: 'Офлайн-оценка по тепловой карте, реакциям, хукам и аудио', meta: 'Без API-ключа' },
+        { label: 'Границы тем и дедупликация', meta: 'Быстрый локальный' }
       ]
     : [
-        { label: 'Hook, emotion, payoff & standalone scoring', meta: 'Top Moments' },
-        { label: 'Editorial ranking & boundary polish', meta: 'Multi-Stage' }
+        { label: 'Оценка хуков, эмоций, развязок и самостоятельности', meta: 'Лучшие моменты' },
+        { label: 'Редакторский рейтинг и шлифовка границ', meta: 'Многоступенчатый' }
       ];
   const transcriptStep = {
     key: 'transcript',
     label: 'Transcript',
     amount: 'Captions',
     details: [
-      { label: 'Checking YouTube captions & timestamps', meta: 'Captions First' },
-      { label: 'Speech-to-text fallback when unavailable', meta: 'Auto STT' }
+      { label: 'Проверка субтитров YouTube и таймкодов', meta: 'Сначала субтитры' },
+      { label: 'если субтитров нет — распознавание речи', meta: 'Авто STT' }
     ]
   };
   const analysisStep = {
     key: 'virality',
-    label: 'Moment Analysis',
+    label: 'Анализ моментов',
     amount: analysisBadge,
     details: analysisDetails
   };
   const renderStep = {
     key: 'render',
-    label: 'Render Vertical Clips',
+    label: 'Рендерим вертикальные клипы',
     amount: 'H.264',
     details: [
-      { label: 'Hardware encoder when available', meta: 'AMF, MF or x264' },
-      { label: 'Multi-clip MP4 encoding', meta: 'H.264 MP4' }
+      { label: 'Аппаратный кодировщик, если доступен', meta: 'AMF, MF или x264' },
+      { label: 'Кодирование нескольких клипов в MP4', meta: 'H.264 MP4' }
     ]
   };
 
@@ -2887,22 +2897,22 @@ function buildAiClipTaskSteps(usePartial, qualityBadge, analysisMode) {
     return [
       {
         key: 'ingest',
-        label: 'Video Info',
+        label: 'Информация о видео',
         amount: 'Metadata',
         details: [
-          { label: 'Reading YouTube metadata & chapters', meta: 'Fast Probe' },
-          { label: 'Extracting Most Replayed heatmap cues', meta: 'Signal Scan' }
+          { label: 'Чтение метаданных и глав YouTube', meta: 'Быстрый проб' },
+          { label: 'Извлечение отметок Most Replayed', meta: 'Сканирование сигналов' }
         ]
       },
       transcriptStep,
       analysisStep,
       {
         key: 'sections',
-        label: 'Download Clip Sections',
+        label: 'Скачивание фрагментов клипов',
         amount: qualityBadge || '1080p',
         details: [
-          { label: 'Fetching only selected highlight time ranges', meta: 'Fast Partial' },
-          { label: 'Direct stream muxing before crop', meta: 'Fast Fetch' }
+          { label: 'Загрузка только выбранных диапазонов моментов', meta: 'Fast Partial' },
+          { label: 'Муксинг потоков до обрезки', meta: 'Быстрая загрузка' }
         ]
       },
       renderStep
@@ -2912,11 +2922,11 @@ function buildAiClipTaskSteps(usePartial, qualityBadge, analysisMode) {
   return [
     {
       key: 'ingest',
-      label: 'Download Video',
+      label: 'Скачать видео',
       amount: qualityBadge || '1080p',
       details: [
-        { label: 'Full source video and audio streams', meta: 'Chosen quality' },
-        { label: 'Lossless merge into source stream', meta: 'Direct Stream' }
+        { label: 'Полные потоки видео и аудио источника', meta: 'Выбранное качество' },
+        { label: 'Без потерь, в поток источника', meta: 'Прямой поток' }
       ]
     },
     transcriptStep,
@@ -2932,20 +2942,20 @@ const TASK_CONFIGS = {
   type_yt_video: [
     {
       key: 'download',
-      label: 'Downloading Video 1080p',
+      label: 'Скачивание видео 1080p',
       amount: '1080p FHD',
       details: [
-        { label: 'High-speed video and audio stream', meta: 'Direct Stream' },
-        { label: 'Lossless merge into MP4', meta: 'Lossless' }
+        { label: 'Высокоскоростные потоки видео и аудио', meta: 'Прямой поток' },
+        { label: 'Склейка без потерь в MP4', meta: 'Без потерь' }
       ]
     },
     {
       key: 'vault',
-      label: 'Saving to Workspace',
-      amount: 'Waiting',
+      label: 'Сохраняем в медиатеку',
+      amount: 'Ожидание',
       details: [
-        { label: 'Adding to the local storage catalog', meta: 'Waiting' },
-        { label: 'Files are ready to play or download', meta: 'Ready' }
+        { label: 'Добавление в локальный каталог', meta: 'Ожидание' },
+        { label: 'Файлы готовы к просмотру и скачиванию', meta: 'Готово' }
       ]
     }
   ],
@@ -2953,20 +2963,20 @@ const TASK_CONFIGS = {
   type_yt_mp3: [
     {
       key: 'extract',
-      label: 'Downloading source audio',
-      amount: 'HQ Audio',
+      label: 'Скачивание исходного аудио',
+      amount: 'Аудио HQ',
       details: [
-        { label: 'Extracting full-resolution audio', meta: 'Opus/M4A' },
-        { label: 'Normalizing stereo channels', meta: 'Stereo' }
+        { label: 'Извлечение аудио в исходном качестве', meta: 'Opus/M4A' },
+        { label: 'Нормализация стереоканалов', meta: 'Стерео' }
       ]
     },
     {
       key: 'vault',
-      label: 'Convert to 320 kbps MP3 & Save',
-      amount: 'Waiting',
+      label: 'Конвертация в MP3 320 кбит/с и сохранение',
+      amount: 'Ожидание',
       details: [
-        { label: 'High-quality FFmpeg LAME encoding', meta: 'CBR 320k' },
-        { label: 'Saving to the local Workspace', meta: 'Waiting' }
+        { label: 'Качественное кодирование FFmpeg LAME', meta: 'CBR 320k' },
+        { label: 'Сохранение в локальную медиатеку', meta: 'Ожидание' }
       ]
     }
   ],
@@ -2974,20 +2984,20 @@ const TASK_CONFIGS = {
   type_yt_clip: [
     {
       key: 'trim',
-      label: 'Trimming video segments',
-      amount: 'Custom Range',
+      label: 'Нарезаем фрагменты',
+      amount: 'Свой диапазон',
       details: [
-        { label: 'Validating clip time range', meta: 'Keyframe' },
-        { label: 'Hardware-accelerated segment extraction', meta: 'Fast Cut' }
+        { label: 'Проверка диапазона времени клипа', meta: 'По ключевым кадрам' },
+        { label: 'Аппаратное извлечение сегментов', meta: 'Быстрая нарезка' }
       ]
     },
     {
       key: 'vault',
-      label: 'Saving to Workspace',
-      amount: 'Waiting',
+      label: 'Сохраняем в медиатеку',
+      amount: 'Ожидание',
       details: [
-        { label: 'Adding the trimmed video to the library', meta: 'Waiting' },
-        { label: 'File is ready to share', meta: 'Ready' }
+        { label: 'Добавление нарезанного видео в библиотеку', meta: 'Ожидание' },
+        { label: 'Файл готов к публикации', meta: 'Готово' }
       ]
     }
   ],
@@ -2995,20 +3005,20 @@ const TASK_CONFIGS = {
   type_ig_reels: [
     {
       key: 'download',
-      label: 'Downloading Instagram Reels',
-      amount: 'Reel Stream',
+      label: 'Скачивание Reels Instagram',
+      amount: 'Поток Reels',
       details: [
-        { label: 'Download video without a watermark', meta: 'Lossless' },
-        { label: 'Verifying MP4 stream integrity', meta: 'Checked' }
+        { label: 'Скачивание видео без водяного знака', meta: 'Без потерь' },
+        { label: 'Проверка целостности MP4-потока', meta: 'Проверено' }
       ]
     },
     {
       key: 'vault',
-      label: 'Saving to Workspace',
-      amount: 'Waiting',
+      label: 'Сохраняем в медиатеку',
+      amount: 'Ожидание',
       details: [
-        { label: 'Saving to the Instagram folder', meta: 'Waiting' },
-        { label: 'File is ready for offline viewing', meta: 'Ready' }
+        { label: 'Сохранение в папку Instagram', meta: 'Ожидание' },
+        { label: 'Файл готов к офлайн-просмотру', meta: 'Готово' }
       ]
     }
   ],
@@ -3016,20 +3026,20 @@ const TASK_CONFIGS = {
   type_tt_video: [
     {
       key: 'download',
-      label: 'Downloading TikTok video (no watermark)',
+      label: 'Скачивание видео TikTok без водяного знака',
       amount: 'TikTok HD',
       details: [
-        { label: 'Bypass lapisan watermark TikTok', meta: 'HD Clean' },
-        { label: 'Mux into a full-resolution MP4 container', meta: 'Ready' }
+        { label: 'Обход водяного знака TikTok', meta: 'HD без знака' },
+        { label: 'Муксинг в MP4 полного разрешения', meta: 'Готово' }
       ]
     },
     {
       key: 'vault',
-      label: 'Saving to Workspace',
-      amount: 'Waiting',
+      label: 'Сохраняем в медиатеку',
+      amount: 'Ожидание',
       details: [
-        { label: 'Saving to the TikTok folder', meta: 'Waiting' },
-        { label: 'File is ready to use', meta: 'Ready' }
+        { label: 'Сохранение в папку TikTok', meta: 'Ожидание' },
+        { label: 'Файл готов к использованию', meta: 'Готово' }
       ]
     }
   ]
@@ -3038,20 +3048,20 @@ const TASK_CONFIGS = {
 const buildSocialMp3TaskSteps = (sourceLabel) => [
   {
     key: 'extract',
-    label: `Downloading ${sourceLabel} audio`,
-    amount: 'Sound Track',
+    label: `Скачивание аудио ${sourceLabel}`,
+    amount: 'Саундтрек',
     details: [
-      { label: `Extracting audio from the ${sourceLabel} stream`, meta: 'HQ Audio' },
-      { label: 'Normalizing dynamics and volume', meta: 'Balanced' }
+      { label: `Извлечение аудио из потока ${sourceLabel}`, meta: 'Аудио HQ' },
+      { label: 'Нормализация динамики и громкости', meta: 'Сбалансировано' }
     ]
   },
   {
     key: 'vault',
-    label: 'Convert to 320 kbps MP3 & Save',
-    amount: 'Waiting',
+    label: 'Конвертация в MP3 320 кбит/с и сохранение',
+    amount: 'Ожидание',
     details: [
-      { label: 'Encoding FFmpeg LAME 320kbps', meta: 'MP3' },
-      { label: 'Saving to the local Workspace', meta: 'Waiting' }
+      { label: 'Кодирование FFmpeg LAME, 320 кбит/с', meta: 'MP3' },
+      { label: 'Сохранение в локальную медиатеку', meta: 'Ожидание' }
     ]
   }
 ];
@@ -3137,10 +3147,10 @@ function renderTaskRowsDom() {
           <div class="flex items-center justify-between text-[11px] mb-1.5 font-mono">
             <div class="flex items-center gap-2 min-w-0">
               <span id="task-progress-pct-${row.key}" class="text-emerald-400 font-semibold tabular-nums text-[11.5px] ${showDlInit ? '' : 'hidden'}">0%</span>
-              <span id="task-progress-stage-${row.key}" class="text-zinc-300 text-[11px] font-sans truncate ${showDlInit ? 'hidden' : ''}">Preparing...</span>
+              <span id="task-progress-stage-${row.key}" class="text-zinc-300 text-[11px] font-sans truncate ${showDlInit ? 'hidden' : ''}">Подготовка...</span>
             </div>
             <div class="flex items-center gap-2.5 text-zinc-400 tabular-nums text-[11px] shrink-0">
-              <span id="task-progress-meta-${row.key}">Connecting to stream...</span>
+              <span id="task-progress-meta-${row.key}">Подключение к потоку...</span>
               <span id="task-stopwatch-${row.key}" class="inline-flex items-center gap-1 text-zinc-300 font-mono text-[11px] pl-1.5 border-l border-white/10">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-400 shrink-0">
                   <circle cx="12" cy="12" r="10"></circle>
@@ -3197,10 +3207,10 @@ function initTaskRows(action, qualityOverride, opts) {
     let label = t.label;
     let amount = t.amount;
     if (currentActionType === 'type_yt_video' && t.key === 'download') {
-      label = `Downloading Video ${activeTaskQuality}p`;
+      label = `Скачивание видео ${activeTaskQuality}p`;
       amount = qualityBadge;
     } else if (isAi && t.key === 'render' && selectedRatio === '16:9') {
-      label = 'Render Clips';
+      label = 'Рендер клипов';
     }
     return {
       key: t.key,
@@ -3242,7 +3252,7 @@ function syncAiTaskLayout(pData) {
     const template = buildAiClipTaskSteps(activeTaskUsePartial, qualityBadge, activeTaskAnalysisMode);
     currentTaskRows = template.map((t, idx) => ({
       key: t.key,
-      label: (t.key === 'render' && selectedRatio === '16:9') ? 'Render Clips' : t.label,
+      label: (t.key === 'render' && selectedRatio === '16:9') ? 'Рендер клипов' : t.label,
       amount: taskDurations[t.key] || t.amount,
       status: prevByKey[t.key] || 'pending',
       step: idx + 1,
@@ -3349,32 +3359,32 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
     if (amountEl && !taskDurations[row.key]) {
       if (row.key === 'vault') {
         if (newStatus === 'done') {
-          amountEl.innerText = 'Saved';
+          amountEl.innerText = 'Сохранено';
         } else if (newStatus === 'running') {
-          amountEl.innerText = 'Saving...';
+          amountEl.innerText = 'Сохранение...';
         } else if (newStatus === 'failed') {
           amountEl.innerText = 'Failed';
         } else {
-          amountEl.innerText = 'Waiting';
+          amountEl.innerText = 'Ожидание';
         }
       } else if (row.key === 'transcript') {
         const txSrc = (progressData && progressData.transcript_source) || '';
         if (newStatus === 'done') {
-          amountEl.innerText = txSrc || (currentStage === 'transcript_found' ? 'YouTube Captions' : 'Ready');
+          amountEl.innerText = txSrc || (currentStage === 'transcript_found' ? 'Субтитры YouTube' : 'Готово');
         } else if (newStatus === 'running') {
-          amountEl.innerText = currentStage === 'checking_transcript' ? 'Checking...' : 'Transcribing...';
+          amountEl.innerText = currentStage === 'checking_transcript' ? 'Проверка...' : 'Распознавание...';
         }
       } else if (row.key === 'check_sub') {
         if (newStatus === 'done') {
-          amountEl.innerText = currentStage === 'transcript_found' ? 'Found' : 'Checked';
+          amountEl.innerText = currentStage === 'transcript_found' ? 'Found' : 'Проверено';
         } else if (newStatus === 'running') {
-          amountEl.innerText = 'Checking...';
+          amountEl.innerText = 'Проверка...';
         }
       } else if (row.key === 'whisper') {
         if (currentStage === 'transcript_found') {
           amountEl.innerText = 'Available';
         } else if (newStatus === 'running') {
-          amountEl.innerText = 'Transcribing...';
+          amountEl.innerText = 'Распознавание...';
         } else if (newStatus === 'done') {
           amountEl.innerText = 'Complete';
         }
@@ -3399,7 +3409,7 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
 
           const speed = (progressData && progressData.download_speed) || '';
           const eta = (progressData && progressData.download_eta) ? `ETA ${progressData.download_eta}` : '';
-          const metaStr = [speed, eta].filter(Boolean).join(' • ') || (pctVal >= 99 ? 'Finalizing stream...' : 'Connecting to stream...');
+          const metaStr = [speed, eta].filter(Boolean).join(' • ') || (pctVal >= 99 ? 'Финализация потока...' : 'Подключение к потоку...');
           if (progressMetaEl) {
             progressMetaEl.innerText = metaStr;
             progressMetaEl.classList.remove('hidden');
@@ -3416,9 +3426,9 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
           }
           if (progressStageEl) {
             progressStageEl.classList.remove('hidden');
-            const baseDetail = (progressData && progressData.stage_detail) || 'Processing...';
+            const baseDetail = (progressData && progressData.stage_detail) || 'Обработка...';
             progressStageEl.innerText = (progressData && progressData._stallHint)
-              ? `${baseDetail} (taking longer than usual; you can Cancel anytime)`
+              ? `${baseDetail} (занимает дольше обычного; можно отменить в любой момент)`
               : baseDetail;
           }
           if (progressMetaEl) progressMetaEl.classList.add('hidden');
@@ -3436,9 +3446,9 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
           if (progressPctEl) progressPctEl.classList.add('hidden');
           if (progressStageEl) {
             progressStageEl.classList.remove('hidden');
-            const baseDetail = (progressData && progressData.stage_detail) || 'Processing...';
+            const baseDetail = (progressData && progressData.stage_detail) || 'Обработка...';
             progressStageEl.innerText = (progressData && progressData._stallHint)
-              ? `${baseDetail} (taking longer than usual; you can Cancel anytime)`
+              ? `${baseDetail} (занимает дольше обычного; можно отменить в любой момент)`
               : baseDetail;
           }
           if (progressMetaEl) progressMetaEl.classList.add('hidden');
@@ -3521,14 +3531,14 @@ function getPillHtml(status) {
 // Workspace Confirmation & Trigger Action
 function getPipelineLabel(act) {
   if (act === 'type_yt_ai_clip' || act === 'ai_clip') {
-    return `AI Clipper (${selectedRatio || '9:16'})`;
+    return `ИИ-клипы (${selectedRatio || '9:16'})`;
   }
-  if (act === 'type_yt_video') return `YouTube Full Video (${selectedQuality}p)`;
-  if (act === 'type_yt_mp3' || act === 'type_ig_mp3' || act === 'type_tt_mp3') return 'Audio MP3 320kbps';
-  if (act === 'type_yt_clip') return 'Manual Video Trimmer';
-  if (act === 'type_ig_reels') return 'Instagram Reels Full HD';
-  if (act === 'type_tt_video') return 'TikTok Clean (No Watermark)';
-  return 'Media Download';
+  if (act === 'type_yt_video') return `Полное видео YouTube (${selectedQuality}p)`;
+  if (act === 'type_yt_mp3' || act === 'type_ig_mp3' || act === 'type_tt_mp3') return 'Аудио MP3, 320 кбит/с';
+  if (act === 'type_yt_clip') return 'Ручная нарезка видео';
+  if (act === 'type_ig_reels') return 'Reels Instagram Full HD';
+  if (act === 'type_tt_video') return 'TikTok без водяного знака';
+  return 'Скачивание медиа';
 }
 
 function showNoticeModal(heading, desc) {
@@ -3573,7 +3583,7 @@ function showConfirmModal(heading, desc, proceedLabel, tone) {
     if (h) h.innerText = heading || 'Confirmation';
     if (p) p.innerText = desc || '';
     if (proceedBtn) {
-      proceedBtn.innerText = proceedLabel || 'Continue';
+      proceedBtn.innerText = proceedLabel || 'Продолжить';
       proceedBtn.classList.toggle('is-danger', tone === 'danger');
     }
     modal.classList.remove('hidden');
@@ -3718,11 +3728,11 @@ function isValidMediaUrl(str) {
 function showMissingApiKeyToast(message) {
   lunaToast.add({
     type: 'warning',
-    title: 'API key required',
-    description: (message || 'API keys are required for AI Short Clips.') + ' Or switch Clip analysis provider to Local (No API Key) in Settings.',
+    title: 'Нужен API-ключ',
+    description: (message || 'Для ИИ-клипов нужны API-ключи.') + ' Или смените провайдера анализа клипов на «Локально (без API-ключа)» в настройках.',
     timeout: 7000,
     link: {
-      label: 'Go to Settings',
+      label: 'Перейти в настройки',
       onClick: (toastId) => {
         lunaToast.close(toastId);
         switchMainTab('settings');
@@ -3772,9 +3782,9 @@ async function checkAiClipApiKeysBeforeGenerate() {
     if (missing.length === 0) return { ok: true };
     const message = missing.length === 1
       ? (missing[0] === 'Groq' || missing[0] === 'ElevenLabs'
-        ? `${missing[0]} API key is required for audio transcription in AI Short Clips.`
-        : `${missing[0]} API key is required for AI Short Clips.`)
-      : `${missing.join(' and ')} API keys are required for AI Short Clips.`;
+        ? `Для распознавания аудио в ИИ-клипах нужен API-ключ ${missing[0]}.`
+        : `Для ИИ-клипов нужен API-ключ ${missing[0]}.`)
+      : `Для ИИ-клипов нужны API-ключи ${missing.join(' и ')}.`;
     return { ok: false, message };
   } catch (e) {
     return { ok: true };
@@ -3785,7 +3795,7 @@ async function triggerAction() {
   const activeTabKey = currentMainTab === 'clipper' ? 'clipper' : 'studio';
   const tabSt = heroTabStates[activeTabKey];
   if ((tabSt && tabSt.jobId && tabSt.jobStatus === 'running') || isProcessStarting) {
-    showNoticeModal('A job is in progress', 'A job is already running in this tab. Wait for it to finish or cancel it before starting a new one.');
+    showNoticeModal('Задача уже выполняется', 'В этой вкладке уже идёт задача. Дождитесь завершения или отмените её, прежде чем запускать новую.');
     return;
   }
   const url = mainUrlInput.value.trim();
@@ -3794,9 +3804,9 @@ async function triggerAction() {
     mainUrlInput.classList.add('ring-2', 'ring-red-500/60');
     setTimeout(() => mainUrlInput.classList.remove('ring-2', 'ring-red-500/60'), 1500);
     const emptyMsg = currentMainTab === 'clipper'
-      ? 'Enter a YouTube video URL.'
-      : 'Enter a YouTube, Instagram, or TikTok video URL.';
-    showNoticeModal('URL is required', emptyMsg);
+      ? 'Введите ссылку на видео YouTube.'
+      : 'Введите ссылку на видео YouTube, Instagram или TikTok.';
+    showNoticeModal('Нужна ссылка', emptyMsg);
     return;
   }
 
@@ -3805,9 +3815,9 @@ async function triggerAction() {
     mainUrlInput.classList.add('ring-2', 'ring-red-500/60');
     setTimeout(() => mainUrlInput.classList.remove('ring-2', 'ring-red-500/60'), 1500);
     const invalidMsg = currentMainTab === 'clipper'
-      ? 'The YouTube URL is invalid or incomplete. Make sure it starts with https:// and points to youtube.com or youtu.be.'
-      : 'The video URL is invalid or incomplete. Make sure it starts with https:// and belongs to a supported platform.';
-    showNoticeModal('Invalid URL', invalidMsg);
+      ? 'Ссылка на YouTube неверна или неполна. Она должна начинаться с https:// и вести на youtube.com или youtu.be.'
+      : 'Ссылка на видео неверна или неполна. Она должна начинаться с https:// и вести на поддерживаемую платформу.';
+    showNoticeModal('Недопустимая ссылка', invalidMsg);
     return;
   }
 
@@ -3821,7 +3831,7 @@ async function triggerAction() {
       mainUrlInput.focus();
       mainUrlInput.classList.add('ring-2', 'ring-red-500/60');
       setTimeout(() => mainUrlInput.classList.remove('ring-2', 'ring-red-500/60'), 1500);
-      showNoticeModal('YouTube URL required', 'AI Clipper supports YouTube video URLs only. Switch to Studio to download Instagram or TikTok links.');
+      showNoticeModal('Нужна ссылка YouTube', 'ИИ-клипы поддерживают только ссылки YouTube. Для Instagram или TikTok переключитесь на Студию.');
       return;
     }
   }
@@ -3866,12 +3876,12 @@ async function fetchNextWorkspaceIndex(action) {
 }
 
 const WORKSPACE_BUCKET_META = {
-  ai_clip: { label: 'AI Clipper', shortLabel: 'AI Clipper', allowExisting: false },
-  yt_video: { label: 'YouTube Full Video', shortLabel: 'YouTube', allowExisting: true },
-  yt_trim: { label: 'Video Trimmer', shortLabel: 'Video Trimmer', allowExisting: true },
-  audio_mp3: { label: 'Audio MP3', shortLabel: 'Audio MP3', allowExisting: true },
+  ai_clip: { label: 'ИИ-клипы', shortLabel: 'ИИ-клипы', allowExisting: false },
+  yt_video: { label: 'Полное видео YouTube', shortLabel: 'YouTube', allowExisting: true },
+  yt_trim: { label: 'Нарезка видео', shortLabel: 'Нарезка видео', allowExisting: true },
+  audio_mp3: { label: 'Аудио MP3', shortLabel: 'Аудио MP3', allowExisting: true },
   ig_reels: { label: 'Instagram Reels', shortLabel: 'Instagram Reels', allowExisting: true },
-  tt_video: { label: 'TikTok Video', shortLabel: 'TikTok', allowExisting: true },
+  tt_video: { label: 'Видео TikTok', shortLabel: 'TikTok', allowExisting: true },
 };
 
 function getActionWorkspaceBucket(action, platform = '') {
@@ -3957,7 +3967,7 @@ function getNewWorkspaceValidation(val, action = currentModalAction) {
   if (reqBucket === 'ai_clip') {
     return {
       state: 'error',
-      message: `Workspace "${existing.workspace_name}" already exists. AI Clipper always requires a new workspace name.`,
+      message: `Workspace "${existing.workspace_name}" уже существует. Для ИИ-клипов всегда нужно новое имя медиатеки.`,
     };
   }
   const exBucket = getProjectWorkspaceBucket(existing);
@@ -3965,19 +3975,19 @@ function getNewWorkspaceValidation(val, action = currentModalAction) {
   if (exBucket === 'ai_clip') {
     return {
       state: 'error',
-      message: `Workspace "${existing.workspace_name}" is an AI Clipper workspace and cannot mix with ${reqMeta.label}. Choose another name.`,
+      message: `Workspace "${existing.workspace_name}" — медиатека ИИ-клипов, её нельзя смешивать с «${reqMeta.label}». Выберите другое имя.`,
     };
   }
   if (exBucket !== reqBucket) {
     const article = /^[aeiou]/i.test(exMeta.label) ? 'an' : 'a';
     return {
       state: 'error',
-      message: `Workspace "${existing.workspace_name}" is ${article} ${exMeta.label} workspace and cannot mix with ${reqMeta.label}. Choose another name.`,
+      message: `Workspace "${existing.workspace_name}" is ${article} ${exMeta.label} workspace и cannot mix with ${reqMeta.label}. Choose another name.`,
     };
   }
   return {
     state: 'warn',
-    message: `This ${reqMeta.label} workspace already exists. New files will be added to it.`,
+    message: `Такая медиатека ${reqMeta.label} уже существует. Новые файлы будут добавлены в неё.`,
   };
 }
 
@@ -4157,7 +4167,7 @@ window.populateExistingWorkspacesSelect = function (preselectedName = null, acti
   if (compatible.length === 0) {
     if (hiddenInput) hiddenInput.value = '';
     const emptyMsg = reqBucket === 'ai_clip'
-      ? 'AI Clipper always creates a new workspace'
+      ? 'ИИ-клипы всегда создают новую медиатеку'
       : `No existing ${reqMeta.label} workspaces yet`;
     if (selectedText) selectedText.innerText = emptyMsg;
     if (selectedBadge) selectedBadge.classList.add('hidden');
@@ -4167,8 +4177,8 @@ window.populateExistingWorkspacesSelect = function (preselectedName = null, acti
     }
     if (helperEl) {
       helperEl.innerText = reqBucket === 'ai_clip'
-        ? 'AI Clipper cannot merge into existing workspaces.'
-        : `No ${reqMeta.label} workspaces found yet. Switch to Create New to start one.`;
+        ? 'ИИ-клипы нельзя объединять с существующими медиатеками.'
+        : `Медиатек «${reqMeta.label}» пока нет. Переключитесь на «Создать новую», чтобы начать.`;
     }
 
     const emptyItem = document.createElement('div');
@@ -4238,8 +4248,8 @@ async function openWorkspaceModal(action) {
   const reqBucket = getActionWorkspaceBucket(action);
   if (newHelper) {
     newHelper.innerText = reqBucket === 'ai_clip'
-      ? 'AI Clipper always creates a new workspace folder so transcripts and clips stay isolated.'
-      : 'Defaults to the video title, and you can type any name. A new folder will be created for this download in Workspace.';
+      ? 'ИИ-клипы всегда создают новую папку медиатеки, чтобы транскрипты и клипы были изолированы.'
+      : 'По умолчанию — название видео, можно ввести любое. Для этой загрузки будет создана новая папка в медиатеке.';
   }
 
   let nextNum = nextWorkspaceIndex || 1;
@@ -4323,7 +4333,7 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
   try {
     const url = mainUrlInput.value.trim();
     if (!url || !isValidMediaUrl(url)) {
-      showNoticeModal('Invalid URL', 'The video URL is invalid or incomplete. Make sure it starts with https:// and belongs to a supported platform.');
+      showNoticeModal('Недопустимая ссылка', 'Ссылка на видео неверна или неполна. Она должна начинаться с https:// и вести на поддерживаемую платформу.');
       return;
     }
 
@@ -4332,7 +4342,7 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
     if (action === 'type_yt_ai_clip') {
       const origBtnText = mainBtnText ? mainBtnText.innerText : mainActionBtn.textContent;
       mainActionBtn.disabled = true;
-      setMainActionLabel('Checking transcript...');
+      setMainActionLabel('Проверяем транскрипт...');
       try {
         const chkRes = await fetch(`/api/check-transcript?url=${encodeURIComponent(url)}`);
         if (chkRes.ok) {
@@ -4345,10 +4355,10 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
             ).trim().toLowerCase();
             if (freeFastModeEnabled || activeTxProvider === 'youtube') {
               showNoticeModal(
-                'No YouTube captions available',
+                'Субтитры YouTube недоступны',
                 freeFastModeEnabled
-                  ? 'This video has no YouTube captions. Turn off Free & Fast Mode or switch Transcription provider in Settings to transcribe audio.'
-                  : 'This video has no YouTube captions. Switch Transcription provider in Settings to Auto, Local Whisper, or a cloud speech-to-text provider.'
+                  ? 'У этого видео нет субтитров YouTube. Выключите Free & Fast или смените провайдера транскрибации в настройках, чтобы распознать аудио.'
+                  : 'У этого видео нет субтитров YouTube. Смените провайдера транскрибации в настройках на «Авто», локальный Whisper или облачный speech-to-text.'
               );
               mainActionBtn.disabled = false;
               mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -4356,8 +4366,8 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
               return;
             }
             const proceed = await showConfirmModal(
-              'No built-in transcript available',
-              'This YouTube video has no official transcript. AI audio transcription will take longer. Continue?'
+              'Встроенных субтитров нет',
+              'У этого видео YouTube нет официальных субтитров. ИИ-транскрибация займёт больше времени. Продолжить?'
             );
             if (!proceed) {
               mainActionBtn.disabled = false;
@@ -4368,7 +4378,7 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
           }
         }
       } catch (e) {
-        console.warn('Transcript check error, proceeding:', e);
+        console.warn('Ошибка проверки транскрипта, продолжаем:', e);
       } finally {
         setMainActionLabel(origBtnText);
       }
@@ -4381,7 +4391,7 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
     mainActionBtn.classList.add('opacity-50', 'cursor-not-allowed');
 
     progressStateCard.classList.remove('hidden');
-    setCancelButtonVisible(true, 'Cancel');
+    setCancelButtonVisible(true, 'Отмена');
     progressStateCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     resultsShowcase.classList.add('hidden');
 
@@ -4445,11 +4455,11 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
           if (errCode === 'MISSING_API_KEYS') {
             showMissingApiKeyToast(err.detail);
           } else {
-            showNoticeModal('Video too short for >10 clips', err.detail || 'Custom clip count above 10 requires a video longer than 30 minutes.');
+            showNoticeModal('Video too short for >10 clips', err.detail || 'Своё количество клипов больше 10 требует видео длиннее 30 минут.');
           }
           return;
         }
-        throw new Error(err.detail || 'Could not start the job');
+        throw new Error(err.detail || 'Не удалось запустить задачу');
       }
 
       const data = await res.json();
@@ -4464,7 +4474,7 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
       tabSt.resultsVisible = false;
       tabSt.completionBannerVisible = false;
       tabSt.cancelVisible = true;
-      tabSt.cancelLabel = 'Cancel';
+      tabSt.cancelLabel = 'Отмена';
       tabSt.highestProgress = 0;
       tabSt.taskStartTimestamps = {};
       tabSt.taskDurations = {};
@@ -4494,7 +4504,7 @@ async function executeActualProcess(workspaceName, workspaceMode = 'new') {
         progressStateCard.classList.add('hidden');
       }
       syncTabActivityDots();
-      showNoticeModal('Could not start processing', err.message || 'An error occurred while processing the request.');
+      showNoticeModal('Не удалось запустить обработку', err.message || 'При обработке запроса произошла ошибка.');
     }
   } finally {
     isProcessStarting = false;
@@ -4552,7 +4562,7 @@ async function cancelActiveJob() {
     await fetch(`/api/cancel/${jid}`, { method: 'POST' });
   } catch (e) {
     console.warn('Cancel error:', e);
-    showToast('The server could not be reached, but the job was stopped locally.', true);
+    showToast('Сервер недоступен, но задача остановлена локально.', true);
   }
 
   currentTaskRows.forEach(r => {
@@ -4620,7 +4630,7 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
   function handlePollFailure() {
     consecutivePollErrors += 1;
     if (consecutivePollErrors >= 5 && currentMainTab === resolvedTab && stageSubTitle) {
-      stageSubTitle.innerText = 'Connection to local Luna server interrupted, retrying...';
+      stageSubTitle.innerText = 'Соединение с локальным сервером Klypix прервано, переподключаемся...';
     }
     if (consecutivePollErrors >= 20) {
       if (intervalId) clearInterval(intervalId);
@@ -4629,7 +4639,7 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
       st.jobId = null;
       st.jobStatus = 'failed';
       st.cancelVisible = true;
-      st.cancelLabel = 'Close';
+      st.cancelLabel = 'Закрыть';
       syncTabActivityDots();
       if (currentMainTab === resolvedTab) {
         pollInterval = null;
@@ -4651,8 +4661,8 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
         });
         mainActionBtn.disabled = false;
         mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-        setCancelButtonVisible(true, 'Close');
-        showNoticeModal('Connection lost', 'Could not reach the local Luna server. Check if Luna is still running and try again.');
+        setCancelButtonVisible(true, 'Закрыть');
+        showNoticeModal('Соединение потеряно', 'Локальный сервер Klypix недоступен. Проверьте, что Klypix запущен, и попробуйте снова.');
       }
     }
   }
@@ -4695,7 +4705,7 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
           mainActionBtn.disabled = false;
           mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
         }
-        showToast('This job was lost because the server restarted. Please start it again.', true);
+        showToast('Задача потеряна из-за перезапуска сервера. Запустите её заново.', true);
         return;
       }
       if (!res.ok) {
@@ -4796,8 +4806,8 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
         } else {
           showToast(
             resolvedTab === 'clipper'
-              ? 'AI Clipper finished! Switch to AI Clipper or Workspace to view your clips.'
-              : 'Download complete! Switch to Studio or Workspace to view your media.',
+              ? 'ИИ-клипы готовы! Переключитесь на «ИИ-клипы» или «Медиатека», чтобы посмотреть.'
+              : 'Скачивание завершено! Переключитесь на «Студия» или «Медиатека», чтобы посмотреть файлы.',
             false
           );
         }
@@ -4811,15 +4821,15 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
         st.completionBannerVisible = false;
         st.resultsVisible = false;
         st.cancelVisible = true;
-        st.cancelLabel = 'Close';
+        st.cancelLabel = 'Закрыть';
         syncTabActivityDots();
 
-        let errMsg = data.error || 'An error occurred during processing. Check your connection or the link.';
-        if (errMsg.includes('This video is unavailable')) {
-          errMsg = 'This YouTube video may be private, deleted, or restricted. Try another video.';
+        let errMsg = data.error || 'Во время обработки произошла ошибка. Проверьте подключение или ссылку.';
+        if (errMsg.includes('Это видео недоступно')) {
+          errMsg = 'Возможно, видео YouTube закрыто, удалено или ограничено. Попробуйте другое видео.';
         }
         if (/getaddrinfo|name resolution|name or service|timed out|timeout|urlopen|unable to download|connection (was )?(reset|aborted|refused)|network is unreachable|errno 2\]/i.test(errMsg)) {
-          errMsg = 'The download was interrupted. Check your internet connection and try again.';
+          errMsg = 'Скачивание прервалось. Проверьте интернет и попробуйте снова.';
         }
 
         if (isVisibleTab) {
@@ -4830,7 +4840,7 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
           }
           activeJobId = null;
           // Keep a way out: the job is gone, but the failed card must be dismissable.
-          setCancelButtonVisible(true, 'Close');
+          setCancelButtonVisible(true, 'Закрыть');
           currentTaskRows.forEach(r => {
             if (r.status === 'running') {
               r.status = 'failed';
@@ -4847,11 +4857,11 @@ function startPolling(jobId, tabKey, preserveProgress = false) {
           if (data.retryable) {
             offerRetry(data.id, errMsg);
           } else {
-            showNoticeModal('Processing failed', errMsg);
+            showNoticeModal('Обработка не удалась', errMsg);
           }
         } else {
           showToast(
-            `${resolvedTab === 'clipper' ? 'AI Clipper' : 'Studio'} job failed: ${errMsg}`,
+            `${resolvedTab === 'clipper' ? 'ИИ-клипы' : 'Studio'} job failed: ${errMsg}`,
             true
           );
         }
@@ -4909,17 +4919,17 @@ function updateProgressUI(stage, data) {
   if (currentActionType === 'type_yt_ai_clip' || currentActionType === 'ai_clip') {
     if (stage === 'queued' || stage === 'downloading') {
       const isPartialProbe = activeTaskUsePartial && !(pData && pData.download_speed);
-      stageMainTitle.innerText = isPartialProbe ? 'Reading video info' : 'Downloading source video';
+      stageMainTitle.innerText = isPartialProbe ? 'Читаем информацию о видео' : 'Скачиваем исходное видео';
       stageSubTitle.innerText = (pData && pData.stage_detail)
-        || (isPartialProbe ? 'Reading YouTube metadata & heatmap cues' : `Downloading the ${activeTaskQuality}p video stream`);
+        || (isPartialProbe ? 'Читаем метаданные YouTube и отметки тепловой карты' : `Скачиваем видеопоток ${activeTaskQuality}p`);
       setTaskStatusMap({ ingest: 'running' }, pData, isPartialProbe ? 0 : progressPct);
     } else if (stage === 'checking_transcript') {
       stageMainTitle.innerText = 'Transcript';
-      stageSubTitle.innerText = (pData && pData.stage_detail) || 'Checking for auto-captions or official subtitles';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || 'Ищем автосубтитры и официальные субтитры';
       setTaskStatusMap({ ingest: 'done', transcript: 'running' }, pData, 0);
     } else if (stage === 'transcript_found') {
-      stageMainTitle.innerText = 'Transcript ready';
-      stageSubTitle.innerText = (pData && pData.stage_detail) || 'YouTube captions extracted';
+      stageMainTitle.innerText = 'Транскрипт готов';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || 'Субтитры YouTube извлечены';
       setTaskStatusMap({ ingest: 'done', transcript: 'done' }, pData, 0);
     } else if (
       stage === 'transcribing' ||
@@ -4935,34 +4945,34 @@ function updateProgressUI(stage, data) {
       setTaskStatusMap({ ingest: 'done', transcript: 'running' }, pData, 0);
     } else if (stage === 'detecting_highlights' || stage === 'ranking_highlights') {
       const isLocalMode = String(pData.analysis_mode || activeTaskAnalysisMode || '').toLowerCase() === 'local';
-      stageMainTitle.innerText = 'Moment Analysis';
+      stageMainTitle.innerText = 'Анализ моментов';
       stageSubTitle.innerText = (pData && pData.stage_detail)
-        || (isLocalMode ? 'Scoring heatmap, reactions, and hooks locally' : 'Finding the strongest viral moments');
+        || (isLocalMode ? 'Локальная оценка по тепловой карте, реакциям и хукам' : 'Ищем самые сильные вирусные моменты');
       setTaskStatusMap({ ingest: 'done', transcript: 'done', virality: 'running' }, pData, 0);
     } else if (stage === 'fetching_sections') {
-      stageMainTitle.innerText = 'Download Clip Sections';
+      stageMainTitle.innerText = 'Скачивание фрагментов клипов';
       stageSubTitle.innerText = (pData && pData.stage_detail) || `Pulling chosen segments at ${activeTaskQuality}p`;
       setTaskStatusMap({ ingest: 'done', transcript: 'done', virality: 'done', sections: 'running' }, pData, progressPct);
     } else if (stage === 'clipping' || stage === 'rendering') {
-      const ratioText = selectedRatio === '16:9' ? '16:9 Wide' : selectedRatio;
-      stageMainTitle.innerText = selectedRatio === '16:9' ? 'Render Clips' : 'Render Vertical Clips';
-      stageSubTitle.innerText = (pData && pData.stage_detail) || `Encoding ${ratioText} clips`;
+      const ratioText = selectedRatio === '16:9' ? '16:9 широкий' : selectedRatio;
+      stageMainTitle.innerText = selectedRatio === '16:9' ? 'Рендер клипов' : 'Рендерим вертикальные клипы';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || `Кодируем клипы ${ratioText}`;
       setTaskStatusMap(
         { ingest: 'done', transcript: 'done', virality: 'done', sections: 'done', render: 'running' },
         pData,
         progressPct
       );
     } else if (stage === 'saving') {
-      stageMainTitle.innerText = 'Saving to Workspace';
-      stageSubTitle.innerText = 'Adding clips to the selected workspace';
+      stageMainTitle.innerText = 'Сохраняем в медиатеку';
+      stageSubTitle.innerText = 'Добавляем клипы в выбранную медиатеку';
       setTaskStatusMap(
         { ingest: 'done', transcript: 'done', virality: 'done', sections: 'done', render: 'running' },
         pData,
         100
       );
     } else if (stage === 'done') {
-      stageMainTitle.innerText = 'Clip generation complete';
-      stageSubTitle.innerText = 'Clips are ready to post';
+      stageMainTitle.innerText = 'Клипы готовы';
+      stageSubTitle.innerText = 'Клипы можно публиковать';
       setTaskStatusMap(
         { ingest: 'done', transcript: 'done', virality: 'done', sections: 'done', render: 'done' },
         pData,
@@ -4975,38 +4985,38 @@ function updateProgressUI(stage, data) {
     const isClip = currentActionType === 'type_yt_clip';
 
     if (stage === 'queued') {
-      stageMainTitle.innerText = 'Preparing download';
-      stageSubTitle.innerText = 'Connecting to the media source';
+      stageMainTitle.innerText = 'Готовим скачивание';
+      stageSubTitle.innerText = 'Подключаемся к источнику';
       setTaskStatuses(['running', 'pending'], pData, progressPct);
     } else if (stage === 'downloading') {
       stageMainTitle.innerText = isAudio
-        ? 'Downloading audio'
-        : (isClip ? 'Downloading source segments' : 'Downloading video');
+        ? 'Скачиваем аудио'
+        : (isClip ? 'Скачиваем сегменты источника' : 'Скачиваем видео');
       stageSubTitle.innerText = isAudio
-        ? 'Downloading bitstream audio high fidelity'
-        : (isClip ? 'Downloading video segments from the source' : `Downloading the ${activeTaskQuality}p video`);
+        ? 'Скачиваем аудио в высоком качестве'
+        : (isClip ? 'Скачиваем сегменты видео из источника' : `Downloading the ${activeTaskQuality}p video`);
       setTaskStatuses(['running', 'pending'], pData, progressPct);
     } else if (stage === 'clipping') {
-      stageMainTitle.innerText = 'Trimming video segments';
-      stageSubTitle.innerText = 'Trimming timestamps with FFmpeg';
+      stageMainTitle.innerText = 'Нарезаем фрагменты';
+      stageSubTitle.innerText = 'Режем по таймкодам через FFmpeg';
       setTaskStatuses(['running', 'pending'], pData, progressPct);
     } else if (stage === 'rendering') {
-      stageMainTitle.innerText = 'Re-encoding video';
-      stageSubTitle.innerText = 'Re-encoding to the requested ratio and frame rate before saving';
+      stageMainTitle.innerText = 'Перекодируем видео';
+      stageSubTitle.innerText = 'Перекодируем в нужный формат и частоту кадров перед сохранением';
       const vaultRow = currentTaskRows[1];
       const vaultLabel = document.getElementById('task-label-vault');
-      if (vaultRow && vaultLabel) vaultLabel.innerText = 'Re-encoding video';
+      if (vaultRow && vaultLabel) vaultLabel.innerText = 'Перекодируем видео';
       setTaskStatuses(['done', 'running'], pData, 100);
     } else if (stage === 'saving') {
-      stageMainTitle.innerText = 'Saving to Workspace';
-      stageSubTitle.innerText = 'Finishing processing and organizing media';
+      stageMainTitle.innerText = 'Сохраняем в медиатеку';
+      stageSubTitle.innerText = 'Завершаем обработку и раскладываем файлы';
       const vaultRow = currentTaskRows[1];
       const vaultLabel = document.getElementById('task-label-vault');
       if (vaultRow && vaultLabel) vaultLabel.innerText = vaultRow.label;
       setTaskStatuses(['done', 'running'], pData, progressPct);
     } else if (stage === 'done') {
-      stageMainTitle.innerText = 'Download complete';
-      stageSubTitle.innerText = 'Files are saved and ready to play or download';
+      stageMainTitle.innerText = 'Скачивание завершено';
+      stageSubTitle.innerText = 'Файлы сохранены и готовы к просмотру';
       setTaskStatuses(['done', 'done'], pData, 100);
     }
   }
@@ -5040,7 +5050,7 @@ async function goToCurrentJobWorkspace() {
   if (targetProject) {
     await openProjectPage(targetProject.project_id);
   } else {
-    showToast('Saved to Workspace');
+    showToast('Сохранено в медиатеку');
   }
 }
 
@@ -5170,7 +5180,7 @@ function buildStudioVideoMetaParts(item, idx) {
 
   const parts = [];
   // Check hasClip explicitly because numeric 0s start_time is falsy in JS.
-  if (hasClip) parts.push(`Clip #${idx + 1}`);
+  if (hasClip) parts.push(`Клип #${idx + 1}`);
   if (item.quality) {
     const qStr = String(item.quality).trim();
     parts.push(/^\d+$/.test(qStr) ? `${qStr}p` : qStr);
@@ -5186,7 +5196,7 @@ function renderOpusResults(data) {
   if (items.length === 0) {
     batchZipDownloadBtn.classList.add('hidden');
     shortsGalleryGrid.classList.add('hidden');
-    resultsCountNotice.innerText = 'No files were produced. Check the job log and try again.';
+    resultsCountNotice.innerText = 'Файлы не созданы. Проверьте лог задачи и попробуйте снова.';
   } else {
     if (items.length > 1) {
       batchZipDownloadBtn.href = `/api/download-zip/${data.id}`;
@@ -5195,7 +5205,7 @@ function renderOpusResults(data) {
       batchZipDownloadBtn.classList.add('hidden');
     }
     shortsGalleryGrid.classList.remove('hidden');
-    resultsCountNotice.innerText = `${items.length} media files are ready to play and download.`;
+    resultsCountNotice.innerText = `Готово к просмотру и скачиванию: ${items.length}.`;
     shortsGalleryGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start';
   }
 
@@ -5218,15 +5228,15 @@ function renderOpusResults(data) {
               ${escapeHtml(item.title || item.filename || 'Audio')}
             </h4>
             <div class="flex items-center gap-2 text-[11px] text-zinc-400 font-mono">
-              <span>320 kbps</span>
+              <span>320 кбит/с</span>
               <span>• MP3</span>
             </div>
           </div>
 
           <div class="flex items-center justify-between pt-2.5 border-t border-white/[0.06]">
-            <span class="text-[10.5px] font-mono text-zinc-500">MP3 Audio</span>
+            <span class="text-[10.5px] font-mono text-zinc-500">Аудио MP3</span>
             <div class="vault-file-actions flex items-center gap-2">
-              <a href="${escapeHtml(encodeMediaUrl(downloadUrl))}" download="${escapeHtml(item.filename || 'audio.mp3')}" class="luna-download-icon-link" aria-label="Download File">
+              <a href="${escapeHtml(encodeMediaUrl(downloadUrl))}" download="${escapeHtml(item.filename || 'audio.mp3')}" class="luna-download-icon-link" aria-label="Скачать файл">
                 <i data-lucide="download" class="w-4 h-4"></i>
               </a>
             </div>
@@ -5261,7 +5271,7 @@ function renderOpusResults(data) {
           type="button"
           onclick="copyText('${escapeQuotes(item.caption)}', this)"
           class="caption-copy-btn w-7 h-7 flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
-          aria-label="Copy caption">
+          aria-label="Копировать подпись">
           <i data-lucide="copy" class="w-3.5 h-3.5"></i>
         </button>
         <span class="vault-card-action-sep" aria-hidden="true"></span>
@@ -5291,7 +5301,7 @@ function renderOpusResults(data) {
         <div class="p-4 flex-1 flex flex-col justify-between gap-3.5">
           ${isZeroApiCard ? `
             <div>
-              <h4 class="text-sm font-semibold font-sans text-white tracking-[-0.01em]">Clip #${idx + 1}</h4>
+              <h4 class="text-sm font-semibold font-sans text-white tracking-[-0.01em]">Клип #${idx + 1}</h4>
             </div>
           ` : `
             <div>
@@ -5310,7 +5320,7 @@ function renderOpusResults(data) {
             </div>
             <div class="vault-file-actions flex items-center gap-2">
               ${copyBtn}
-              <a href="${escapeHtml(encodeMediaUrl(downloadUrl))}" download="${escapeHtml(item.filename || 'video.mp4')}" class="luna-download-icon-link" aria-label="Download File">
+              <a href="${escapeHtml(encodeMediaUrl(downloadUrl))}" download="${escapeHtml(item.filename || 'video.mp4')}" class="luna-download-icon-link" aria-label="Скачать файл">
                 <i data-lucide="download" class="w-4 h-4"></i>
               </a>
             </div>
@@ -5545,12 +5555,12 @@ let settingsModalOpen = false;
 let currentSettingsCategory = 'providers';
 
 const SETTINGS_CATEGORY_META = {
-  providers: { title: 'AI Providers', desc: 'Configure API keys, models, and transcription.' },
-  storage: { title: 'Media Storage', desc: 'Set the folder where Workspace media files are saved.' },
-  system: { title: 'System Status', desc: 'Inspect local dependencies and YouTube cookies.' },
-  navigation: { title: 'Navigation', desc: 'Switch between top pill and side navigation layouts.' },
-  background: { title: 'Studio Background', desc: 'Pick a dark backdrop preset for the Studio canvas.' },
-  updates: { title: 'Updates', desc: 'View your Luna version and check for releases.' },
+  providers: { title: 'ИИ-провайдеры', desc: 'Настройка API-ключей, моделей и распознавания речи.' },
+  storage: { title: 'Хранилище', desc: 'Папка для сохранения медиафайлов медиатеки.' },
+  system: { title: 'Состояние системы', desc: 'Локальные зависимости и cookies YouTube.' },
+  navigation: { title: 'Навигация', desc: 'Переключение между верхней панелью и боковой навигацией.' },
+  background: { title: 'Фон студии', desc: 'Pick a dark backdrop preset for the Studio canvas.' },
+  updates: { title: 'Обновления', desc: 'Версия Klypix и проверка релизов.' },
 };
 
 function syncSettingsVersionFromData(data) {
@@ -5564,9 +5574,9 @@ function syncSettingsVersionFromData(data) {
   if (statusEl && typeof data.update_available === 'boolean') {
     if (data.update_available) {
       const latest = String(data.latest_version || data.latest_short_sha || '').trim();
-      statusEl.textContent = latest ? `New release ${latest} is available.` : 'A new release is available.';
+      statusEl.textContent = latest ? `New release ${latest} is available.` : 'Доступен новый релиз.';
     } else {
-      statusEl.textContent = 'Up to date on latest release.';
+      statusEl.textContent = 'Установлена последняя версия.';
     }
   }
 }
@@ -5803,7 +5813,7 @@ function switchMainTab(tab, options = {}) {
         pill.style.width = '0px';
       }
 
-      document.title = 'Luna: Settings';
+      document.title = 'Klypix: Настройки';
       try {
         if (typeof loadSettingsData === 'function') loadSettingsData();
       } catch (e) {
@@ -5829,7 +5839,7 @@ function switchMainTab(tab, options = {}) {
         pill.style.width = '0px';
       }
 
-      document.title = 'Luna: User Guide';
+      document.title = 'Klypix: Справка';
       if (typeof initGuidePill === 'function') {
         requestAnimationFrame(() => initGuidePill());
       }
@@ -5854,13 +5864,13 @@ function switchMainTab(tab, options = {}) {
         }
         syncHeroModeUI();
         document.title = tab === 'clipper'
-          ? 'Luna: AI Clipper'
-          : 'Luna: Video Downloader & Trimmer';
+          ? 'Luna: ИИ-клипы'
+          : 'Klypix: скачивание видео и нарезка';
       } else if (tab === 'vault') {
         document.body.classList.remove('hero-stage-centered');
         if (sectionStudio) sectionStudio.classList.add('hidden');
         if (sectionVault) sectionVault.classList.remove('hidden');
-        document.title = 'Luna: Workspace';
+        document.title = 'Klypix: Медиатека';
 
         if (!currentActiveProjectId && !document.body.classList.contains('in-workspace')) {
           const listView = document.getElementById('vaultProjectsListView');
@@ -6166,7 +6176,7 @@ const lunaToast = (() => {
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'luna-toast-close';
-      closeBtn.setAttribute('aria-label', 'Close notification');
+      closeBtn.setAttribute('aria-label', 'Закрыть уведомление');
       closeBtn.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5" aria-hidden="true"></i>';
       closeBtn.onclick = (e) => {
         e.stopPropagation();
@@ -6315,10 +6325,10 @@ const providerKeyUi = {
 };
 const providerKeyFields = { openai: 'inputOpenai', gemini: 'inputGemini', groq: 'inputGroq', elevenlabs: 'inputElevenlabs' };
 const providerKeyPlaceholders = {
-  openai: 'Enter your API key...',
-  gemini: 'Enter your Gemini API key...',
-  groq: 'Enter your Groq API key...',
-  elevenlabs: 'Enter your ElevenLabs API key...'
+  openai: 'Введите API-ключ...',
+  gemini: 'Введите API-ключ Gemini...',
+  groq: 'Введите API-ключ Groq...',
+  elevenlabs: 'Введите API-ключ ElevenLabs...'
 };
 
 function updateProviderKeyUI(provider) {
@@ -6327,8 +6337,8 @@ function updateProviderKeyUI(provider) {
   if (!state || !input) return;
   const locked = state.configured && !state.editing;
   input.disabled = locked;
-  input.placeholder = locked ? `Key saved ····${state.hint}` : providerKeyPlaceholders[provider];
-  input.parentElement?.querySelector('button[aria-label="Show / Hide"]')?.classList.toggle('hidden', locked);
+  input.placeholder = locked ? `Ключ сохранён ····${state.hint}` : providerKeyPlaceholders[provider];
+  input.parentElement?.querySelector('button[aria-label="Показать / скрыть"]')?.classList.toggle('hidden', locked);
   const delWrap = document.getElementById(`delete${provider[0].toUpperCase()}${provider.slice(1)}KeyWrap`);
   if (delWrap) delWrap.classList.toggle('hidden', !locked);
   document.getElementById(`change${provider[0].toUpperCase()}${provider.slice(1)}Key`)?.classList.toggle('hidden', !state.configured || state.editing);
@@ -6351,32 +6361,32 @@ function updateProviderKeyUI(provider) {
     stateLabel.className = 'text-[11px] leading-snug';
     if (locked) {
       stateLabel.classList.add('text-zinc-400');
-      stateLabel.textContent = 'API key is saved. Use Test Connection to check it, or Change Key to replace it.';
+      stateLabel.textContent = 'API-ключ сохранён. Проверьте его кнопкой «Проверить подключение» или замените кнопкой «Сменить ключ».';
     } else if (state.validated) {
       stateLabel.classList.add('text-emerald-400');
-      stateLabel.textContent = 'Key verified. Click Save Key below to apply.';
+      stateLabel.textContent = 'Ключ проверен. Нажмите «Сохранить ключ» ниже, чтобы применить.';
     } else if (hasUnsavedTypedKey) {
       stateLabel.classList.add('text-amber-400');
       stateLabel.textContent = state.configured
-        ? 'Unsaved replacement key — click Test Connection to verify before saving.'
-        : 'Unsaved key entered — click Test Connection to verify and enable Save Key.';
+        ? 'Новый ключ не сохранён: проверьте его кнопкой «Проверить подключение» перед сохранением.'
+        : 'Ключ введён, но не сохранён: проверьте его кнопкой «Проверить подключение», чтобы стала доступна кнопка «Сохранить ключ».';
       if (statusEl && !statusEl.textContent.trim()) {
-        statusEl.innerHTML = '<span class="text-amber-400">Unsaved • Test to save</span>';
+        statusEl.innerHTML = '<span class="text-amber-400">Не сохранён • проверьте</span>';
       }
     } else {
       stateLabel.classList.add('text-zinc-400');
       stateLabel.textContent = state.configured
-        ? 'Enter a replacement key. The current key stays active until you save.'
-        : 'No API key saved yet. Test the key, then save it.';
+        ? 'Введите новый ключ. Текущий действует, пока вы не сохраните новый.'
+        : 'API-ключ ещё не сохранён. Проверьте ключ, затем сохраните.';
     }
   }
   if (editHint) {
     if (!locked && state.validated) {
       editHint.className = 'text-[11px] leading-snug mt-1 text-emerald-400';
-      editHint.textContent = 'Key verified. Click Save Key to apply.';
+      editHint.textContent = 'Ключ проверен. Нажмите «Сохранить ключ», чтобы применить.';
     } else if (!locked && hasUnsavedTypedKey) {
       editHint.className = 'text-[11px] leading-snug mt-1 text-amber-400';
-      editHint.textContent = 'Click Test Connection to verify before saving.';
+      editHint.textContent = 'Перед сохранением проверьте ключ кнопкой «Проверить подключение».';
     } else {
       editHint.className = 'hidden text-[11px] leading-snug mt-1';
       editHint.textContent = '';
@@ -6435,13 +6445,13 @@ async function deleteProviderKey(provider) {
   if (typeof closeAllOptionInfoPopovers === 'function') closeAllOptionInfoPopovers();
   const label = PROVIDER_KEY_LABELS[provider] || provider;
   const confirmed = await showConfirmModal(
-    'Delete API key?',
+    'Удалить API-ключ?',
     `The saved ${label} API key (····${state.hint}) will be removed from Luna.`,
     'Delete',
     'danger'
   );
   if (!confirmed) return;
-  showToast('Deleting keys needs a small backend update. Your key was not removed.', 'info');
+  showToast('Удаление ключей требует небольшого обновления бэкенда. Ключ не был удалён.', 'info');
 }
 
 async function saveProviderKey(provider, options = {}) {
@@ -6461,7 +6471,7 @@ async function saveProviderKey(provider, options = {}) {
       body: JSON.stringify(payload)
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Could not save API key');
+    if (!res.ok) throw new Error(data.detail || 'Не удалось сохранить API-ключ');
     const savedValue = input.value.trim();
     state.configured = true;
     state.hint = savedValue.slice(-4);
@@ -6480,7 +6490,7 @@ async function saveProviderKey(provider, options = {}) {
     if (provider === 'openai') loadOpenaiModels();
     return true;
   } catch (err) {
-    showToast(err.message || 'Could not save API key', true);
+    showToast(err.message || 'Не удалось сохранить API-ключ', true);
     return false;
   }
 }
@@ -6736,9 +6746,9 @@ async function setLlmProvider(value) {
   closeMenu('llmProviderMenu');
   if (freeFastModeEnabled && nextVal !== 'local') {
     const proceed = await showConfirmModal(
-      'Turn off Free & Fast Mode?',
-      'Changing Clip analysis provider will turn off Free & Fast Mode. Continue?',
-      'Continue'
+      'Выключить режим Free & Fast?',
+      'Смена провайдера анализа клипов выключит режим Free & Fast. Продолжить?',
+      'Продолжить'
     );
     if (!proceed) return;
     freeFastModeEnabled = false;
@@ -6757,9 +6767,9 @@ async function selectTranscribe(value) {
   closeMenu('transcribeMenu');
   if (freeFastModeEnabled && nextVal !== 'youtube') {
     const proceed = await showConfirmModal(
-      'Turn off Free & Fast Mode?',
-      'Changing Transcription provider will turn off Free & Fast Mode. Continue?',
-      'Continue'
+      'Выключить режим Free & Fast?',
+      'Смена провайдера транскрибации выключит режим Free & Fast. Продолжить?',
+      'Продолжить'
     );
     if (!proceed) return;
     freeFastModeEnabled = false;
@@ -6774,7 +6784,7 @@ async function selectTranscribe(value) {
 
 function setClipLanguage(value) {
   const input = document.getElementById('selectClipLanguage');
-  if (input) input.value = value || 'id';
+  if (input) input.value = value || 'ru';
   syncClipLanguageUI();
   closeMenu('clipLanguageMenu');
   syncSettingsDirtyState();
@@ -6812,7 +6822,7 @@ function renderOpenaiModelItems(names) {
   names.forEach((name) => {
     items.appendChild(buildSelectRow(name, name, () => selectOpenaiModel(name)));
   });
-  items.appendChild(buildSelectRow(CUSTOM_MODEL, 'Custom...', () => selectOpenaiModel(CUSTOM_MODEL)));
+  items.appendChild(buildSelectRow(CUSTOM_MODEL, 'Другое...', () => selectOpenaiModel(CUSTOM_MODEL)));
   attachSettingsGliding(document.getElementById('openaiModelMenu'));
   syncModelMenu();
 }
@@ -6864,14 +6874,14 @@ syncLlmProviderUI();
 syncTranscribeUI();
 syncClipLanguageUI();
 
-// While "Custom..." is active, the trigger should mirror what is typed.
+// While "Другое..." is active, the trigger should mirror what is typed.
 const customModelInput = document.getElementById('inputOpenaiModel');
 if (customModelInput) {
   customModelInput.addEventListener('input', () => {
     const hidden = document.getElementById('selectOpenaiModel');
     if (hidden && hidden.value === CUSTOM_MODEL) {
       const label = document.getElementById('openaiModelTriggerLabel');
-      if (label) label.textContent = customModelInput.value.trim() || 'Custom...';
+      if (label) label.textContent = customModelInput.value.trim() || 'Другое...';
     }
     syncSettingsDirtyState();
   });
@@ -6887,7 +6897,7 @@ function getSettingsSnapshot() {
     storage_dir: (document.getElementById('inputStorage')?.value || '').trim(),
     llm_provider: document.getElementById('selectLlmProvider')?.value || '',
     transcribe_provider: document.getElementById('selectTranscribeProvider')?.value || '',
-    clip_language: document.getElementById('selectClipLanguage')?.value || 'id',
+    clip_language: document.getElementById('selectClipLanguage')?.value || 'ru',
     openai_base_url: (document.getElementById('inputOpenaiBase')?.value || '').trim(),
     openai_model: (document.getElementById('inputOpenaiModel')?.value || '').trim(),
   };
@@ -6923,7 +6933,7 @@ function guardUnsavedSettingsLeave() {
   if (settingsPromptToastId) {
     lunaToast.attention(
       settingsPromptToastId,
-      'Save or cancel your changes before leaving Settings.'
+      'Сохраните или отмените изменения, прежде чем уйти из настроек.'
     );
   }
   return true;
@@ -6989,19 +6999,19 @@ function syncSettingsDirtyState() {
     if (!settingsPromptToastId || !lunaToast.has(settingsPromptToastId)) {
       settingsPromptToastId = lunaToast.add({
         type: 'default',
-        title: 'Save changes?',
-        description: 'Unsaved settings.',
+        title: 'Сохранить изменения?',
+        description: 'Есть несохранённые настройки.',
         timeout: 0,
         closable: false,
         actions: [
           {
             id: 'btnToastCancelSettings',
-            children: 'Cancel',
+            children: 'Отмена',
             onClick: () => revertSettingsToSnapshot()
           },
           {
             id: 'btnToastSaveSettings',
-            children: 'Save',
+            children: 'Сохранить',
             variant: 'primary',
             onClick: () => saveSettings()
           }
@@ -7035,13 +7045,13 @@ function captureSettingsSnapshot() {
 async function loadSettingsData() {
   try {
     const res = await fetch('/api/settings');
-    if (!res.ok) throw new Error('Could not load settings');
+    if (!res.ok) throw new Error('Не удалось загрузить настройки');
     const data = await res.json();
 
     const openaiFields = {
       selectLlmProvider: data.llm_provider,
       selectTranscribeProvider: data.transcribe_provider,
-      selectClipLanguage: data.clip_language || 'id',
+      selectClipLanguage: data.clip_language || 'ru',
       inputOpenaiBase: data.openai_base_url,
       inputOpenaiModel: data.openai_model
     };
@@ -7050,7 +7060,7 @@ async function loadSettingsData() {
     aiFastMode = freeFastModeEnabled
       ? true
       : (typeof data.fast_partial_default === 'boolean' ? data.fast_partial_default : true);
-    defaultClipLanguage = data.clip_language || 'id';
+    defaultClipLanguage = data.clip_language || 'ru';
     if (!__navLayoutSaving && data.nav_layout && (data.nav_layout === 'side' || data.nav_layout === 'top')) {
       applyNavLayout(data.nav_layout);
     }
@@ -7132,12 +7142,12 @@ async function loadSettingsData() {
 async function saveSettings() {
   const storageInput = document.getElementById('inputStorage');
   if (!storageInput || !storageInput.value.trim()) {
-    triggerInputError('wrapStorage', 'errStorage', 'Storage directory is required.');
+    triggerInputError('wrapStorage', 'errStorage', 'Укажите папку хранилища.');
     return;
   }
 
   const isPathChanged = Boolean(currentStorageDir && storageInput.value.trim().toLowerCase() !== currentStorageDir.toLowerCase());
-  const nextClipLang = document.getElementById('selectClipLanguage')?.value || 'id';
+  const nextClipLang = document.getElementById('selectClipLanguage')?.value || 'ru';
   const payload = {
     free_fast_mode: Boolean(freeFastModeEnabled),
     fast_partial_default: Boolean(freeFastModeEnabled || aiFastMode),
@@ -7154,7 +7164,7 @@ async function saveSettings() {
   const toastCancelBtn = document.getElementById('btnToastCancelSettings');
   if (toastSaveBtn) {
     toastSaveBtn.disabled = true;
-    toastSaveBtn.textContent = 'Saving...';
+    toastSaveBtn.textContent = 'Сохранение...';
   }
   if (toastCancelBtn) toastCancelBtn.disabled = true;
 
@@ -7185,13 +7195,13 @@ async function saveSettings() {
         const testData = await testRes.json();
         const stEl = document.getElementById(meta.statusId);
         if (!testRes.ok || !testData.valid) {
-          const errMsg = testData.message || 'Invalid key';
+          const errMsg = testData.message || 'Неверный ключ';
           if (stEl) stEl.innerHTML = `<span class="text-red-400">✗ ${escapeHtml(errMsg)}</span>`;
-          triggerInputError(meta.wrapId, meta.wrapId.replace('wrap', 'err'), `Key ${provider} is invalid: ${errMsg}`);
-          throw new Error(`Key ${provider.toUpperCase()} is invalid: ${errMsg}`);
+          triggerInputError(meta.wrapId, meta.wrapId.replace('wrap', 'err'), `Ключ ${provider} неверен: ${errMsg}`);
+          throw new Error(`Ключ ${provider.toUpperCase()} неверен: ${errMsg}`);
         }
         state.validated = true;
-        if (stEl) stEl.innerHTML = '<span class="text-emerald-400">✓ Connection valid · Saved</span>';
+        if (stEl) stEl.innerHTML = '<span class="text-emerald-400">✓ Подключение работает · сохранено</span>';
       }
       payload[meta.field] = candidateKey;
       verifiedProviders.push({ provider, candidateKey });
@@ -7204,7 +7214,7 @@ async function saveSettings() {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.detail || 'Could not save settings');
+      throw new Error(data.detail || 'Не удалось сохранить настройки');
     }
 
     verifiedProviders.forEach(({ provider, candidateKey }) => {
@@ -7227,9 +7237,9 @@ async function saveSettings() {
     dismissSettingsPromptToast();
 
     if (data.migrated && data.migrated.migrated_files > 0) {
-      showToast(`Settings saved. ${data.migrated.migrated_files} files moved to the new folder.`);
+      showToast(`Настройки сохранены. Перемещено файлов: ${data.migrated.migrated_files}.`);
     } else {
-      showToast('Settings saved successfully');
+      showToast('Настройки сохранены');
     }
 
     if (data.stats) {
@@ -7248,13 +7258,13 @@ async function saveSettings() {
   } catch (err) {
     if (toastSaveBtn) {
       toastSaveBtn.disabled = false;
-      toastSaveBtn.textContent = 'Save';
+      toastSaveBtn.textContent = 'Сохранить';
     }
     if (toastCancelBtn) toastCancelBtn.disabled = false;
     if (err.message && err.message.toLowerCase().includes('directory')) {
       triggerInputError('wrapStorage', 'errStorage', err.message);
     }
-    showToast(err.message || 'Could not save settings', true);
+    showToast(err.message || 'Не удалось сохранить настройки', true);
   }
 }
 
@@ -7312,7 +7322,7 @@ function renderStudioBackgroundCards() {
     if (isSaving) {
       const savingLabel = document.createElement('span');
       savingLabel.className = 'text-[10px] font-sans text-emerald-400 shrink-0';
-      savingLabel.textContent = 'Saving...';
+      savingLabel.textContent = 'Сохранение...';
       meta.appendChild(savingLabel);
     } else if (isActive) {
       const checkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -7350,7 +7360,7 @@ async function selectStudioBackground(bgId) {
     __studioBgStatusTimer = null;
   }
   if (statusEl) {
-    statusEl.textContent = 'Saving...';
+    statusEl.textContent = 'Сохранение...';
     statusEl.className = 'text-[11px] text-emerald-400 font-sans';
   }
   renderStudioBackgroundCards();
@@ -7364,7 +7374,7 @@ async function selectStudioBackground(bgId) {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.detail || 'Could not save background');
+      throw new Error(data.detail || 'Не удалось сохранить фон студии');
     }
     const elapsed = Date.now() - startedAt;
     if (elapsed < 260) {
@@ -7376,14 +7386,14 @@ async function selectStudioBackground(bgId) {
     __studioBgSavingId = null;
     renderStudioBackgroundCards();
     if (statusEl) {
-      statusEl.textContent = 'Saved';
+      statusEl.textContent = 'Сохранено';
       statusEl.className = 'text-[11px] text-emerald-400 font-sans';
       __studioBgStatusTimer = setTimeout(() => {
-        statusEl.textContent = 'Auto-saves on click';
+        statusEl.textContent = 'Сохраняется по клику';
         statusEl.className = 'text-[11px] text-zinc-500 font-sans';
       }, 2200);
     }
-    showToast(`Studio background set to ${applied.name || bgId}`);
+    showToast(`Фон студии: ${applied.name || bgId}`);
   } catch (err) {
     __studioBgSavingId = null;
     if (typeof window.applyStudioBackground === 'function') {
@@ -7391,10 +7401,10 @@ async function selectStudioBackground(bgId) {
     }
     renderStudioBackgroundCards();
     if (statusEl) {
-      statusEl.textContent = 'Auto-saves on click';
+      statusEl.textContent = 'Сохраняется по клику';
       statusEl.className = 'text-[11px] text-zinc-500 font-sans';
     }
-    showToast(err.message || 'Could not save studio background', true);
+    showToast(err.message || 'Не удалось сохранить фон студии', true);
   }
 }
 
@@ -7414,7 +7424,7 @@ window.loadOpenaiModels = async function () {
 
   // With no typed key the server uses the saved one, for the saved base URL only.
   if (apiKey || providerKeyUi.openai.configured) {
-    status.innerText = 'Loading models...';
+    status.innerText = 'Загружаем модели...';
     try {
       const res = await fetch('/api/settings/openai-models', {
         method: 'POST',
@@ -7426,14 +7436,14 @@ window.loadOpenaiModels = async function () {
       });
       if (!res.ok) throw new Error(String(res.status));
       models = (await res.json()).models || [];
-      status.innerText = `${models.length} models`;
+      status.innerText = `Моделей: ${models.length}`;
     } catch (err) {
-      status.innerText = 'Could not load models';
+      status.innerText = 'Не удалось загрузить модели';
     }
   } else {
     status.innerText = providerKeyUi.openai.configured
-      ? 'Saved key is hidden; change it to refresh models'
-      : 'Add an API key to list models';
+      ? 'Ключ сохранён и скрыт; смените его, чтобы обновить список моделей'
+      : 'Добавьте API-ключ, чтобы увидеть модели';
   }
 
   const names = current && !models.includes(current) ? [current, ...models] : models;
@@ -7452,7 +7462,7 @@ async function testApiKey(provider, wrapId, inputId, statusElId, btn) {
   const candidateKey = inputEl?.value.trim() || '';
 
   if (!inputEl || !state || (state.editing && !candidateKey) || (!state.editing && !state.configured)) {
-    triggerInputError(wrapId, wrapId.replace('wrap', 'err'), `Key ${provider} cannot be empty.`);
+    triggerInputError(wrapId, wrapId.replace('wrap', 'err'), `Ключ ${provider} не может быть пустым.`);
     if (statusEl) statusEl.innerHTML = '';
     return;
   }
@@ -7484,25 +7494,25 @@ async function testApiKey(provider, wrapId, inputId, statusElId, btn) {
         updateProviderKeyUI(provider);
         const savedOk = await saveProviderKey(provider, { auto: true });
         if (savedOk) {
-          if (statusEl) statusEl.innerHTML = '<span class="text-emerald-400">✓ Connection valid · Saved</span>';
+          if (statusEl) statusEl.innerHTML = '<span class="text-emerald-400">✓ Подключение работает · сохранено</span>';
         } else if (statusEl) {
-          statusEl.innerHTML = '<span class="text-emerald-400">✓ Connection valid · click Save Key to apply</span>';
+          statusEl.innerHTML = '<span class="text-emerald-400">✓ Подключение работает · нажмите «Сохранить ключ»</span>';
         }
       } else {
-        if (statusEl) statusEl.innerHTML = '<span class="text-emerald-400">✓ Saved key connection is valid</span>';
-        showToast(`${provider.toUpperCase()} saved key connection is valid`);
+        if (statusEl) statusEl.innerHTML = '<span class="text-emerald-400">✓ Сохранённый ключ работает</span>';
+        showToast(`Сохранённый ключ ${provider.toUpperCase()} работает`);
       }
       if (provider === 'openai') loadOpenaiModels();
     } else {
-      const errMsg = data.message || 'Invalid key';
+      const errMsg = data.message || 'Неверный ключ';
       if (statusEl) statusEl.innerHTML = `<span class="text-red-400">✗ ${escapeHtml(errMsg)}</span>`;
-      triggerInputError(wrapId, wrapId.replace('wrap', 'err'), `Key ${provider} is invalid: ${errMsg}`);
-      showToast(`Key ${provider.toUpperCase()} is invalid`, true);
+      triggerInputError(wrapId, wrapId.replace('wrap', 'err'), `Ключ ${provider} неверен: ${errMsg}`);
+      showToast(`Ключ ${provider.toUpperCase()} неверен`, true);
     }
   } catch (err) {
     if (icon) icon.classList.remove('animate-pulse', 'text-amber-400');
-    if (statusEl) statusEl.innerHTML = '<span class="text-red-400">✗ Network error</span>';
-    showToast(`Could not reach the server: ${err.message}`, true);
+    if (statusEl) statusEl.innerHTML = '<span class="text-red-400">✗ Ошибка сети</span>';
+    showToast(`Сервер недоступен: ${err.message}`, true);
   }
 }
 
@@ -7525,7 +7535,7 @@ function renderCookieStatus(cookiesData) {
   if (status === 'ready') {
     setDependencyIcon('chkCookies', 'check', 'w-4 h-4 text-emerald-400');
     if (cookieFileDetail) cookieFileDetail.innerText = `(${name}${sizePart} • YouTube login)`;
-    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Ready';
+    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Готово';
   } else if (status === 'no_youtube_login') {
     setDependencyIcon('chkCookies', 'triangle-alert', 'w-4 h-4 text-amber-400');
     if (cookieFileDetail) cookieFileDetail.innerText = `(${name}${sizePart} • no YouTube login)`;
@@ -7576,7 +7586,7 @@ function renderSystemDependencyStatuses(data, { detailed = false } = {}) {
       statusId: 'statusFfmpeg',
       icon: data.ffmpeg ? 'check' : 'x',
       cls: data.ffmpeg ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-red-400',
-      text: detailed ? (data.ffmpeg_version || (data.ffmpeg ? 'Available' : 'Not found')) : (data.ffmpeg ? 'Available' : 'Not found')
+      text: detailed ? (data.ffmpeg_version || (data.ffmpeg ? 'Available' : 'Ничего не найдено')) : (data.ffmpeg ? 'Available' : 'Ничего не найдено')
     },
     {
       iconId: 'chkYtdlp',
@@ -7597,7 +7607,7 @@ function renderSystemDependencyStatuses(data, { detailed = false } = {}) {
       statusId: 'statusStorageAccess',
       icon: data.storage ? 'check' : 'x',
       cls: data.storage ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-red-400',
-      text: data.storage ? (detailed ? 'Read/write ready' : 'Writable') : 'Access denied'
+      text: data.storage ? (detailed ? 'Чтение и запись доступны' : 'Writable') : 'Нет доступа'
     }
   ];
 
@@ -7612,7 +7622,7 @@ async function runSystemCheck(btn) {
   const label = document.getElementById('checkSystemLabel');
   const startIcon = document.getElementById('checkSystemIcon');
   if (btn) btn.disabled = true;
-  if (label) label.innerText = 'Checking...';
+  if (label) label.innerText = 'Проверка...';
   if (startIcon) startIcon.classList.add('animate-spin', 'text-amber-400');
 
   const depIconIds = ['chkFfmpeg', 'chkYtdlp', 'chkOpencv', 'chkStorage'];
@@ -7634,7 +7644,7 @@ async function runSystemCheck(btn) {
 
   try {
     const res = await fetch('/api/settings/check-system', { method: 'POST' });
-    if (!res.ok) throw new Error('Could not check the system');
+    if (!res.ok) throw new Error('Не удалось проверить систему');
     const data = await res.json();
 
     renderSystemDependencyStatuses(data, { detailed: true });
@@ -7644,28 +7654,28 @@ async function runSystemCheck(btn) {
 
     const missingCritical = [];
     if (!data.ffmpeg) missingCritical.push('FFmpeg');
-    if (!data.storage) missingCritical.push('Storage access');
+    if (!data.storage) missingCritical.push('Доступ к хранилищу');
     const cookiesExists = Boolean(data.cookies && data.cookies.exists);
     const cookiesStatus = (data.cookies && data.cookies.status) || (cookiesExists ? 'ready' : 'empty');
     const cookiesReady = cookiesExists && cookiesStatus === 'ready';
     const cookiesWarning = cookiesExists && !cookiesReady;
 
     if (missingCritical.length) {
-      showToast(`Dependency check incomplete: missing ${missingCritical.join(' & ')}`, true);
+      showToast(`Проверка зависимостей не завершена, не найдено: ${missingCritical.join(', ')}`, true);
     } else if (cookiesWarning) {
-      showToast('Core utilities ready (cookies.txt needs a fresh YouTube login)', 'info');
+      showToast('Основные утилиты готовы (cookies.txt нужен свежий вход в YouTube)', 'info');
     } else if (!cookiesReady && !data.opencv) {
-      showToast('Core utilities ready (OpenCV inactive & YouTube cookies empty)', 'info');
+      showToast('Основные утилиты готовы (OpenCV неактивен, cookies YouTube не загружены)', 'info');
     } else if (!cookiesReady) {
-      showToast('Core utilities ready (YouTube cookies not uploaded)', 'info');
+      showToast('Основные утилиты готовы (cookies YouTube не загружены)', 'info');
     } else if (!data.opencv) {
-      showToast('Core utilities & cookies ready (OpenCV Face Tracker inactive)', 'info');
+      showToast('Утилиты и cookies готовы (Трекер лиц OpenCV неактивен)', 'info');
     } else {
-      showToast('All utilities & YouTube cookies are ready');
+      showToast('Все утилиты и cookies YouTube готовы');
     }
   } catch (e) {
     previousIcons.forEach(({ id, icon, cls }) => setDependencyIcon(id, icon, cls));
-    showToast(`Dependency check failed: ${e.message}`, true);
+    showToast(`Проверка зависимостей не прошла: ${e.message}`, true);
   } finally {
     checkingBadges.forEach((el) => el.classList.add('hidden'));
     if (btn) btn.disabled = false;
@@ -7699,7 +7709,7 @@ async function browseStorageFolder() {
           lucide.createIcons({ root: btn });
         }
 
-        showToast(`Moving saved Workspace media to ${newPath}...`, 'info');
+        showToast(`Перенос медиатеки в ${newPath}...`, 'info');
 
         const saveRes = await fetch('/api/settings', {
           method: 'POST',
@@ -7712,7 +7722,7 @@ async function browseStorageFolder() {
 
         const saveResult = await saveRes.json();
         if (!saveRes.ok) {
-          throw new Error(saveResult.detail || 'Could not move files to the new folder');
+          throw new Error(saveResult.detail || 'Не удалось переместить файлы в новую папку');
         }
 
         currentStorageDir = newPath;
@@ -7729,7 +7739,7 @@ async function browseStorageFolder() {
           } else {
             const filesEl = document.getElementById('settingsTotalFiles');
             const sizeEl = document.getElementById('settingsTotalSize');
-            if (filesEl) filesEl.innerText = `${saveResult.stats.total_files || 0} files`;
+            if (filesEl) filesEl.innerText = `Файлов: ${saveResult.stats.total_files || 0}`;
             if (sizeEl) sizeEl.innerText = `${saveResult.stats.total_size_mb || 0} MB`;
           }
         }
@@ -7737,18 +7747,18 @@ async function browseStorageFolder() {
         const migratedCount = saveResult.migrated ? (saveResult.migrated.migrated_files || 0) : 0;
         showToast(
           migratedCount > 0
-            ? `Workspace media moved to ${newPath} (${migratedCount} files)`
-            : `Workspace folder updated to ${newPath}`
+            ? `Медиатека перенесена в ${newPath} (файлов: ${migratedCount})`
+            : `Папка медиатеки изменена на ${newPath}`
         );
 
         // Sync the Media Vault list.
         if (typeof loadVaultItems === 'function') loadVaultItems();
       }
     } else {
-      showToast('Could not open the folder picker', true);
+      showToast('Не удалось открыть выбор папки', true);
     }
   } catch (err) {
-    showToast(`Could not move files: ${err.message}`, true);
+    showToast(`Не удалось переместить файлы: ${err.message}`, true);
   } finally {
     if (btn) {
       btn.innerHTML = originalHtml;
@@ -7767,12 +7777,12 @@ async function openExplorer() {
       body: JSON.stringify({ folder: folderVal })
     });
     if (res.ok) {
-      showToast('Opening the storage folder', 'info');
+      showToast('Открываем папку хранилища', 'info');
     } else {
-      showToast('Could not open the folder in Explorer', true);
+      showToast('Не удалось открыть папку в проводнике', true);
     }
   } catch (err) {
-    showToast('Could not open the folder in Explorer', true);
+    showToast('Не удалось открыть папку в проводнике', true);
   }
 }
 
@@ -7787,7 +7797,7 @@ async function handleCookieUpload(input) {
         body: JSON.stringify({ filename: file.name, content: text })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Could not upload cookies');
+      if (!res.ok) throw new Error(data.detail || 'Не удалось загрузить cookies');
 
       const cookiesInfo = data.cookies || {
         exists: true,
@@ -7797,16 +7807,16 @@ async function handleCookieUpload(input) {
       };
       renderCookieStatus(cookiesInfo);
       if (cookiesInfo.status === 'no_youtube_login') {
-        showToast('Uploaded cookies.txt has no signed-in YouTube session', 'info');
+        showToast('В cookies.txt нет активной сессии YouTube', 'info');
       } else if (cookiesInfo.status === 'expired') {
-        showToast('Uploaded YouTube cookies have expired; export fresh cookies while logged in', 'info');
+        showToast('Cookies YouTube истекли; экспортируйте свежие, будучи в системе', 'info');
       } else if (cookiesInfo.status === 'invalid') {
-        showToast('Uploaded file is not valid Netscape cookies.txt format', true);
+        showToast('Файл не в формате Netscape cookies.txt', true);
       } else {
-        showToast(`File ${file.name} uploaded successfully`);
+        showToast(`Файл ${file.name} загружен`);
       }
     } catch (err) {
-      showToast(`Could not load cookies: ${err.message}`, true);
+      showToast(`Не удалось загрузить cookies: ${err.message}`, true);
     } finally {
       input.value = '';
     }
@@ -7817,11 +7827,11 @@ async function clearYoutubeCookies() {
   try {
     const res = await fetch('/api/settings/cookies', { method: 'DELETE' });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Could not remove cookies');
+    if (!res.ok) throw new Error(data.detail || 'Не удалось удалить cookies');
     renderCookieStatus(data.cookies || { exists: false, status: 'empty' });
-    showToast('YouTube cookies removed');
+    showToast('Cookies YouTube удалены');
   } catch (err) {
-    showToast(`Could not remove cookies: ${err.message}`, true);
+    showToast(`Не удалось удалить cookies: ${err.message}`, true);
   }
 }
 
@@ -7832,7 +7842,7 @@ async function loadVaultItems() {
 
   try {
     const res = await fetch('/api/vault/projects');
-    if (!res.ok) throw new Error('Could not load Workspace');
+    if (!res.ok) throw new Error('Не удалось загрузить медиатеку');
     const data = await res.json();
     vaultProjects = data.projects || [];
     nextWorkspaceIndex = data.next_workspace_index || 1;
@@ -7884,7 +7894,7 @@ function updateVaultStatsUI() {
   if (totalFiles) totalFiles.innerText = totalCount;
 
   const settingsFiles = document.getElementById('settingsTotalFiles');
-  if (settingsFiles) settingsFiles.innerText = `${totalCount} files`;
+  if (settingsFiles) settingsFiles.innerText = `Файлов: ${totalCount}`;
 
   let sizeStr = '0 MB';
   if (vaultStats.total_gb && vaultStats.total_gb >= 1.0) {
@@ -7920,13 +7930,13 @@ function updateVaultStatsUI() {
 }
 
 const LUNA_STORAGE_BUCKET_PALETTE = {
-  ai_clip: { label: 'AI Clipper', grad: ['#7c3aed', '#a855f7'], swatch: '#8b5cf6' },
-  yt_video: { label: 'YouTube Video', grad: ['#0284c7', '#38bdf8'], swatch: '#0ea5e9' },
-  yt_trim: { label: 'Video Trimmer', grad: ['#4f46e5', '#818cf8'], swatch: '#6366f1' },
+  ai_clip: { label: 'ИИ-клипы', grad: ['#7c3aed', '#a855f7'], swatch: '#8b5cf6' },
+  yt_video: { label: 'Видео YouTube', grad: ['#0284c7', '#38bdf8'], swatch: '#0ea5e9' },
+  yt_trim: { label: 'Нарезка видео', grad: ['#4f46e5', '#818cf8'], swatch: '#6366f1' },
   ig_reels: { label: 'Instagram Reels', grad: ['#db2777', '#f472b6'], swatch: '#ec4899' },
   tt_video: { label: 'TikTok', grad: ['#0d9488', '#2dd4bf'], swatch: '#14b8a6' },
-  audio_mp3: { label: 'Audio MP3', grad: ['#059669', '#34d399'], swatch: '#10b981' },
-  other: { label: 'Other Media', grad: ['#52525b', '#a1a1aa'], swatch: '#71717a' },
+  audio_mp3: { label: 'Аудио MP3', grad: ['#059669', '#34d399'], swatch: '#10b981' },
+  other: { label: 'Другое медиа', grad: ['#52525b', '#a1a1aa'], swatch: '#71717a' },
 };
 
 function formatStorageBytesShort(bytes) {
@@ -8113,28 +8123,28 @@ function renderSettingsStorageChart() {
 
 const VAULT_MODE_OPTIONS_BY_PLATFORM = {
   all: [
-    { id: 'all', label: 'All Types' },
-    { id: 'clips', label: 'AI Clips' },
-    { id: 'trim', label: 'Video Trimmer' },
-    { id: 'video', label: 'Full Video' },
-    { id: 'audio', label: 'Audio MP3' },
+    { id: 'all', label: 'Все типы' },
+    { id: 'clips', label: 'ИИ-клипы' },
+    { id: 'trim', label: 'Нарезка видео' },
+    { id: 'video', label: 'Полное видео' },
+    { id: 'audio', label: 'Аудио MP3' },
   ],
   youtube: [
-    { id: 'all', label: 'All Types' },
-    { id: 'clips', label: 'AI Clips' },
-    { id: 'trim', label: 'Video Trimmer' },
-    { id: 'video', label: 'Full Video' },
-    { id: 'audio', label: 'Audio MP3' },
+    { id: 'all', label: 'Все типы' },
+    { id: 'clips', label: 'ИИ-клипы' },
+    { id: 'trim', label: 'Нарезка видео' },
+    { id: 'video', label: 'Полное видео' },
+    { id: 'audio', label: 'Аудио MP3' },
   ],
   instagram: [
-    { id: 'all', label: 'All Types' },
-    { id: 'clips', label: 'AI Clips' },
-    { id: 'video', label: 'Full Video' },
+    { id: 'all', label: 'Все типы' },
+    { id: 'clips', label: 'ИИ-клипы' },
+    { id: 'video', label: 'Полное видео' },
   ],
   tiktok: [
-    { id: 'all', label: 'All Types' },
-    { id: 'video', label: 'Video MP4' },
-    { id: 'audio', label: 'Audio MP3' },
+    { id: 'all', label: 'Все типы' },
+    { id: 'video', label: 'Видео MP4' },
+    { id: 'audio', label: 'Аудио MP3' },
   ],
   instagram: null,
 };
@@ -8142,8 +8152,8 @@ const VAULT_MODE_OPTIONS_BY_PLATFORM = {
 const VAULT_SORT_LABELS = {
   newest: 'Newest',
   oldest: 'Oldest',
-  files: 'Most Files',
-  alpha: 'Name A-Z',
+  files: 'Больше файлов',
+  alpha: 'По имени (A-Z)',
 };
 
 const VAULT_DROPDOWN_META = {
@@ -8510,13 +8520,13 @@ function matchesProjectSearch(proj) {
 function getProjectMeter(proj) {
   const bucket = getProjectWorkspaceBucket(proj);
   if (bucket === 'ai_clip') {
-    return { signal: 3, tone: '#ffffff', label: 'AI Clipper' };
+    return { signal: 3, tone: '#ffffff', label: 'ИИ-клипы' };
   }
   if (bucket === 'audio_mp3') {
-    return { signal: 3, tone: '#f59e0b', label: 'Audio MP3' };
+    return { signal: 3, tone: '#f59e0b', label: 'Аудио MP3' };
   }
   if (bucket === 'yt_trim') {
-    return { signal: 3, tone: '#a1a1aa', label: 'Video Trimmer' };
+    return { signal: 3, tone: '#a1a1aa', label: 'Нарезка видео' };
   }
   if (bucket === 'ig_reels') {
     return { signal: 3, tone: '#ec4899', label: 'Instagram Reels' };
@@ -8559,14 +8569,14 @@ function renderVaultGallery() {
     if (emptyState) {
       emptyState.classList.remove('hidden');
       if (currentVaultSearch) {
-        if (emptyTitle) emptyTitle.innerText = 'Not found';
-        if (emptyDesc) emptyDesc.innerText = `No projects match the search "${currentVaultSearch}".`;
+        if (emptyTitle) emptyTitle.innerText = 'Ничего не найдено';
+        if (emptyDesc) emptyDesc.innerText = `По запросу "${currentVaultSearch}" ничего не найдено.`;
       } else if (currentVaultFilter !== 'all' || currentVaultModeFilter !== 'all') {
-        if (emptyTitle) emptyTitle.innerText = 'Empty Category';
-        if (emptyDesc) emptyDesc.innerText = 'No projects match this filter yet.';
+        if (emptyTitle) emptyTitle.innerText = 'Пустая категория';
+        if (emptyDesc) emptyDesc.innerText = 'По этому фильтру пока ничего нет.';
       } else {
-        if (emptyTitle) emptyTitle.innerText = 'Empty Workspace';
-        if (emptyDesc) emptyDesc.innerText = 'No projects in Workspace yet.';
+        if (emptyTitle) emptyTitle.innerText = 'Медиатека пуста';
+        if (emptyDesc) emptyDesc.innerText = 'В медиатеке пока нет проектов.';
       }
     }
     return;
@@ -8605,7 +8615,7 @@ function renderVaultGallery() {
           ${escapeHtml(proj.workspace_name)}
         </span>
         <p class="mt-1.5 min-h-[44px] text-[13px] leading-relaxed text-zinc-400 line-clamp-2">
-          ${escapeHtml(proj.source_title || 'Media Project')}
+          ${escapeHtml(proj.source_title || 'Медиапроект')}
         </p>
       </div>
 
@@ -8625,7 +8635,7 @@ function renderVaultGallery() {
             type="button" 
             onclick="toggleVaultCardMenu('${proj.project_id}', this, event)" 
             class="t-card-btn-more${isVirtualProj ? ' hidden' : ''}"
-            aria-label="More actions"
+            aria-label="Действия"
             aria-haspopup="menu"
             aria-expanded="false"
             ${isVirtualProj ? 'disabled aria-disabled="true"' : ''}>
@@ -8640,7 +8650,7 @@ function renderVaultGallery() {
             type="button" 
             onclick="openProjectPage('${proj.project_id}')" 
             class="luna-open-link">
-            <span>Open</span>
+            <span>Открыть</span>
             <svg class="luna-open-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6 4L10 8L6 12"></path>
             </svg>
@@ -8746,7 +8756,7 @@ function configureVaultCardMenu(context) {
   if (renameBtn) renameBtn.classList.remove('hidden');
   if (sepEl) sepEl.classList.remove('hidden');
   if (deleteBtn) deleteBtn.classList.remove('hidden');
-  if (selectLabel) selectLabel.textContent = context.type === 'workspace-header' ? 'Select Files' : 'Select';
+  if (selectLabel) selectLabel.textContent = context.type === 'workspace-header' ? 'Выбрать файлы' : 'Select';
 
   if (context.type === 'file' && studioBtn && currentActiveProjectId) {
     const activeProj = vaultProjects.find(p => p.project_id === currentActiveProjectId);
@@ -8883,11 +8893,11 @@ function updateSelectionToolbar({ isOpen, selectedCount, allSelected, ariaLabel 
     if (ariaLabel) bar.setAttribute('aria-label', ariaLabel);
   }
   const countEl = document.getElementById('vaultSelectionCount');
-  if (countEl) countEl.textContent = `${selectedCount} selected`;
+  if (countEl) countEl.textContent = `Выбрано: ${selectedCount}`;
   const deleteBtn = document.getElementById('vaultSelectionDeleteBtn');
   if (deleteBtn) deleteBtn.disabled = selectedCount === 0;
   const selectAllBtn = document.getElementById('vaultSelectionSelectAllBtn');
-  if (selectAllBtn) selectAllBtn.textContent = allSelected ? 'Deselect all' : 'Select all';
+  if (selectAllBtn) selectAllBtn.textContent = allSelected ? 'Снять выделение' : 'Выбрать все';
 }
 
 function handleSelectionSelectAll() {
@@ -8958,7 +8968,7 @@ function syncVaultSelectionUI() {
     isOpen: vaultSelectionMode,
     selectedCount: vaultSelectedIds.size,
     allSelected: ids.length > 0 && ids.every(id => vaultSelectedIds.has(id)),
-    ariaLabel: 'Selected workspaces',
+    ariaLabel: 'Выбранные медиатеки',
   });
 }
 
@@ -9027,7 +9037,7 @@ function syncFileSelectionUI() {
     isOpen: vaultFileSelectionMode,
     selectedCount: vaultFileSelectedIds.size,
     allSelected: ids.length > 0 && ids.every(id => vaultFileSelectedIds.has(id)),
-    ariaLabel: 'Selected files',
+    ariaLabel: 'Выбранные файлы',
   });
 }
 
@@ -9060,7 +9070,7 @@ function updateProjectDetailHeaderMeta(proj) {
   const btnDetailMenu = document.getElementById('btnProjectDetailMenu');
 
   if (countEl) countEl.innerText = `${files.length} Media ${files.length === 1 ? 'File' : 'Files'}`;
-  if (sizeEl) sizeEl.innerText = `${formatBytes(totalSize)} Total`;
+  if (sizeEl) sizeEl.innerText = `Всего: ${formatBytes(totalSize)}`;
   if (emptyState) emptyState.classList.toggle('hidden', files.length > 0);
   if (btnDetailMenu) {
     btnDetailMenu.classList.toggle('hidden', !!proj.virtual && files.length === 0);
@@ -9079,11 +9089,11 @@ function confirmBulkDeleteVaultProjects() {
 
   if (ids.length === 1) {
     const proj = vaultProjects.find(p => p.project_id === ids[0]);
-    if (heading) heading.innerText = 'Delete this workspace?';
-    if (desc) desc.innerText = `Are you sure you want to delete workspace "${(proj && proj.workspace_name) || 'Workspace'}"? All files in it will be deleted and cannot be recovered.`;
+    if (heading) heading.innerText = 'Удалить медиатеку?';
+    if (desc) desc.innerText = `Удалить медиатеку "${(proj && proj.workspace_name) || 'Медиатека'}"? Все файлы в ней будут удалены без возможности восстановления.`;
   } else {
-    if (heading) heading.innerText = `Delete ${ids.length} workspaces?`;
-    if (desc) desc.innerText = `All files in the ${ids.length} selected workspaces will be deleted and cannot be recovered.`;
+    if (heading) heading.innerText = `Удалить выбранные медиатеки (${ids.length})?`;
+    if (desc) desc.innerText = `Все файлы в выбранных медиатеках (${ids.length}) будут удалены без возможности восстановления.`;
   }
   if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
@@ -9103,7 +9113,7 @@ async function executeBulkDeleteVaultProjects() {
 
   if (confirmBtn) confirmBtn.disabled = true;
   if (btnSpinner) btnSpinner.classList.remove('hidden');
-  if (btnText) btnText.innerText = 'Deleting...';
+  if (btnText) btnText.innerText = 'Удаление...';
 
   releaseMediaLocks();
 
@@ -9137,8 +9147,8 @@ async function executeBulkDeleteVaultProjects() {
 
   if (failedIds.length) {
     showNoticeModal(
-      'Some workspaces could not be deleted',
-      `Could not delete: ${failedNames.join(', ')}. Close any files that are open elsewhere and try again.`
+      'Часть медиатек не удалось удалить',
+      `Не удалось удалить: ${failedNames.join(', ')}. Закройте открытые файлы и попробуйте снова.`
     );
   }
 }
@@ -9155,12 +9165,12 @@ function confirmBulkDeleteVaultItems() {
 
   if (ids.length === 1) {
     const file = findActiveProjectFile(ids[0]);
-    const label = (file && (file.title || file.filename)) || 'this file';
-    if (heading) heading.innerText = 'Delete this file?';
-    if (desc) desc.innerText = `Are you sure you want to delete "${label}"? This action cannot be undone.`;
+    const label = (file && (file.title || file.filename)) || 'этот файл';
+    if (heading) heading.innerText = 'Удалить файл?';
+    if (desc) desc.innerText = `Удалить "${label}"? Действие нельзя отменить.`;
   } else {
-    if (heading) heading.innerText = `Delete ${ids.length} files?`;
-    if (desc) desc.innerText = `${ids.length} selected files will be permanently removed from this workspace.`;
+    if (heading) heading.innerText = `Удалить выбранные файлы (${ids.length})?`;
+    if (desc) desc.innerText = `Выбранные файлы (${ids.length}) будут удалены из этой медиатеки без возможности восстановления.`;
   }
   if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
@@ -9180,7 +9190,7 @@ async function executeBulkDeleteVaultItems() {
 
   if (confirmBtn) confirmBtn.disabled = true;
   if (btnSpinner) btnSpinner.classList.remove('hidden');
-  if (btnText) btnText.innerText = 'Deleting...';
+  if (btnText) btnText.innerText = 'Удаление...';
 
   ids.forEach(id => {
     const cardEl = document.getElementById(`vault-card-${id}`);
@@ -9241,8 +9251,8 @@ async function executeBulkDeleteVaultItems() {
 
   if (failedIds.length) {
     showNoticeModal(
-      'Some files could not be deleted',
-      `Could not delete: ${failedNames.join(', ')}. Close any files that are open elsewhere and try again.`
+      'Часть файлов не удалось удалить',
+      `Не удалось удалить: ${failedNames.join(', ')}. Закройте открытые файлы и попробуйте снова.`
     );
   }
 }
@@ -9345,7 +9355,7 @@ async function openProjectPage(projectId) {
     srcEl.classList.add('hidden');
   }
   if (countEl) countEl.innerText = `${files.length} Media ${files.length === 1 ? 'File' : 'Files'}`;
-  if (sizeEl) sizeEl.innerText = `${formatBytes(totalSize)} Total`;
+  if (sizeEl) sizeEl.innerText = `Всего: ${formatBytes(totalSize)}`;
   if (dateEl) dateEl.innerText = formatSavedDate(proj.created_at);
   if (breadcrumbEl) breadcrumbEl.innerText = `${proj.project_id}`;
 
@@ -9478,7 +9488,7 @@ function formatCompactRatio(width, height) {
   const rw = Math.round(w / g);
   const rh = Math.round(h / g);
   if (rw <= 21 && rh <= 21) return `${rw}:${rh}`;
-  // Fallback continued-fraction search so odd "Original" dimensions still show a compact ratio.
+  // Fallback continued-fraction search so odd "Исходное" dimensions still show a compact ratio.
   const target = w / h;
   let best = { num: rw, den: rh, err: Infinity };
   for (let den = 1; den <= 16; den++) {
@@ -9614,7 +9624,7 @@ function closeProjectPage(options = {}) {
   if (!options.preserveHash) {
     syncLocationHash(currentMainTab === 'vault' ? '#vault' : '', { replace: true });
   }
-  document.title = currentMainTab === 'vault' ? 'Luna: Workspace' : 'Luna: AI Video Clipper & Downloader';
+  document.title = currentMainTab === 'vault' ? 'Klypix: Медиатека' : 'Klypix: ИИ-нарезка видео и скачивание';
 
   const listView = document.getElementById('vaultProjectsListView');
   const clipContainer = document.getElementById('clipperWorkflowContainer');
@@ -9771,7 +9781,7 @@ window.compactSutroPlayers = function () {
           cursor: pointer !important;
         }
         /* One time display only, and always the one that carries the duration.
-           The theme ships <media-time-display> and <media-time-display showduration>
+           The theme ships <media-time-display> и <media-time-display showduration>
            and hides one per breakpoint; picking the duration variant keeps
            "current / total" visible on every card size (and H:MM:SS for long videos). */
         media-time-display {
@@ -10451,7 +10461,7 @@ function drawClipperConnectors() {
       d = `M ${p1.x} ${p1.y} C ${p1.x + k} ${p1.y}, ${p2.x - k} ${p2.y}, ${p2.x} ${p2.y}`;
     } else {
       // Opposite direction (user dragged target to the left / backward):
-      // Smoothly loops out of A's right port and enters B's left port from behind, exactly like n8n
+      // Smoothly loops out of A's right port и enters B's left port from behind, exactly like n8n
       const loopDist = Math.max(Math.abs(dx) * 0.45, 60);
       d = `M ${p1.x} ${p1.y} C ${p1.x + loopDist} ${p1.y}, ${p2.x - loopDist} ${p2.y}, ${p2.x} ${p2.y}`;
     }
@@ -10603,7 +10613,7 @@ function renderClipperWorkflow(proj) {
   const files = proj.files || [];
   clipperFilesCache = files;
 
-  const sourceTitle = proj.source_title ? escapeHtml(proj.source_title) : (files[0] && files[0].title ? escapeHtml(files[0].title) : 'Source Video');
+  const sourceTitle = proj.source_title ? escapeHtml(proj.source_title) : (files[0] && files[0].title ? escapeHtml(files[0].title) : 'Исходное видео');
   const titleLower = String(proj.source_title || proj.workspace_name || '').toLowerCase();
 
   // Source Channel / Creator extraction (pure factual extraction)
@@ -10636,7 +10646,7 @@ function renderClipperWorkflow(proj) {
     ? `<a href="${encodeURI(rawUrl)}" target="_blank" rel="noopener noreferrer" class="block text-[11px] font-medium text-white hover:text-white leading-tight truncate mt-0.5 hover:underline" data-no-drag="true">
             ${escapeHtml(displayUrl)}
           </a>`
-    : `<span class="block text-[11px] font-medium text-zinc-500 leading-tight truncate mt-0.5">Source unavailable</span>`;
+    : `<span class="block text-[11px] font-medium text-zinc-500 leading-tight truncate mt-0.5">Источник недоступен</span>`;
 
   // NODE 1: Trigger Node / Source Input (Exact matching dimensions: w-[224px] h-[238px])
   const triggerNode = document.createElement('div');
@@ -10646,23 +10656,23 @@ function renderClipperWorkflow(proj) {
 
   const platKey = String(proj.platform || 'youtube').toLowerCase();
   const sourceLinkLabel = platKey === 'instagram'
-    ? 'Instagram Link'
-    : (platKey === 'tiktok' ? 'TikTok Link' : 'YouTube Link');
+    ? 'Ссылка Instagram'
+    : (platKey === 'tiktok' ? 'Ссылка TikTok' : 'Ссылка YouTube');
   const clipCountLabel = `${files.length} ${files.length === 1 ? 'Clip' : 'Clips'}`;
 
   triggerNode.innerHTML = `
     <div class="w-full h-[238px] rounded-[14px] bg-[#171717] border border-white/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between">
       <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.06] bg-white/[0.02] shrink-0">
-        <span class="text-[10px] font-semibold text-zinc-300 font-mono">Source</span>
-        <span class="text-[9.5px] font-mono text-zinc-400 font-medium">Ingested</span>
+        <span class="text-[10px] font-semibold text-zinc-300 font-mono">Источник</span>
+        <span class="text-[9.5px] font-mono text-zinc-400 font-medium">Загружено</span>
       </div>
       <div class="divide-y divide-white/[0.04] flex-1 flex flex-col justify-between">
         <div class="px-3.5 py-2 flex flex-col justify-center flex-1">
-          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Input Video</span>
+          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Входное видео</span>
           <span class="block text-[11px] font-medium text-white leading-tight truncate mt-0.5">${sourceTitle}</span>
         </div>
         <div class="px-3.5 py-2 flex flex-col justify-center flex-1">
-          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Channel / Source</span>
+          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Канал / источник</span>
           <span class="block text-[11px] font-medium text-white leading-tight truncate mt-0.5">${sourceChannel}</span>
         </div>
         <div class="px-3.5 py-2 flex flex-col justify-center flex-1">
@@ -10670,7 +10680,7 @@ function renderClipperWorkflow(proj) {
           ${sourceLinkHtml}
         </div>
         <div class="px-3.5 py-2.5 flex flex-col justify-center flex-1">
-          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Total Clips</span>
+          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Всего клипов</span>
           <span class="block text-[11px] font-medium text-white leading-tight mt-0.5">${clipCountLabel}</span>
         </div>
       </div>
@@ -10696,22 +10706,22 @@ function renderClipperWorkflow(proj) {
   detectedRatio = String(detectedRatio).trim();
 
   const isTrimProject = (proj.action === 'type_yt_clip' || proj.action === 'manual_clip' || (proj.category || '').includes('trim'));
-  const transcribeProvider = proj.transcribe_provider || 'YouTube Captions';
+  const transcribeProvider = proj.transcribe_provider || 'Субтитры YouTube';
   const rawScoring = String(proj.scoring_mode || '').toLowerCase();
   const scoringLabel = rawScoring === 'local'
-    ? 'Local Offline'
+    ? 'Локально офлайн'
     : (rawScoring === 'gemini' ? 'Gemini AI' : (rawScoring === 'openai' ? 'OpenAI-compatible' : 'AI Ranking'));
   const downloadLabel = proj.download_mode === 'fast_partial' ? 'Fast Partial (yt-dlp)' : 'yt-dlp';
   const microSteps = isTrimProject ? [
-    { label: 'Download', sub: 'yt-dlp' },
-    { label: 'Engine', sub: 'Video Trimmer' },
-    { label: 'Crop Ratio', sub: detectedRatio || 'Original' },
+    { label: 'Скачать', sub: 'yt-dlp' },
+    { label: 'Engine', sub: 'Нарезка видео' },
+    { label: 'Соотношение сторон', sub: detectedRatio || 'Исходное' },
     { label: 'Segments', sub: clipCountLabel }
   ] : [
-    { label: 'Download', sub: downloadLabel },
+    { label: 'Скачать', sub: downloadLabel },
     { label: 'Transcribe', sub: transcribeProvider },
     { label: 'Ranking', sub: scoringLabel },
-    { label: 'Crop Ratio', sub: detectedRatio }
+    { label: 'Соотношение сторон', sub: detectedRatio }
   ];
 
   const checkmarkHtml = `
@@ -10735,8 +10745,8 @@ function renderClipperWorkflow(proj) {
   pipelineNode.innerHTML = `
     <div class="w-full h-[238px] rounded-[14px] bg-[#171717] border border-white/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between">
       <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.06] bg-white/[0.02] shrink-0">
-        <span class="text-[10px] font-semibold text-zinc-300 font-mono">${isTrimProject ? "Trim Pipeline" : "AI Pipeline"}</span>
-        <span class="text-[9.5px] font-mono text-zinc-400 font-medium">Task</span>
+        <span class="text-[10px] font-semibold text-zinc-300 font-mono">${isTrimProject ? "Конвейер нарезки" : "AI Pipeline"}</span>
+        <span class="text-[9.5px] font-mono text-zinc-400 font-medium">Задача</span>
       </div>
       <div class="divide-y divide-white/[0.04] flex-1 flex flex-col justify-between">
         ${stepsHtml}
@@ -10783,7 +10793,7 @@ function renderClipperWorkflow(proj) {
       const captionTrigger = hasCaption ? `
         <div class="caption-trigger-row group/caption flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg mx-1 mb-1 cursor-pointer" onclick="toggleClipCaption(${idx}, event)" data-no-drag="true">
           <p class="text-[10px] text-zinc-400 group-hover/caption:text-zinc-200 leading-normal truncate flex-1 min-w-0 transition-colors select-none">${captionSnippet}</p>
-          <button type="button" onclick="copyClipCaption(${idx}, this, event)" class="caption-copy-btn p-1 rounded-md text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer shrink-0" aria-label="Copy caption">
+          <button type="button" onclick="copyClipCaption(${idx}, this, event)" class="caption-copy-btn p-1 rounded-md text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer shrink-0" aria-label="Копировать подпись">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i>
           </button>
         </div>
@@ -10834,18 +10844,18 @@ function renderClipperWorkflow(proj) {
           <div class="flex items-center justify-between gap-3 px-3 pb-3 pt-2 border-t border-white/[0.04]">
             <div class="min-w-0 flex-1 flex flex-col justify-center">
               ${isTrimProject ? `
-                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Clip #${idx + 1}</span>
+                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Клип #${idx + 1}</span>
                 <span class="text-[10px] font-mono text-zinc-400 leading-tight mt-0.5">${escapeHtml(file.start_time || '00:00')} - ${escapeHtml(file.end_time || '00:30')}</span>
               ` : (isZeroApiCard ? `
-                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Clip #${idx + 1}</span>
-                <span class="text-[10px] font-sans tabular-nums text-zinc-400 leading-tight mt-0.5 truncate">${zeroRange.range ? `${escapeHtml(zeroRange.range)} · ${zeroRange.durSec}s` : 'Local Moment'}</span>
+                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Клип #${idx + 1}</span>
+                <span class="text-[10px] font-sans tabular-nums text-zinc-400 leading-tight mt-0.5 truncate">${zeroRange.range ? `${escapeHtml(zeroRange.range)} · ${zeroRange.durSec}s` : 'Локальный момент'}</span>
               ` : `
-                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">${score !== null ? `Score ${score}%` : `Clip #${idx + 1}`}</span>
-                <span class="text-[10px] font-mono text-zinc-400 leading-tight mt-0.5">Clip #${idx + 1}</span>
+                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">${score !== null ? `Score ${score}%` : `Клип #${idx + 1}`}</span>
+                <span class="text-[10px] font-mono text-zinc-400 leading-tight mt-0.5">Клип #${idx + 1}</span>
               `)}
             </div>
             <div class="vault-file-actions flex items-center gap-1.5 shrink-0" data-no-drag="true">
-              <button type="button" class="t-card-btn-more" data-file-menu-id="${file.id}" data-no-drag="true" onclick="toggleFileCardMenu('${file.id}', this, event)" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">
+              <button type="button" class="t-card-btn-more" data-file-menu-id="${file.id}" data-no-drag="true" onclick="toggleFileCardMenu('${file.id}', this, event)" aria-label="Действия" aria-haspopup="menu" aria-expanded="false">
                 <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                   <circle cx="8" cy="3.5" r="1.2"></circle>
                   <circle cx="8" cy="8" r="1.2"></circle>
@@ -10853,7 +10863,7 @@ function renderClipperWorkflow(proj) {
                 </svg>
               </button>
               <span class="vault-card-action-sep" aria-hidden="true"></span>
-              <a href="${escapeHtml(downloadUrl)}" download="${escapeHtml(file.filename || `clip_${idx + 1}.mp4`)}" class="luna-download-icon-link" data-no-drag="true" aria-label="Download Clip">
+              <a href="${escapeHtml(downloadUrl)}" download="${escapeHtml(file.filename || `clip_${idx + 1}.mp4`)}" class="luna-download-icon-link" data-no-drag="true" aria-label="Скачать клип">
                 <i data-lucide="download" class="w-4 h-4"></i>
               </a>
             </div>
@@ -11260,7 +11270,7 @@ function renderProjectFiles(proj) {
               type="button"
               onclick="toggleFileCardMenu('${file.id}', this, event)"
               class="t-card-btn-more"
-              aria-label="More actions"
+              aria-label="Действия"
               aria-haspopup="menu"
               aria-expanded="false">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -11274,7 +11284,7 @@ function renderProjectFiles(proj) {
               href="${mediaUrl}"
               download="${escapeHtml(file.filename)}"
               class="luna-download-icon-link"
-              aria-label="Download File">
+              aria-label="Скачать файл">
               <i data-lucide="download" class="w-4 h-4"></i>
             </a>
           </div>
@@ -11350,9 +11360,9 @@ function openRenameModalBox({ headingText, labelText, placeholderText, initialVa
 
 function promptRenameWorkspace(projectId, currentName) {
   openRenameModalBox({
-    headingText: 'Rename Workspace',
-    labelText: 'New Name',
-    placeholderText: 'New workspace name',
+    headingText: 'Переименовать медиатеку',
+    labelText: 'Новое имя',
+    placeholderText: 'Новое имя медиатеки',
     initialValue: currentName,
     targetIdVal: projectId,
     targetTypeVal: 'project',
@@ -11368,9 +11378,9 @@ function promptRenameVaultItem(fileId) {
     : null;
   if (activeProj && isAiClipperProject(activeProj)) {
     openRenameModalBox({
-      headingText: 'Rename Clip',
-      labelText: 'Clip Title',
-      placeholderText: 'New clip title',
+      headingText: 'Переименовать клип',
+      labelText: 'Название клипа',
+      placeholderText: 'Новое название клипа',
       initialValue: file.title || file.filename || '',
       targetIdVal: file.id,
       targetTypeVal: 'clip-title',
@@ -11380,9 +11390,9 @@ function promptRenameVaultItem(fileId) {
   }
   const { stem, ext } = splitFilenameParts(file.filename || file.title || '');
   openRenameModalBox({
-    headingText: 'Rename File',
-    labelText: 'New Filename',
-    placeholderText: 'New filename',
+    headingText: 'Переименовать файл',
+    labelText: 'Новое имя файла',
+    placeholderText: 'Новое имя файла',
     initialValue: stem,
     targetIdVal: file.id,
     targetTypeVal: 'file',
@@ -11439,15 +11449,15 @@ async function submitRenameWorkspace() {
         }
         await loadVaultItems();
       } else {
-        let errDetail = 'An error occurred while renaming the clip.';
+        let errDetail = 'При переименовании клипа произошла ошибка.';
         try {
           const errJson = await res.json();
           if (errJson && errJson.detail) errDetail = errJson.detail;
         } catch (_) {}
-        showNoticeModal('Could not rename clip', errDetail);
+        showNoticeModal('Не удалось переименовать клип', errDetail);
       }
     } catch (e) {
-      showNoticeModal('Connection Error', 'Could not connect to the server while renaming the clip.');
+      showNoticeModal('Ошибка соединения', 'Не удалось связаться с сервером при переименовании клипа.');
     }
     return;
   }
@@ -11479,17 +11489,17 @@ async function submitRenameWorkspace() {
         syncItemRecord(vaultItems.find(it => it.id === idValue));
         await loadVaultItems();
       } else {
-        let errDetail = 'An error occurred while renaming the file.';
+        let errDetail = 'При переименовании файла произошла ошибка.';
         try {
           const errJson = await res.json();
           if (errJson && errJson.detail) errDetail = errJson.detail;
         } catch (_) {}
         if (activeProj) renderProjectFiles(activeProj);
-        showNoticeModal('Could not rename file', errDetail);
+        showNoticeModal('Не удалось переименовать файл', errDetail);
       }
     } catch (e) {
       if (activeProj) renderProjectFiles(activeProj);
-      showNoticeModal('Connection Error', 'Could not connect to the server while renaming the file.');
+      showNoticeModal('Ошибка соединения', 'Не удалось связаться с сервером при переименовании файла.');
     }
     return;
   }
@@ -11517,15 +11527,15 @@ async function submitRenameWorkspace() {
       }
       await loadVaultItems();
     } else {
-      let errDetail = 'An error occurred while saving the workspace name.';
+      let errDetail = 'При сохранении имени медиатеки произошла ошибка.';
       try {
         const errJson = await res.json();
         if (errJson && errJson.detail) errDetail = errJson.detail;
       } catch (_) {}
-      showNoticeModal('Could not rename', errDetail);
+      showNoticeModal('Не удалось переименовать', errDetail);
     }
   } catch (e) {
-    showNoticeModal('Connection Error', 'Could not connect to the server while updating the workspace.');
+    showNoticeModal('Ошибка соединения', 'Не удалось связаться с сервером при обновлении медиатеки.');
   }
 }
 
@@ -11565,8 +11575,8 @@ function confirmDeleteVaultProject(projectId, wsName, event) {
   const btnText = document.getElementById('deleteModalBtnText');
   const confirmBtn = document.getElementById('deleteModalConfirmBtn');
 
-  if (heading) heading.innerText = 'Delete this workspace?';
-  if (desc) desc.innerText = `Are you sure you want to delete workspace "${wsName || 'Workspace'}"? All files in it will be deleted and cannot be recovered.`;
+  if (heading) heading.innerText = 'Удалить медиатеку?';
+  if (desc) desc.innerText = `Удалить медиатеку "${wsName || 'Медиатека'}"? Все файлы в ней будут удалены без возможности восстановления.`;
   if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
     confirmBtn.disabled = false;
@@ -11597,7 +11607,7 @@ async function executeDeleteVaultProject() {
 
   if (confirmBtn) confirmBtn.disabled = true;
   if (btnSpinner) btnSpinner.classList.remove('hidden');
-  if (btnText) btnText.innerText = 'Deleting...';
+  if (btnText) btnText.innerText = 'Удаление...';
 
   releaseMediaLocks();
 
@@ -11611,10 +11621,10 @@ async function executeDeleteVaultProject() {
       deletingProjectId = null;
       await loadVaultItems();
     } else {
-      showNoticeModal('Could not delete workspace', 'Could not delete this workspace. Please try again.');
+      showNoticeModal('Не удалось удалить медиатеку', 'Не удалось удалить эту медиатеку. Попробуйте ещё раз.');
     }
   } catch (e) {
-    showNoticeModal('Server error', 'An error occurred while deleting the workspace.');
+    showNoticeModal('Ошибка сервера', 'При удалении медиатеки произошла ошибка.');
   } finally {
     if (confirmBtn) confirmBtn.disabled = false;
     if (btnSpinner) btnSpinner.classList.add('hidden');
@@ -11688,11 +11698,11 @@ async function openVaultFolder() {
   try {
     const res = await fetch('/api/vault/open-folder', { method: 'POST' });
     if (!res.ok) {
-      showNoticeModal('Could not open folder', 'Folder not found or the file manager could not be opened.');
+      showNoticeModal('Не удалось открыть папку', 'Папка не найдена или проводник не открылся.');
     }
   } catch (err) {
     console.error('Error opening vault folder:', err);
-    showNoticeModal('Could not open folder', 'An error occurred while opening the folder.');
+    showNoticeModal('Не удалось открыть папку', 'При открытии папки произошла ошибка.');
   }
 }
 
@@ -11705,11 +11715,11 @@ async function openVaultFile(filePath) {
       body: JSON.stringify({ file_path: filePath })
     });
     if (!res.ok) {
-      showNoticeModal('Could not open file', 'File not found or the file manager could not open it.');
+      showNoticeModal('Не удалось открыть файл', 'Файл не найден или проводник не смог его открыть.');
     }
   } catch (err) {
     console.error('Error opening file in Explorer:', err);
-    showNoticeModal('Could not open file', 'An error occurred while opening the file.');
+    showNoticeModal('Не удалось открыть файл', 'При открытии файла произошла ошибка.');
   }
 }
 
@@ -11721,8 +11731,8 @@ function confirmDeleteVaultItem(id, title, filePath) {
   const btnText = document.getElementById('deleteModalBtnText');
   const confirmBtn = document.getElementById('deleteModalConfirmBtn');
 
-  if (heading) heading.innerText = 'Delete this file?';
-  if (desc) desc.innerText = `Are you sure you want to delete "${title || 'this file'}"? This action cannot be undone.`;
+  if (heading) heading.innerText = 'Удалить файл?';
+  if (desc) desc.innerText = `Удалить "${title || 'этот файл'}"? Действие нельзя отменить.`;
   if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
     confirmBtn.disabled = false;
@@ -11740,7 +11750,7 @@ async function executeDeleteVaultItem() {
 
   if (confirmBtn) confirmBtn.disabled = true;
   if (btnSpinner) btnSpinner.classList.remove('hidden');
-  if (btnText) btnText.innerText = 'Deleting...';
+  if (btnText) btnText.innerText = 'Удаление...';
 
   const idToDelete = deletingItemId;
 
@@ -11753,7 +11763,7 @@ async function executeDeleteVaultItem() {
 
     if (!res.ok) {
       const err = await res.json();
-      throw new Error(err.detail || 'Could not delete file');
+      throw new Error(err.detail || 'Не удалось удалить файл');
     }
 
     // Card smooth exit animation (standard grid); clipper workflow re-renders immediately
@@ -11794,7 +11804,7 @@ async function executeDeleteVaultItem() {
     if (activeProj) {
       syncAfterProjectFilesChanged(activeProj, { forceRerender: true });
     }
-    showNoticeModal('Could not delete file', err.message || 'An error occurred while deleting the file.');
+    showNoticeModal('Не удалось удалить файл', err.message || 'При удалении файла произошла ошибка.');
   } finally {
     if (confirmBtn) confirmBtn.disabled = false;
     if (btnSpinner) btnSpinner.classList.add('hidden');
@@ -11896,7 +11906,7 @@ function setUpdateModalDetailsExpanded(expanded) {
     box.classList.toggle('max-w-sm', !__updateModalDetailsOpen);
   }
   if (toggleBtn) toggleBtn.setAttribute('aria-expanded', __updateModalDetailsOpen ? 'true' : 'false');
-  if (toggleText) toggleText.textContent = __updateModalDetailsOpen ? 'Hide details' : 'View details';
+  if (toggleText) toggleText.textContent = __updateModalDetailsOpen ? 'Скрыть подробности' : 'Подробнее';
   if (toggleIcon) toggleIcon.style.transform = __updateModalDetailsOpen ? 'rotate(180deg)' : '';
 }
 
@@ -11931,21 +11941,21 @@ function openUpdateModal(data) {
   const releaseUrl = String((data && data.release_url) || '').trim();
 
   if (available) {
-    if (heading) heading.textContent = latestVer ? `Update ${latestVer} Available` : 'Update Available';
+    if (heading) heading.textContent = latestVer ? `Update ${latestVer} Available` : 'Доступно обновление';
     if (desc) {
       desc.textContent = data.reason === 'untracked_install'
-        ? 'A Luna update is available. Updating once will also sync local version tracking.'
-        : 'A newer version of Luna is ready to install. Your settings and saved media will stay untouched.';
+        ? 'Доступно обновление Klypix. Обновление также синхронизирует локальный учёт версии.'
+        : 'Готова к установке новая версия Klypix. Настройки и сохранённые медиафайлы не пострадают.';
     }
     if (meta) meta.classList.remove('hidden');
-    if (verLabel) verLabel.textContent = latestVer ? 'Update version' : 'Latest build';
+    if (verLabel) verLabel.textContent = latestVer ? 'Версия обновления' : 'Последняя сборка';
     if (shaEl) {
       shaEl.textContent = latestVer
         ? (currentVer && currentVer !== latestVer ? `${currentVer} -> ${latestVer}` : latestVer)
         : (data.latest_short_sha || '-');
     }
     if (msgEl) {
-      msgEl.textContent = data.release_title || data.latest_message || 'Latest release';
+      msgEl.textContent = data.release_title || data.latest_message || 'Последний релиз';
     }
 
     if (releaseNotes) {
@@ -11970,16 +11980,16 @@ function openUpdateModal(data) {
     if (actionBtn) {
       actionBtn.classList.remove('hidden');
       actionBtn.disabled = Boolean(data.busy_jobs);
-      actionBtn.textContent = data.busy_jobs ? 'Job Running' : 'Update';
+      actionBtn.textContent = data.busy_jobs ? 'Задача выполняется' : 'Обновить';
     }
     if (okBtn) okBtn.classList.add('hidden');
   } else {
-    if (heading) heading.textContent = "You're up to date";
+    if (heading) heading.textContent = "У вас последняя версия";
     if (desc) {
       const verTag = currentVer || (data && data.current_short_sha ? data.current_short_sha : '');
       desc.textContent = verTag
         ? `Luna ${verTag} is already running the latest version.`
-        : 'Luna is already running the latest version.';
+        : 'Klypix уже работает на последней версии.';
     }
     if (meta) meta.classList.add('hidden');
     if (toggleRow) toggleRow.classList.add('hidden');
@@ -12022,9 +12032,9 @@ function showUpdateAvailableToast(data) {
     sessionStorage.setItem('luna_update_toast_shown_version', ver);
   } catch (e) {}
 
-  const titleText = `Update ${ver} is available`;
+  const titleText = `Доступно обновление ${ver}`;
   const rawRelTitle = String(data.release_title || '').trim();
-  const descText = rawRelTitle && rawRelTitle !== ver ? rawRelTitle : 'A new Luna release is ready to install.';
+  const descText = rawRelTitle && rawRelTitle !== ver ? rawRelTitle : 'Готов новый релиз Klypix.';
 
   lunaToast.add({
     type: 'info',
@@ -12045,7 +12055,7 @@ function showUpdateAvailableToast(data) {
       },
       {
         id: 'btnToastUpdateNow',
-        label: 'Update now',
+        label: 'Обновить сейчас',
         variant: 'primary',
         onClick: (id) => {
           lunaToast.close(id);
@@ -12080,25 +12090,25 @@ async function checkForLunaUpdates(btn) {
   if (trigger) trigger.disabled = true;
   if (icon) icon.classList.add('hidden');
   if (spinner) spinner.classList.remove('hidden');
-  if (label) label.textContent = 'Checking...';
+  if (label) label.textContent = 'Проверка...';
 
   try {
     const res = await fetch('/api/system/check-update');
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.detail || 'Could not check for updates');
+      throw new Error(data.detail || 'Не удалось проверить обновления');
     }
     syncSettingsVersionFromData(data);
     openUpdateModal(data);
   } catch (err) {
-    showNoticeModal('Update check failed', err.message || 'Could not reach GitHub to check for updates.');
+    showNoticeModal('Не удалось проверить обновления', err.message || 'GitHub недоступен для проверки обновлений.');
   } finally {
     if (trigger) trigger.disabled = false;
     const currentIcon = document.getElementById('checkUpdatesIcon');
     const currentSpinner = document.getElementById('checkUpdatesSpinner');
     if (currentIcon) currentIcon.classList.remove('hidden');
     if (currentSpinner) currentSpinner.classList.add('hidden');
-    if (label) label.textContent = 'Check for Updates';
+    if (label) label.textContent = 'Проверить обновления';
   }
 }
 
@@ -12115,8 +12125,8 @@ async function waitForServerRestartAndReload() {
         if (__lunaUpdateToastId) {
           lunaToast.update(__lunaUpdateToastId, {
             type: 'success',
-            title: 'Update complete',
-            description: 'Reloading Luna...',
+            title: 'Обновление завершено',
+            description: 'Перезапускаем Klypix...',
             indeterminate: false,
             timeout: 3000,
           });
@@ -12132,8 +12142,8 @@ async function waitForServerRestartAndReload() {
   if (__lunaUpdateToastId) {
     lunaToast.update(__lunaUpdateToastId, {
       type: 'warning',
-      title: 'Restart pending',
-      description: 'Update finished. Please refresh or reopen Luna.',
+      title: 'Нужен перезапуск',
+      description: 'Обновление завершено. Обновите страницу или откройте Klypix заново.',
       indeterminate: false,
       timeout: 5000,
     });
@@ -12149,8 +12159,8 @@ async function startLunaUpdate() {
 
   __lunaUpdateToastId = lunaToast.add({
     type: 'info',
-    title: 'Updating Luna',
-    description: targetTag ? `Downloading Luna ${targetTag}...` : 'Downloading latest update...',
+    title: 'Обновляем Klypix',
+    description: targetTag ? `Скачивание Klypix ${targetTag}...` : 'Скачиваем обновление...',
     timeout: 0,
     closable: false,
     indeterminate: true,
@@ -12164,7 +12174,7 @@ async function startLunaUpdate() {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.detail || 'Could not start update');
+      throw new Error(data.detail || 'Не удалось запустить обновление');
     }
 
     let lastProgressAt = Date.now();
@@ -12182,8 +12192,8 @@ async function startLunaUpdate() {
         // Connection reset during server restart — wait for the new process to come up.
         if (__lunaUpdateToastId) {
           lunaToast.update(__lunaUpdateToastId, {
-            title: 'Updating Luna',
-            description: 'Restarting Luna...',
+            title: 'Обновляем Klypix',
+            description: 'Перезапускаем Klypix...',
             indeterminate: true,
           });
         }
@@ -12197,11 +12207,11 @@ async function startLunaUpdate() {
           lastSignature = sig;
           lastProgressAt = Date.now();
         } else if (Date.now() - lastProgressAt > MAX_STALL_MS) {
-          throw new Error('Update timed out without progress. Please retry or check your network connection.');
+          throw new Error('Обновление зависло без прогресса. Повторите или проверьте сеть.');
         }
         if (__lunaUpdateToastId && st.message) {
           lunaToast.update(__lunaUpdateToastId, {
-            title: 'Updating Luna',
+            title: 'Обновляем Klypix',
             description: st.message,
             indeterminate: true,
           });
@@ -12212,8 +12222,8 @@ async function startLunaUpdate() {
       if (st.status === 'restarting') {
         if (__lunaUpdateToastId) {
           lunaToast.update(__lunaUpdateToastId, {
-            title: 'Updating Luna',
-            description: 'Restarting Luna...',
+            title: 'Обновляем Klypix',
+            description: 'Перезапускаем Klypix...',
             indeterminate: true,
           });
         }
@@ -12226,8 +12236,8 @@ async function startLunaUpdate() {
         if (__lunaUpdateToastId) {
           lunaToast.update(__lunaUpdateToastId, {
             type: 'success',
-            title: 'Update complete',
-            description: 'Luna has been updated to the latest version.',
+            title: 'Обновление завершено',
+            description: 'Klypix обновлена до последней версии.',
             indeterminate: false,
             timeout: 3000,
           });
@@ -12237,7 +12247,7 @@ async function startLunaUpdate() {
       }
 
       if (st.status === 'error') {
-        throw new Error(st.error || st.message || 'Update failed');
+        throw new Error(st.error || st.message || 'Обновление не удалось');
       }
     }
   } catch (err) {
@@ -12245,14 +12255,14 @@ async function startLunaUpdate() {
     if (__lunaUpdateToastId) {
       lunaToast.update(__lunaUpdateToastId, {
         type: 'error',
-        title: 'Update failed',
-        description: err.message || 'Could not update Luna.',
+        title: 'Обновление не удалось',
+        description: err.message || 'Не удалось обновить Klypix.',
         indeterminate: false,
         timeout: 5500,
       });
       __lunaUpdateToastId = null;
     } else {
-      showToast(err.message || 'Could not update Luna.', true);
+      showToast(err.message || 'Не удалось обновить Klypix.', true);
     }
   }
 }
@@ -12351,14 +12361,14 @@ window.addEventListener('resize', () => {
 });
 // A failed job runs again in its own folder, so a finished or partial download is reused.
 async function offerRetry(jobId, errMsg) {
-  if (!await showConfirmModal('Processing failed', errMsg, 'Retry')) return;
+  if (!await showConfirmModal('Обработка не удалась', errMsg, 'Retry')) return;
   try {
     const res = await fetch(`/api/retry/${jobId}`, { method: 'POST' });
-    if (!res.ok) throw new Error((await res.json()).detail || 'Could not retry the job');
+    if (!res.ok) throw new Error((await res.json()).detail || 'Не удалось повторить задачу');
     try { localStorage.setItem('luna_active_job_id', jobId); } catch (e) {}
     await checkAndResumeSavedJob(jobId);
   } catch (err) {
-    showNoticeModal('Could not retry', err.message);
+    showNoticeModal('Не удалось повторить', err.message);
   }
 }
 
@@ -12384,7 +12394,7 @@ async function checkAndResumeSavedJob(savedJobId, savedMeta) {
       if (data.url && !st.url) st.url = data.url;
       st.progressVisible = true;
       st.cancelVisible = true;
-      st.cancelLabel = 'Cancel';
+      st.cancelLabel = 'Отмена';
       st.highestProgress = Number(data.progress || 0);
 
       if (currentMainTab === jobTabKey) {
@@ -12395,7 +12405,7 @@ async function checkAndResumeSavedJob(savedJobId, savedMeta) {
           mainActionBtn.classList.add('opacity-50', 'cursor-not-allowed');
         }
         if (progressStateCard) progressStateCard.classList.remove('hidden');
-        setCancelButtonVisible(true, 'Cancel');
+        setCancelButtonVisible(true, 'Отмена');
         currentJobWorkspaceName = st.jobWorkspaceName;
         initTaskRows(savedAction, savedQuality, {
           usePartial: typeof data.use_partial_flow === 'boolean' ? data.use_partial_flow : aiFastMode,
@@ -12494,8 +12504,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sessionStorage.removeItem('luna_update_just_completed');
       lunaToast.add({
         type: 'success',
-        title: 'Update complete',
-        description: 'Luna has been updated to the latest version.',
+        title: 'Обновление завершено',
+        description: 'Klypix обновлена до последней версии.',
         timeout: 3000,
       });
     }

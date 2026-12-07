@@ -42,7 +42,7 @@ class TestFrontendVaultUI(unittest.TestCase):
         html = self.response.text
         self.assertIn('id="wsModalUsageNotice"', html)
         self.assertIn("на которые у вас есть права", html)
-        self.assertIn("в провайдеров, выбранных в Настройках", html)
+        self.assertIn("выбранным в настройках провайдерам", html)
 
     def test_failed_job_can_be_dismissed(self):
         """A failed job must keep a working close control and a calm badge."""
@@ -231,8 +231,8 @@ class TestFrontendVaultUI(unittest.TestCase):
         self.assertIn("#projectFilesGrid.is-selecting", css)
         self.assertIn(".luna-download-icon-link", css)
 
-    def test_clipper_trimmer_card_actions_and_english_tooltips(self):
-        """Verify AI Clipper / Trimmer cards match frameless icon actions, title-only rename, and English toolbar tooltips."""
+    def test_clipper_trimmer_card_actions_and_russian_tooltips(self):
+        """Verify AI Clipper / Trimmer cards match frameless icon actions, title-only rename, and Russian toolbar tooltips."""
         source = self.source
         css = self.client.get("/assets/ui/luna.css").text
 
@@ -268,12 +268,12 @@ class TestFrontendVaultUI(unittest.TestCase):
         toolbar_snippet = source[toolbar_start:source.find("clipperZoomOut()", toolbar_start) + 200]
         self.assertNotIn("Reset Posisi Card", source)
         for tooltip in (
-            "Reset Card Positions",
-            "Rename Workspace",
-            "Delete Workspace",
-            "Zoom In",
-            "Reset Zoom (100%)",
-            "Zoom Out",
+            "Сбросить позиции карточек",
+            "Переименовать медиатеку",
+            "Удалить медиатеку",
+            "Приблизить",
+            "Сбросить масштаб (100%)",
+            "Отдалить",
         ):
             self.assertIn(tooltip, toolbar_snippet)
 
@@ -634,7 +634,7 @@ class TestFrontendVaultUI(unittest.TestCase):
 
         meter_block = html.split("function getProjectMeter(proj)")[1].split("function renderVaultGallery()")[0]
         self.assertLess(meter_block.index("audio_mp3"), meter_block.index("yt_video"))
-        self.assertIn("Audio MP3", meter_block)
+        self.assertIn("Аудио MP3", meter_block)
 
         clipper_check = html.split("function isAiClipperProject(proj)")[1].split("function renderClipperWorkflow")[0]
         self.assertNotIn(".includes('clip')", clipper_check)
@@ -656,13 +656,13 @@ class TestFrontendVaultUI(unittest.TestCase):
 
         ig_block = html.split("instagram: [")[1].split("tiktok: [")[0]
         self.assertIn("type_ig_reels", ig_block)
-        self.assertIn("Video MP4", ig_block)
+        self.assertIn("Видео MP4", ig_block)
         self.assertIn("type_ig_mp3", ig_block)
-        self.assertIn("Audio MP3", ig_block)
+        self.assertIn("Аудио MP3", ig_block)
 
         ig_guide = html.split('id="tab-wf-instagram"')[1].split('id="tab-wf-tiktok"')[0]
-        self.assertIn("Video MP4", ig_guide)
-        self.assertIn("Audio MP3", ig_guide)
+        self.assertIn("Видео MP4", ig_guide)
+        self.assertIn("Аудио MP3", ig_guide)
 
 
 if __name__ == "__main__":
