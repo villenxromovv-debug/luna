@@ -122,8 +122,10 @@
     .sec__lead{max-width:30em;justify-self:end;font-size:19px;line-height:1.6;color:var(--text-2);text-wrap:pretty}
 
     /* пример результата: всё лежит на фоне и разделено линиями */
-    .result{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"src moments" "strip strip" "clips clips" "cap cap";gap:24px 48px;align-items:center}
-    .result__src{grid-area:src;min-width:0}
+    .result{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"win moments" "clips clips" "cap cap";gap:24px 48px;align-items:center}
+    .studio-win{grid-area:win;min-width:0;border:1px solid var(--border);border-radius:20px;background:#0d0d0d;padding:8px}
+    .studio-win img{width:100%;height:auto;display:block}
+    .result__src{min-width:0}
     .src__frame{position:relative;overflow:hidden;border-radius:var(--r-md)}
     .src__frame img{width:100%;height:auto}
     .src__time{position:absolute;top:8px;left:8px;padding:2px 7px;border-radius:var(--r-sm);background:rgba(0,0,0,.76);color:var(--text);font-size:12px}
@@ -131,7 +133,7 @@
     .moments{grid-area:moments;display:grid;align-content:center}
     .moments li{display:grid;grid-template-columns:80px minmax(0,1fr);gap:16px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--border);font-size:15px;line-height:1.4}
     .moments .mono{color:var(--muted)}
-    .strip{grid-area:strip;min-width:0;padding-top:24px;border-top:1px solid var(--border);overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+    .strip{min-width:0;margin-top:18px;padding-top:24px;border-top:1px solid var(--border);overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
     .strip__in{min-width:640px}
     .strip__thumbs{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
     .strip__thumbs img{width:100%;height:auto;opacity:.55}
@@ -226,7 +228,7 @@
       .mobmenu{display:block}
       .top__links{display:none}
       .sec__head,.result{grid-template-columns:minmax(0,1fr)}
-      .result{grid-template-areas:"src" "moments" "strip" "clips" "cap"}
+      .result{grid-template-areas:"win" "moments" "clips" "cap"}
       .sec__lead{justify-self:start}
       .signup{grid-template-columns:minmax(0,1fr)}
       .auth-card .auth{justify-content:flex-start}
@@ -347,35 +349,21 @@
         <p class="sec__lead">ИИ читает речь, находит отрезки, которые тянут на отдельный ролик, и собирает каждый в вертикальный формат 9:16.</p>
       </div>
       <figure class="result">
-        <div class="result__src">
-          <div class="src__frame"><img src="/assets/site/landing/wide.jpg" alt="" width="960" height="540" loading="lazy"><span class="src__time mono">0:10:46 / 2:43:42</span></div>
-          <div class="result__label mono">Исходник · подкаст, 2:43:42</div>
+        <div class="studio-win" aria-hidden="true">
+          <img src="/assets/site/landing/studio.jpg" alt="" width="1440" height="878" loading="lazy">
         </div>
         <ol class="moments" aria-label="Моменты, которые нашёл ИИ">
           <li><span class="mono">0:42:23</span><span>Всё на свете при помощи AI</span></li>
           <li><span class="mono">1:14:23</span><span>Маленьким компаниям стало сложнее</span></li>
           <li><span class="mono">1:53:22</span><span>Фиксированное мышление</span></li>
         </ol>
-        <div class="strip" aria-hidden="true">
-          <div class="strip__in">
-            <div class="strip__thumbs">
-              <img src="/assets/site/landing/thumb-01.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-02.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-03.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-04.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-05.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-06.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-07.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-08.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-09.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-10.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-11.jpg" alt="" width="240" height="135" loading="lazy"><img src="/assets/site/landing/thumb-12.jpg" alt="" width="240" height="135" loading="lazy">
-              <span class="strip__head" style="--x:6.58%"><span class="mono">0:10:46</span></span>
-            </div>
-            <div class="strip__ruler">
-              <span class="strip__tick" style="--x:25.89%"><span class="mono">0:42:23</span></span>
-              <span class="strip__tick" style="--x:45.44%"><span class="mono">1:14:23</span></span>
-              <span class="strip__tick" style="--x:69.25%"><span class="mono">1:53:22</span></span>
-            </div>
-          </div>
-        </div>
         <div class="clips" aria-hidden="true">
           <div class="clip"><img src="/assets/site/landing/clip-1.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-1.jpg" width="360" height="640" data-moment="0:42:23"><source src="/assets/site/landing/clip-1.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
-          <div class="clip"><img src="/assets/site/landing/clip-2.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-2.jpg" width="360" height="640" data-moment="1:14:23"><source src="/assets/site/landing/clip-2.mp4" type="video/mp4"></video><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
-          <div class="clip"><img src="/assets/site/landing/clip-3.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-3.jpg" width="360" height="640" data-moment="1:53:22"><source src="/assets/site/landing/clip-3.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
-          <div class="clip"><img src="/assets/site/landing/clip-4.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-4.jpg" width="360" height="640" data-moment="0:30:39"><source src="/assets/site/landing/clip-4.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
-          <div class="clip"><img src="/assets/site/landing/clip-5.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-5.jpg" width="360" height="640" data-moment="1:08:17"><source src="/assets/site/landing/clip-5.mp4" type="video/mp4"></video><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
-          <div class="clip"><img src="/assets/site/landing/clip-6.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-6.jpg" width="360" height="640" data-moment="1:16:32"><source src="/assets/site/landing/clip-6.mp4" type="video/mp4"></video><span class="clip__time mono">0:06</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-2.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-2.jpg" width="360" height="640" data-moment="0:57:20"><source src="/assets/site/landing/clip-2.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-3.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-3.jpg" width="360" height="640" data-moment="0:15:33"><source src="/assets/site/landing/clip-3.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-4.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-4.jpg" width="360" height="640" data-moment="0:09:10"><source src="/assets/site/landing/clip-4.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-5.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-5.jpg" width="360" height="640" data-moment="0:50:50"><source src="/assets/site/landing/clip-5.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
+          <div class="clip"><img src="/assets/site/landing/clip-6.jpg" alt="" width="360" height="640" loading="lazy"><video muted loop playsinline preload="none" poster="/assets/site/landing/clip-6.jpg" width="360" height="640" data-moment="0:03:34"><source src="/assets/site/landing/clip-6.mp4" type="video/mp4"></video><span class="clip__time mono">0:05</span><span class="clip__bar" style="--p:0%"><i></i></span></div>
         </div>
         <figcaption>Пример на реальном выпуске: подкаст Александра Соколовского с Андреем Дороничевым. Кадры и тайминги взяты с YouTube, названия моментов — так их сформулировал бы ИИ.</figcaption>
       </figure>
