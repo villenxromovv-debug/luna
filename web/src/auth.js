@@ -19,6 +19,7 @@ export function siteConfig() {
   return {
     url: String(raw.SUPABASE_URL || '').trim().replace(/\/$/, ''),
     anonKey: String(raw.SUPABASE_ANON_KEY || '').trim(),
+    studioUrl: String(raw.STUDIO_URL || '').trim().replace(/\/$/, ''),
   };
 }
 
@@ -193,7 +194,8 @@ export async function login({ email, password }) {
 }
 
 export function studioPath() {
-  return '/studio/';
+  const studioUrl = siteConfig().studioUrl;
+  return studioUrl ? studioUrl + '/' : '/studio/';
 }
 
 function goStudio() {
