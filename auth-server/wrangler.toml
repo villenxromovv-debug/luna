@@ -9,6 +9,13 @@ compatibility_date = "2026-11-01"
 #   TELEGRAM_WEBHOOK_SECRET  секрет вебхука бота (заголовок X-Telegram-Bot-Api-Secret-Token)
 #   MAIL_API_KEY        ключ почтового сервиса (Resend или Brevo)
 
+# Свой поддомен вместо workers.dev (тот у провайдеров в РФ закрыт). Зона klypix.ru — в этом же аккаунте.
+# Это ключи Worker, а не базы: должны стоять до первой таблицы, иначе wrangler их не читает.
+routes = [
+  { pattern = "auth.klypix.ru", custom_domain = true }
+]
+workers_dev = false
+
 [vars]
 ALLOWED_ORIGINS = "https://klypix.ru,https://www.klypix.ru,https://klypix.khrom.space"
 TURNSTILE_SITEKEY = "0x4AAAAAAGsbKhQEbGpsdD21"
@@ -27,9 +34,3 @@ SITE_URL = "https://klypix.ru"
 binding = "DB"
 database_name = "klypix-auth"
 database_id = "cff6ab8b-2f8f-4471-9c89-b2385c24665c"
-
-# Свой поддомен вместо workers.dev (тот у провайдеров в РФ закрыт). Зона klypix.ru — в этом же аккаунте.
-routes = [
-  { pattern = "auth.klypix.ru", custom_domain = true }
-]
-workers_dev = false

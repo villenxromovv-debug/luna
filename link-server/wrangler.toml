@@ -4,6 +4,14 @@ compatibility_date = "2026-11-01"
 # Бесплатный план Workers: 100 000 запросов/сутки. Адрес: https://link.klypix.ru — свой поддомен
 # (workers.dev у провайдеров в РФ закрыт). Секрет SESSION_SECRET — тот же, что у Worker klypix-auth:
 # им подписана сессия входа, без неё сервер ссылок запросы не принимает.
+
+# Свой поддомен вместо workers.dev (тот у провайдеров в РФ закрыт).
+# Это ключи Worker, а не базы: должны стоять до первой таблицы, иначе wrangler их не читает.
+routes = [
+  { pattern = "link.klypix.ru", custom_domain = true }
+]
+workers_dev = false
+
 [vars]
 ALLOWED_ORIGINS = "https://klypix.ru,https://www.klypix.ru,https://klypix.khrom.space,http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:4173"
 
@@ -12,8 +20,3 @@ ALLOWED_ORIGINS = "https://klypix.ru,https://www.klypix.ru,https://klypix.khrom.
 binding = "DB"
 database_name = "klypix-auth"
 database_id = "cff6ab8b-2f8f-4471-9c89-b2385c24665c"
-
-routes = [
-  { pattern = "link.klypix.ru", custom_domain = true }
-]
-workers_dev = false

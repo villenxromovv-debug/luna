@@ -65,3 +65,5 @@ npx wrangler d1 execute klypix-auth --remote --file schema.sql -y   # один �
 npx wrangler d1 execute klypix-auth --remote --file migrations/0002_telegram_bot.sql -y   # уже применено
 npx wrangler deploy
 ```
+
+Перед выкладкой полезно `npx wrangler deploy --dry-run`: предупреждений о конфиге быть не должно. Так заметно, если `routes` или `workers_dev` попали ниже таблицы `[[d1_databases]]` — тогда wrangler их молча не читает, и Worker уходит только на workers.dev.

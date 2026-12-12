@@ -11,6 +11,6 @@
 
 Доступ только с origin из `ALLOWED_ORIGINS`. Понимает только YouTube; TikTok, VK и Instagram скачивает расширение браузера.
 
-Деплой: `npx wrangler deploy` (адрес https://link.klypix.ru). Локально: `npm run dev` (порт 8789) — секрет `SESSION_SECRET` положите в `.dev.vars`.
+Деплой: `npx wrangler deploy` (адрес https://link.klypix.ru; перед ним `npx wrangler deploy --dry-run` — предупреждений о конфиге быть не должно). Локально: `npm run dev` (порт 8789) — секрет `SESSION_SECRET` положите в `.dev.vars`.
 
 Ограничения: YouTube отказывает части выходных IP Cloudflare («подтвердите, что вы не бот»), поэтому клиент повторяет запросы; если не вышло, студия предлагает файл или расширение. Условия Cloudflare (п. 2.2.1(j)) запрещают прокси-сервисы: держите Worker на отдельном аккаунте.
