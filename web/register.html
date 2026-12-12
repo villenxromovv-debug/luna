@@ -8,7 +8,8 @@
   <link rel="icon" href="__BASE__assets/site/klypix-favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="__BASE__assets/fonts/medeo.css">
   <style>
-    :root{--bg:#0a0a0a;--fg:#ededed;--fg-soft:#c8c6c0;--fg-muted:#9b9a95;--line-strong:rgba(244,241,234,.44);--accent:#ff6b54;--accent-ink:#0a0a0a;--font:"Medeo Sans","Segoe UI",system-ui,sans-serif}
+    :root{--bg:#0a0a0a;--fg:#ededed;--fg-soft:#c8c6c0;--fg-muted:#9b9a95;--line:rgba(244,241,234,.1);--line-strong:rgba(244,241,234,.44);--accent:#ff6b54;--accent-ink:#0a0a0a;--font:"Medeo Sans","Segoe UI",system-ui,sans-serif;
+      /* имена, которые использует блок входа через сервер (auth.js) */--text:var(--fg);--text-2:var(--fg-soft);--muted:var(--fg-muted);--border:var(--line);--border-strong:var(--line-strong);--surface-2:#1c1c1f;--r-md:12px;--r-pill:999px;--danger:#ffb4ab;--serif:"Medeo Sans","Segoe UI",system-ui,sans-serif}
     *{box-sizing:border-box} body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:400 16px/1.6 var(--font)}
     a{color:inherit} .wrap{max-width:480px;margin:0 auto;padding:48px 24px}
     .logo img{height:28px;width:auto}
@@ -18,6 +19,9 @@
     label{display:block;margin-bottom:6px;font-size:14px;font-weight:500;color:var(--fg-soft)}
     input{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--bg);color:var(--fg);font:inherit}
     button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:500 15px/1 var(--font);cursor:pointer}
+    #auth-root{margin-top:24px}
+    #auth-root .kx-submit{background:var(--accent);color:var(--accent-ink)}
+    #auth-root .kx-submit:hover:not([disabled]){background:#ff816c}
     .hint,.alt{margin-top:8px;font-size:14px;color:var(--fg-muted)}
     .auth-status{min-height:1.4em;margin-top:12px;font-size:14px;color:var(--fg-soft)}
   </style>
@@ -26,8 +30,10 @@
   <main class="wrap auth-page">
     <a class="logo" href="__BASE__"><img src="__BASE__assets/site/klypix-logo-cut.png" alt="Klypix" width="83" height="28"></a>
     <h1>Создать аккаунт</h1>
-    <p>Минимум 10 символов. Пароль не сохраняется открытым текстом.</p>
-    <form id="register-form" method="get" action="__BASE__register/" novalidate>
+    <p data-api-only>Быстрее всего через Google или Telegram. Можно и по почте: пришлём код, пароль не нужен.</p>
+    <p data-password-only>Минимум 10 символов. Пароль не сохраняется открытым текстом.</p>
+    <div id="auth-root" data-api-only></div>
+    <form id="register-form" method="get" action="__BASE__register/" data-password-only novalidate>
       <div><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
       <div><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10"></div>
       <div><label for="password_confirm">Повтор пароля</label><input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required minlength="10"></div>

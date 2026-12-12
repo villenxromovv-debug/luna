@@ -50,6 +50,15 @@ button { cursor: pointer; }
   text-decoration: none;
 }
 .nav-pill button[aria-selected="true"] { background: #3f3f46; color: white; }
+.who {
+  max-width: 220px;
+  padding: 0 10px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .wrap { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
 .hero { text-align: center; margin: 18px 0 22px; }

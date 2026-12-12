@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { cleanCaption, dropOverlaps, getHighlights, parseClips, PROMPT } from '../src/highlights.js';
 import { chunkText, screenAt, buildScreens } from '../src/subtitles.js';
 import { formatTimecode, parseTimecode } from '../src/time.js';
 import { applySiteBase, siteBase, studioBase } from '../scripts/site-base.mjs';
-import { login, logout, register, session, usesSupabase } from '../src/auth.js';
+import {
+  authToken, login, logout, me, ownerKey, providerLabel, register, saveApiSession, session, studioPath, usesAuthApi, usesSupabase,
+} from '../src/auth.js';
 
 test('site base defaults to the apex and can mount under /luna/', () => {
   assert.equal(siteBase({}), '/');
@@ -112,4 +115,61 @@ test('model JSON becomes a clip on segment boundaries', async () => {
   assert.equal(result.highlights[0].score, 88);
   assert.equal(result.highlights[0].title.includes('#'), false);
   assert.equal(parseClips('{"clips":[{"first":1,"last":2}]}')[0].first, 1);
+});
+
+test('worker account: session without email, token for our workers, owner key, dead session', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+  };
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.KLYPIX_SITE_CONFIG = { AUTH_API: 'https://auth.example.test/', STUDIO_URL: '' };
+    assert.equal(usesAuthApi(), true);
+    assert.equal(studioPath(), '/studio/');
+    // Вход через Telegram: почты нет, сессия всё равно живая.
+    saveApiSession({ user: { id: 'u1', email: '', name: 'Анна', provider: 'telegram' }, token: 'jwt-1', expiresAt: Date.now() + 60_000 });
+    assert.equal(session().id, 'u1');
+    assert.equal(authToken(), 'jwt-1');
+    assert.equal(ownerKey(), 'user:u1');
+    assert.equal(providerLabel(), 'Telegram');
+    // Сервер не ответил: сессию не трогаем.
+    globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+    assert.equal(await me(), null);
+    assert.equal(authToken(), 'jwt-1');
+    // Сервер отверг токен: сессия стёрта.
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, 'https://auth.example.test/me');
+      assert.equal(init.headers.Authorization, 'Bearer jwt-1');
+      return new Response('{}', { status: 401 });
+    };
+    assert.equal(await me(), false);
+    assert.equal(session(), null);
+    assert.equal(authToken(), '');
+    assert.equal(ownerKey(), 'anonymous');
+    // Парольный режим (AUTH_API пуст) и подшивка STUDIO_URL.
+    globalThis.KLYPIX_SITE_CONFIG = { AUTH_API: '', STUDIO_URL: '/app' };
+    assert.equal(usesAuthApi(), false);
+    assert.equal(studioPath(), '/app/');
+    globalThis.KLYPIX_SITE_CONFIG = { AUTH_API: '', STUDIO_URL: '' };
+    await register({ email: 'B@b.co', password: 'longpassword', passwordConfirm: 'longpassword' });
+    assert.equal(ownerKey(), 'email:b@b.co');
+    assert.equal(authToken(), '');
+    assert.equal(providerLabel(), 'в этом браузере');
+    logout();
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.KLYPIX_SITE_CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };
+  }
+});
+
+test('login and register pages serve both sign-in modes', () => {
+  for (const page of ['login.html', 'register.html']) {
+    const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+    assert.match(html, /id="auth-root"/, page);
+    assert.equal((html.match(/data-api-only/g) || []).length >= 2, true, page);
+    assert.equal((html.match(/data-password-only/g) || []).length >= 2, true, page);
+  }
 });

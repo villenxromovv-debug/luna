@@ -4,10 +4,10 @@ import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
 import './styles.css';
 
-import { logout, session } from './auth.js';
+import { logout, me, ownerKey, providerLabel, session, usesAuthApi } from './auth.js';
 import { decodeAudioFile } from './audio.js';
 import { drawCrop, seekVideo, targetSize } from './crop.js';
-import { deleteProject, listProjects, loadMedia, saveProject } from './db.js';
+import { adoptLegacyProjects, deleteProject, listProjects, loadMedia, saveProject } from './db.js';
 import { exportMp4 } from './export.js';
 import { detectFace } from './face.js';
 import { getHighlights } from './highlights.js';
@@ -197,6 +197,7 @@ async function loadFile(file) {
 function projectRecord() {
   return {
     id: state.projectId,
+    owner: ownerKey(),
     name: state.name,
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -221,7 +222,7 @@ async function persist() {
 async function renderProjects() {
   const root = document.getElementById('projects');
   root.innerHTML = '';
-  const rows = await listProjects();
+  const rows = await listProjects(ownerKey());
   if (!rows.length) {
     root.textContent = 'Пока пусто. Откройте видео в студии и нажмите «Сохранить проект».';
     return;
@@ -437,6 +438,7 @@ function bind() {
     logout();
     window.location.replace('/');
   };
+  showWho();
   const pending = sessionStorage.getItem('klypix_pending_link');
   if (pending) {
     const link = document.getElementById('link');
@@ -570,11 +572,29 @@ function bind() {
   document.getElementById('whisper').value = state.settings.whisperModel || 'tiny';
 }
 
+/** Шапка кабинета: кто вошёл и как. */
+function showWho() {
+  const current = session();
+  const el = document.getElementById('who');
+  if (!el || !current) return;
+  const label = current.name || current.email || 'Аккаунт';
+  el.textContent = label;
+  const how = providerLabel(current);
+  el.title = how ? `${label} · вход: ${how}` : label;
+}
+
 if (!session()) {
   window.location.replace('/?auth=1');
 } else {
   bind();
   requestAnimationFrame(loop);
-  const who = session()?.email ? ` Вы вошли как ${session().email}.` : '';
-  if (!sessionStorage.getItem('klypix_pending_link')) setStatus(`Загрузите видео с устройства.${who}`, 'idle');
+  // Сервер входа проверяет сессию в фоне; протухшая — обратно на вход.
+  if (usesAuthApi()) {
+    me().then((user) => {
+      if (user === false) window.location.replace('/?auth=1');
+    }).catch(() => {});
+  }
+  // Проекты, сохранённые до появления аккаунтов, прикрепляются к этому входу.
+  adoptLegacyProjects(ownerKey()).catch(() => {});
+  if (!sessionStorage.getItem('klypix_pending_link')) setStatus('Загрузите видео с устройства.', 'idle');
 }
