@@ -1,6 +1,6 @@
 # klypix-auth — вход в Klypix (бесплатно)
 
-Cloudflare Worker на бесплатном плане + база D1 (бесплатно). Адрес: https://klypix-auth.klypixklypixklypix.workers.dev
+Cloudflare Worker на бесплатном плане + база D1 (бесплатно). Адрес: https://auth.klypix.ru — свой поддомен: `workers.dev` у провайдеров в РФ не открывается
 
 - **Google**: кнопка ведёт на accounts.google.com (`response_type=id_token`), Google возвращает на `https://klypix.ru/login/`, Worker проверяет подпись ID-токена, `aud`, `iss`, срок и `nonce`. Нужен только Client ID (он публичный), секрет Google не нужен.
 - **Telegram — через бота @KlypixLoginBot** (без ввода телефона на сайте):
@@ -38,9 +38,9 @@ POST принимаются только с адресов из `ALLOWED_ORIGINS
 |---|---|
 | `SESSION_SECRET` | уже задан |
 | `TURNSTILE_SECRET` | уже задан (виджет «Klypix вход», домены klypix.ru, www.klypix.ru, klypix.khrom.space) |
-| `TELEGRAM_BOT_TOKEN` | токен от @BotFather. Смена токена одной командой: `bash scripts/set-bot-token.sh` (токен в `/home/box/secrets/telegram-bot-token.txt`, chmod 600) |
-| `TELEGRAM_WEBHOOK_SECRET` | секрет вебхука, копия в `/home/box/secrets/telegram-webhook-secret.txt` (600) |
-| `MAIL_API_KEY` | ключ Resend или Brevo |
+| `TELEGRAM_BOT_TOKEN` | токен от @BotFather. Копия на ПК: `~/.dsh/secrets/klypix-telegram-bot-token.txt` |
+| `TELEGRAM_WEBHOOK_SECRET` | секрет вебхука, копия в `~/.dsh/secrets/klypix-telegram-webhook-secret.txt` |
+| `MAIL_API_KEY` | ключ Resend или Brevo, копия в `~/.dsh/secrets/klypix-mail-api-key.txt` |
 
 Ввод без вывода на экран: `npx wrangler secret put TELEGRAM_BOT_TOKEN` (wrangler спросит значение скрыто).
 
