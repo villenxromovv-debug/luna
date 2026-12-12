@@ -44,11 +44,30 @@ const studioHtml = (await readFile(studioIndex, 'utf8'))
 await writeFile(studioIndex, studioHtml);
 await cp(resolve(webRoot, 'src/auth.js'), resolve(out, 'auth.js'));
 await cp(resolve(webRoot, 'site-config.js'), resolve(out, 'site-config.js'));
-for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register']]) {
-  const page = (await readFile(resolve(webRoot, file), 'utf8')).replaceAll('__BASE__', base);
+// Страница расширения: каталоги передаются сборкой. Пустая ссылка — блок этого браузера не показываем.
+const AMO_URL = String(process.env.KLYPIX_AMO_URL || '').trim();
+const EDGE_URL = String(process.env.KLYPIX_EDGE_URL || '').trim();
+const storeSection = (who, title, text, url) => `
+    <section>
+      <p class="hint">${who}</p>
+      <h2>${title}</h2>
+      <p>${text}</p>
+      <a class="btn" href="${url}" rel="noopener">Установить</a>
+    </section>`;
+const stores = [
+  AMO_URL && storeSection('Firefox на компьютере', 'Firefox: в один клик', 'Откройте страницу в каталоге Firefox и нажмите «Добавить в Firefox».', AMO_URL),
+  EDGE_URL && storeSection('Microsoft Edge', 'Edge: в один клик', 'Откройте страницу в каталоге Edge и нажмите «Получить».', EDGE_URL),
+].filter(Boolean).join('\n');
+for (const [file, dir] of [['login.html', 'login'], ['register.html', 'register'], ['extension.html', 'extension']]) {
+  const page = (await readFile(resolve(webRoot, file), 'utf8'))
+    .replaceAll('__BASE__', base)
+    .replace('<!--STORES-->', stores);
   await mkdir(resolve(out, dir), { recursive: true });
   await writeFile(resolve(out, dir, 'index.html'), page);
 }
+// QR-код для входа через бота Telegram (qrcode-generator, MIT).
+await mkdir(resolve(out, 'vendor'), { recursive: true });
+await cp(resolve(webRoot, 'node_modules/qrcode-generator/qrcode.js'), resolve(out, 'vendor/qrcode.js'));
 await cp(resolve(repoRoot, 'luna/assets/site'), resolve(out, 'assets/site'), { recursive: true });
 await cp(resolve(repoRoot, 'luna/assets/fonts'), resolve(out, 'assets/fonts'), { recursive: true });
 const cname = (await readFile(resolve(webRoot, 'CNAME'), 'utf8')).trim();

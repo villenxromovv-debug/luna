@@ -1,6 +1,19 @@
 name = "klypix-link"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
-# Бесплатный план Workers: 100 000 запросов/сутки. Адрес: https://klypix-link.klypixklypixklypix.workers.dev
+# Бесплатный план Workers: 100 000 запросов/сутки. Адрес: https://link.klypix.ru — свой поддомен
+# (workers.dev у провайдеров в РФ закрыт). Секрет SESSION_SECRET — тот же, что у Worker klypix-auth:
+# им подписана сессия входа, без неё сервер ссылок запросы не принимает.
 [vars]
 ALLOWED_ORIGINS = "https://klypix.ru,https://www.klypix.ru,https://klypix.khrom.space,http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:4173"
+
+# Суточные лимиты считаются в той же базе, что и аккаунты (таблица counters).
+[[d1_databases]]
+binding = "DB"
+database_name = "klypix-auth"
+database_id = "cff6ab8b-2f8f-4471-9c89-b2385c24665c"
+
+routes = [
+  { pattern = "link.klypix.ru", custom_domain = true }
+]
+workers_dev = false

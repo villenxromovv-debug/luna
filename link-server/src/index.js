@@ -1,14 +1,55 @@
 // Запасной путь Клипикс: Worker находит дорожки (VISIONOS) и отдаёт их байты кусками по ~10 МБ.
 // Склейка видео+звук идёт в браузере пользователя (mediabunny), сервер ничего не хранит.
+// Пускает только вошедших: сессия подписана тем же секретом, что и в Worker klypix-auth.
+import { verifySession } from './session.js';
+
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
 const CLIENT = { clientName: 'VISIONOS', clientVersion: '1.02', deviceMake: 'Apple', deviceModel: 'RealityDevice17,1', userAgent: UA, osName: 'visionOS', osVersion: '26.5.23O471', hl: 'ru', gl: 'RU' };
 const CHUNK = 10 * 1024 * 1024;
+const DAY = 24 * 3600_000;
+// Суточные лимиты. Бесплатный план — 100 000 запросов и 100 000 записей в D1 в сутки.
+const LIMITS = { userVideos: 60, allVideos: 1500, allParts: 60_000 };
 
 function cors(origin, env) {
   const ok = String(env.ALLOWED_ORIGINS || '').split(',').includes(origin);
-  return ok ? { 'access-control-allow-origin': origin, 'access-control-expose-headers': 'content-length,content-range', vary: 'origin' } : null;
+  return ok ? {
+    'access-control-allow-origin': origin,
+    'access-control-allow-headers': 'authorization',
+    'access-control-expose-headers': 'content-length,content-range',
+    vary: 'origin',
+  } : null;
 }
 const json = (data, status, h) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...h } });
+
+// Счётчик за окно (таблица counters базы входа). Без привязки к базе лимитов нет — так устроен локальный запуск.
+async function bump(env, key, limit, windowMs) {
+  if (!env.DB) return true;
+  const now = Date.now();
+  const row = await env.DB.prepare('SELECT count, reset_at FROM counters WHERE key = ?').bind(key).first();
+  if (!row || row.reset_at <= now) {
+    await env.DB.prepare('INSERT OR REPLACE INTO counters (key, count, reset_at) VALUES (?, 1, ?)').bind(key, now + windowMs).run();
+    return true;
+  }
+  if (row.count >= limit) return false;
+  await env.DB.prepare('UPDATE counters SET count = count + 1 WHERE key = ?').bind(key).run();
+  return true;
+}
+
+// Сколько раз ключ срабатывал за текущее окно.
+async function count(env, key) {
+  if (!env.DB) return 0;
+  const row = await env.DB.prepare('SELECT count, reset_at FROM counters WHERE key = ?').bind(key).first();
+  return row && row.reset_at > Date.now() ? row.count : 0;
+}
+
+// true, если этот запрос первым отметил ключ за окно (параллельный запрос тот же ключ уже занять не сможет).
+async function firstTime(env, key, windowMs) {
+  if (!env.DB) return true;
+  const now = Date.now();
+  const result = await env.DB.prepare('INSERT INTO counters (key, count, reset_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, reset_at = excluded.reset_at WHERE counters.reset_at <= ?')
+    .bind(key, now + windowMs, now).run();
+  return result.meta.changes > 0;
+}
 
 function youtubeId(u) {
   try {
@@ -33,7 +74,8 @@ async function player(vid, visitor) {
   const j = await r.json();
   if (j.playabilityStatus?.status !== 'OK') {
     const e = new Error(j.playabilityStatus?.reason || j.playabilityStatus?.status || `player ${r.status}`);
-    e.retry = j.playabilityStatus?.status === 'LOGIN_REQUIRED';
+    // Повторять есть смысл только при проверке на бота: закрытое видео не откроется с другого IP.
+    e.retry = j.playabilityStatus?.status === 'LOGIN_REQUIRED' && !/private/i.test(String(j.playabilityStatus?.reason || ''));
     throw e;
   }
   return j;
@@ -70,10 +112,34 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: { ...h, 'access-control-allow-methods': 'GET', 'access-control-max-age': '86400' } });
     const url = new URL(req.url);
     try {
+      const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      const claims = await verifySession(env.SESSION_SECRET, token);
+      if (!claims?.sub) return json({ error: 'Нужен вход в Klypix', code: 'auth' }, 401, h);
       if (url.pathname === '/resolve') {
         const vid = youtubeId(url.searchParams.get('url') || '');
         if (!vid) return json({ error: 'Сервер пока понимает только YouTube' }, 400, h);
-        return json(await resolve(vid), 200, h);
+        // Норма пользователя считает разные видео и только те, что нашлись: повторы из-за проверки на бота её не съедают.
+        const mark = `link:${claims.sub}:${vid}`;
+        const counted = (await count(env, mark)) > 0;
+        if (!counted && (await count(env, `link:${claims.sub}`)) >= LIMITS.userVideos) {
+          return json({ error: 'Слишком много видео за сутки. Продолжите завтра.', code: 'limit' }, 429, h);
+        }
+        if (!(await bump(env, 'link:all', LIMITS.allVideos, DAY))) {
+          return json({ error: 'Сервер ссылок перегружен. Попробуйте позже или поставьте расширение.', code: 'limit' }, 503, h);
+        }
+        if (Math.random() < 0.02) await env.DB?.prepare('DELETE FROM counters WHERE reset_at <= ?').bind(Date.now()).run();
+        const info = await resolve(vid);
+        if (!counted && (await firstTime(env, mark, DAY))) {
+          if (!(await bump(env, `link:${claims.sub}`, LIMITS.userVideos, DAY))) {
+            return json({ error: 'Слишком много видео за сутки. Продолжите завтра.', code: 'limit' }, 429, h);
+          }
+        }
+        return json(info, 200, h);
+      }
+      if (url.pathname === '/part' || url.pathname === '/chunk') {
+        if (!(await bump(env, 'link:parts', LIMITS.allParts, DAY))) {
+          return json({ error: 'Дневной лимит сервера ссылок исчерпан. Продолжите завтра или поставьте расширение.', code: 'limit' }, 429, h);
+        }
       }
       if (url.pathname === '/part') {
         // Ссылки googlevideo подписаны под IP (ip=…), а у Cloudflare выходной IP меняется между запросами.

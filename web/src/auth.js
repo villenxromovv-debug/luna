@@ -21,6 +21,9 @@ export function siteConfig() {
     anonKey: String(raw.SUPABASE_ANON_KEY || '').trim(),
     authApi: String(raw.AUTH_API || '').trim().replace(/\/$/, ''),
     studioUrl: String(raw.STUDIO_URL || '').trim().replace(/\/$/, ''),
+    linkServer: String(raw.LINK_SERVER || '').trim().replace(/\/$/, ''),
+    amoUrl: String(raw.AMO_URL || '').trim(),
+    edgeUrl: String(raw.EDGE_URL || '').trim(),
   };
 }
 
@@ -877,6 +880,13 @@ function bootApi() {
     }
     box.style.marginTop = '24px';
     mountAuth(box);
+    // Кто уже вошёл и вставил ссылку — сразу в студию: ссылка лежит в sessionStorage, там её откроют.
+    const linkbar = document.getElementById('linkbar');
+    if (linkbar) {
+      linkbar.addEventListener('submit', () => {
+        if (session()) goStudio();
+      });
+    }
   }
   // Карточка внизу лендинга: быстрые кнопки Google и Telegram, почта по ссылке «Создать аккаунт»
   document.querySelectorAll('.auth-card').forEach((card) => {

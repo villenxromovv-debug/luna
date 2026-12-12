@@ -20,7 +20,9 @@
     "@fontsource/inter": "^5.2.5",
     "@fontsource/sora": "^5.2.6",
     "@huggingface/transformers": "^3.7.2",
-    "mp4-muxer": "^5.2.1"
+    "mediabunny": "^1.66.7",
+    "mp4-muxer": "^5.2.1",
+    "qrcode-generator": "^1.5.2"
   },
   "devDependencies": {
     "puppeteer-core": "^24.10.2",
