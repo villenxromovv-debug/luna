@@ -144,6 +144,10 @@ export async function requestViaServer(url, server, { token, onProgress = () => 
   }
   if (!info) throw new Error(lastError || 'Сервер не нашёл видео');
   const total = Number(info.video.size) + Number(info.audio.size);
+  // Студия держит файл в памяти устройства: гигантским роликам она не место — говорим честно сразу.
+  if (total > 2 * 1024 * 1024 * 1024) {
+    throw new Error(`Видео слишком большое для браузера (${(total / 1073741824).toFixed(1)} ГБ). Возьмите ролик покороче или в более низком качестве.`);
+  }
   let loaded = 0;
   const partUrl = (track, start, end) => (info.id && track.itag
     ? `${server}/part?id=${info.id}&itag=${track.itag}&visitor=${encodeURIComponent(info.visitor || '')}&start=${start}&end=${end}`

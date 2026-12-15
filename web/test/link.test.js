@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fetchLink, fetchTwitchClip, linkHost, rangesFor, requestViaServer, safeName } from '../src/link.js';
+import { fetchYouTubePreview, youtubeId } from '../src/oembed.js';
 
 const YOUTUBE = 'https://youtu.be/BaW_jenozKc';
 
@@ -160,6 +161,26 @@ test('a Twitch link never calls the extension or our server', async () => {
     () => fetchLink('https://www.twitch.tv/videos/123456', { hasExtension: true, viaExtension: async () => { throw new Error('не должен зваться'); } }),
     (error) => error.needsFile === true && /поддерживаются YouTube, Twitch/.test(error.message),
   );
+});
+
+test('the preview comes straight from YouTube oEmbed, like in the desktop app', async () => {
+  assert.equal(youtubeId('https://www.youtube.com/watch?v=jQeYcWMDm0Q'), 'jQeYcWMDm0Q');
+  assert.equal(youtubeId('https://youtu.be/jNQXAC9IVRw?t=3'), 'jNQXAC9IVRw');
+  assert.equal(youtubeId('https://www.youtube.com/shorts/abc123XYZ_-'), 'abc123XYZ_-');
+  assert.equal(youtubeId('https://clips.twitch.tv/x'), null);
+  const good = { ok: true, json: async () => ({ title: 'Моё видео', author_name: 'Канал', thumbnail_url: 'https://i.ytimg.com/vi/x/hq.jpg' }) };
+  const preview = await fetchYouTubePreview('https://www.youtube.com/watch?v=jQeYcWMDm0Q');
+  const saved = globalThis.fetch;
+  globalThis.fetch = async () => good;
+  try {
+    const found = await fetchYouTubePreview('https://www.youtube.com/watch?v=jQeYcWMDm0Q');
+    assert.deepEqual(found, { title: 'Моё видео', author: 'Канал', thumbnail: 'https://i.ytimg.com/vi/x/hq.jpg' });
+    const other = await fetchYouTubePreview('https://www.tiktok.com/@a/video/1');
+    assert.equal(other.error, 'not a youtube link');
+  } finally {
+    globalThis.fetch = saved;
+  }
+  assert.ok(preview);
 });
 
 test('when both ways fail the error lists both and offers the file', async () => {

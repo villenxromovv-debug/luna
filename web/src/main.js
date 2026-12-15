@@ -13,6 +13,7 @@ import { detectFace } from './face.js';
 import { getHighlights } from './highlights.js';
 import { extensionReady, fetchLink } from './link.js';
 import { callLlm } from './llm.js';
+import { fetchYouTubePreview } from './oembed.js';
 import { loadSettings, PROVIDERS, saveSettings } from './settings.js';
 import { buildScreens, drawScreen, screenAt, STYLE_LABELS } from './subtitles.js';
 import { formatTimecode, parseTimecode } from './time.js';
@@ -442,6 +443,32 @@ function linkState(text, failed = false) {
   document.getElementById('link-fallback').hidden = !failed;
 }
 
+// Превью YouTube, как в локальной программе: обложка и название появляются сразу, как вставлена ссылка.
+let previewTimer = null;
+let previewToken = 0;
+async function showPreview(url) {
+  const box = document.getElementById('oembed');
+  const token = ++previewToken;
+  const preview = await fetchYouTubePreview(url).catch(() => ({ error: 'preview failed' }));
+  if (token !== previewToken) return;
+  if (preview.error || !preview.title) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = '';
+  if (preview.thumbnail) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = preview.thumbnail;
+    box.append(img);
+  }
+  const text = document.createElement('div');
+  text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong>${escapeHtml(preview.author)}`;
+  box.append(text);
+  box.hidden = false;
+}
+
 /** Ссылка -> видео: расширение качает с устройства, без него — сервер ссылок Klypix. */
 async function openLink(url) {
   if (!url || state.busy) return;
@@ -459,6 +486,7 @@ async function openLink(url) {
       },
     });
     await loadFile(file);
+    document.getElementById('oembed').hidden = true;
     log(via === 'extension'
       ? 'Видео скачано расширением с этого устройства.'
       : via === 'twitch'
@@ -487,6 +515,7 @@ function bind() {
   if (pending) {
     link.value = pending;
     sessionStorage.removeItem('klypix_pending_link');
+    showPreview(pending);
   }
   document.getElementById('tab-studio').onclick = () => show('studio');
   document.getElementById('tab-projects').onclick = () => show('projects');
@@ -509,6 +538,16 @@ function bind() {
     loadFile(els.file.files?.[0]).catch((error) => setStatus(error.message, 'error'));
   });
   document.getElementById('link-btn').onclick = () => openLink(link.value.trim());
+  // Превью показывается сразу при вставке ссылки, не дожидаясь скачивания.
+  link.addEventListener('input', () => {
+    clearTimeout(previewTimer);
+    const value = link.value.trim();
+    if (!value) {
+      document.getElementById('oembed').hidden = true;
+      return;
+    }
+    previewTimer = setTimeout(() => showPreview(value), 350);
+  });
   link.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') openLink(link.value.trim());
   });
