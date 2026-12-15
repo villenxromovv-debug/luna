@@ -1,10 +1,24 @@
-// Запасной путь Клипикс: Worker находит дорожки (VISIONOS) и отдаёт их байты кусками по ~10 МБ.
+// Запасной путь Клипикс: Worker находит дорожки YouTube и отдаёт их байты кусками по ~10 МБ.
 // Склейка видео+звук идёт в браузере пользователя (mediabunny), сервер ничего не хранит.
 // Пускает только вошедших: сессия подписана тем же секретом, что и в Worker klypix-auth.
 import { verifySession } from './session.js';
 
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
-const CLIENT = { clientName: 'VISIONOS', clientVersion: '1.02', deviceMake: 'Apple', deviceModel: 'RealityDevice17,1', userAgent: UA, osName: 'visionOS', osVersion: '26.5.23O471', hl: 'ru', gl: 'RU' };
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
+// Чем спрашивать плеер YouTube. «Телефонное приложение» (ANDROID) с выходных адресов Cloudflare
+// не попадает в проверку «вы не робот»: проба 15.12 дала 11 успешных разборов из 11, тогда как
+// VISIONOS отказывал примерно в половине запусков. VISIONOS остаётся запасным.
+const CLIENTS = [
+  {
+    name: 'ANDROID', number: '3', version: '20.10.38', visitor: false,
+    userAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+    fields: { androidSdkVersion: 30, osName: 'Android', osVersion: '11', platform: 'MOBILE' },
+  },
+  {
+    name: 'VISIONOS', number: '101', version: '1.02', visitor: true,
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+    fields: { deviceMake: 'Apple', deviceModel: 'RealityDevice17,1', osName: 'visionOS', osVersion: '26.5.23O471' },
+  },
+];
 const CHUNK = 10 * 1024 * 1024;
 const DAY = 24 * 3600_000;
 // Суточные лимиты. Бесплатный план — 100 000 запросов и 100 000 записей в D1 в сутки.
@@ -65,11 +79,11 @@ async function visitorData(vid) {
   return html.match(/"VISITOR_DATA":"([^"]+)"/)?.[1] || '';
 }
 
-async function player(vid, visitor) {
+async function player(vid, client, visitor) {
   const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': UA, 'x-youtube-client-name': '101', 'x-youtube-client-version': '1.02', ...(visitor ? { 'x-goog-visitor-id': visitor } : {}), origin: 'https://www.youtube.com' },
-    body: JSON.stringify({ context: { client: { ...CLIENT, ...(visitor ? { visitorData: visitor } : {}) } }, videoId: vid, contentCheckOk: true, racyCheckOk: true }),
+    headers: { 'content-type': 'application/json', 'user-agent': client.userAgent, 'x-youtube-client-name': client.number, 'x-youtube-client-version': client.version, ...(visitor ? { 'x-goog-visitor-id': visitor } : {}), origin: 'https://www.youtube.com' },
+    body: JSON.stringify({ context: { client: { clientName: client.name, clientVersion: client.version, userAgent: client.userAgent, hl: 'ru', gl: 'RU', ...client.fields, ...(visitor ? { visitorData: visitor } : {}) } }, videoId: vid, contentCheckOk: true, racyCheckOk: true }),
   });
   const j = await r.json();
   if (j.playabilityStatus?.status !== 'OK') {
@@ -83,17 +97,15 @@ async function player(vid, visitor) {
 
 // YouTube отказывает части выходных IP Cloudflare. Пробуем несколько раз в одном вызове
 // (подзапросы могут уйти с другого IP); клиент дополнительно повторяет весь запрос.
-async function playerWithRetry(vid, visitor, tries = 3) {
+async function playerWithRetry(vid, client, visitor, tries = 3) {
   let last;
   for (let i = 0; i < tries; i++) {
-    try { return await player(vid, visitor); } catch (e) { last = e; if (!e.retry) break; }
+    try { return await player(vid, client, visitor); } catch (e) { last = e; if (!e.retry) break; }
   }
   throw last;
 }
 
-async function resolve(vid) {
-  const visitor = await visitorData(vid);
-  const j = await playerWithRetry(vid, visitor);
+function tracks(vid, visitor, j) {
   const af = (j.streamingData?.adaptiveFormats || []).filter((f) => f.url);
   const score = (f) => (f.height || 0) * 10 + (f.mimeType.includes('avc1') ? 3 : f.mimeType.includes('vp9') ? 2 : 1);
   const v = af.filter((f) => f.mimeType.startsWith('video/') && (f.height || 0) <= 1080).sort((a, b) => score(b) - score(a))[0];
@@ -102,6 +114,18 @@ async function resolve(vid) {
   if (!v || !a) throw new Error('нет подходящих дорожек');
   const pick = (f) => ({ url: f.url, itag: f.itag, size: Number(f.contentLength), mime: f.mimeType, height: f.height, width: f.width });
   return { id: vid, visitor, title: j.videoDetails?.title || vid, video: pick(v), audio: pick(a) };
+}
+
+async function resolve(vid) {
+  let last;
+  // Клиенты идут по порядку: сначала тот, что не попадает в проверку на бота.
+  for (const client of CLIENTS) {
+    const visitor = client.visitor ? await visitorData(vid).catch(() => '') : '';
+    try {
+      return tracks(vid, visitor, await playerWithRetry(vid, client, visitor));
+    } catch (e) { last = e; if (!e.retry) throw e; }
+  }
+  throw last;
 }
 
 export default {
@@ -149,12 +173,21 @@ export default {
         if (!/^[\w-]{11}$/.test(vid) || !itag) return json({ error: 'bad params' }, 400, h);
         const start = Math.max(0, Number(url.searchParams.get('start')) || 0);
         const end = Math.min(start + CHUNK - 1, Number(url.searchParams.get('end')) || start + CHUNK - 1);
-        const j = await playerWithRetry(vid, url.searchParams.get('visitor') || '');
-        const f = (j.streamingData?.adaptiveFormats || []).find((x) => x.itag === itag && x.url);
-        if (!f) return json({ error: 'itag not found' }, 404, h);
-        const target = new URL(f.url);
+        // Ищем дорожку теми же клиентами, каким она находилась: наборы itag'ов у них разные.
+        const wanted = url.searchParams.get('visitor') || '';
+        let found = null;
+        let lastError = null;
+        for (const client of CLIENTS) {
+          try {
+            const j = await playerWithRetry(vid, client, client.visitor ? wanted : '');
+            const match = (j.streamingData?.adaptiveFormats || []).find((x) => x.itag === itag && x.url);
+            if (match) { found = { format: match, client }; break; }
+          } catch (e) { lastError = e; if (!e.retry) break; }
+        }
+        if (!found) return json({ error: lastError ? String(lastError.message || lastError) : 'itag not found', retry: Boolean(lastError?.retry) }, lastError?.retry ? 503 : 404, h);
+        const target = new URL(found.format.url);
         target.searchParams.set('range', `${start}-${end}`);
-        const r = await fetch(target, { headers: { 'user-agent': UA } });
+        const r = await fetch(target, { headers: { 'user-agent': found.client.userAgent } });
         return new Response(r.body, { status: r.status, headers: { ...h, 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } });
       }
       if (url.pathname === '/chunk') {

@@ -44,6 +44,7 @@ const TRACKS = [
 ];
 
 // Подставной YouTube: страница видео всегда отдаётся, ответ плеера задаёт тест.
+// playability — один ответ, список по очереди вызовов или функция имени клиента.
 function fakeYouTube(playability) {
   const calls = { page: 0, player: 0, videos: [] };
   globalThis.fetch = async (resource, init = {}) => {
@@ -54,9 +55,13 @@ function fakeYouTube(playability) {
     }
     if (target.startsWith('https://www.youtube.com/youtubei/v1/player')) {
       calls.player += 1;
-      calls.videos.push(JSON.parse(init.body).videoId);
+      const body = JSON.parse(init.body);
+      calls.videos.push(body.videoId);
+      const answer = Array.isArray(playability)
+        ? playability[Math.min(calls.player - 1, playability.length - 1)]
+        : typeof playability === 'function' ? playability(body.context.client.clientName) : playability;
       return new Response(JSON.stringify({
-        playabilityStatus: playability,
+        playabilityStatus: answer,
         streamingData: { adaptiveFormats: TRACKS },
         videoDetails: { title: 'Test' },
       }), { headers: { 'content-type': 'application/json' } });
@@ -92,7 +97,22 @@ test('a video YouTube has closed is a final answer; only the bot check is worth 
   const third = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(third.status, 503);
   assert.equal(third.body.retry, true);
-  assert.equal(bot.player, 3);
+  // Оба клиента по три попытки: телефонный, затем VISIONOS с данными посетителя.
+  assert.equal(bot.player, 6);
+  assert.equal(bot.page, 1);
+});
+
+test('the phone client is asked first; VISIONOS is the spare wheel', async () => {
+  const calls = fakeYouTube((client) => (client === 'ANDROID'
+    ? { status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' }
+    : { status: 'OK' }));
+  const done = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
+  assert.equal(done.status, 200);
+  assert.equal(done.body.video.itag, 137);
+  assert.equal(done.body.visitor, 'visitor');
+  // Три попытки телефонным клиентом, затем VISIONOS с загруженными данными посетителя.
+  assert.equal(calls.player, 4);
+  assert.equal(calls.page, 1);
 });
 
 test('the daily norm counts the videos that were found, once each, and not the attempts', async () => {
