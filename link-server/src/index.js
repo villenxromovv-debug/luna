@@ -105,6 +105,33 @@ async function playerWithRetry(vid, client, visitor, tries = 3) {
   throw last;
 }
 
+// Разбор держим минуту в памяти isolator: куски одного видео приходят подряд, и без кэша
+// каждый кусок дёргал плеер заново — по 80+ вызовов на длинное видео, за это YouTube и флагает IP.
+const PLAYER_TTL = 60_000;
+const playerCache = new Map();
+function cachedPlayer(vid, client, visitor, fresh = false) {
+  const key = `${vid}|${client.name}|${visitor}`;
+  if (!fresh) {
+    const hit = playerCache.get(key);
+    if (hit && hit.until > Date.now()) return hit.promise;
+  } else {
+    playerCache.delete(key);
+  }
+  const promise = playerWithRetry(vid, client, visitor)
+    .then((j) => { setTimeout(() => { if (playerCache.get(key)?.promise === promise) playerCache.delete(key); }, PLAYER_TTL); return j; })
+    .catch((e) => { setTimeout(() => { if (playerCache.get(key)?.promise === promise) playerCache.delete(key); }, 5_000); throw e; });
+  playerCache.set(key, { promise, until: Date.now() + PLAYER_TTL });
+  return promise;
+}
+
+// Виды запроса куска. googlevideo за раз отсчитывает лишь несколько десятков МБ от начала,
+// поэтому падение лечится свежим URL и другим видом запроса, а не бесконечным повтором.
+const rangeShapes = [
+  (url, start, end, agent) => ({ headers: { 'user-agent': agent, range: `bytes=${start}-${end}` } }),
+  (url, start, end, agent) => { const x = new URL(url); x.searchParams.set('range', `${start}-${end}`); x.searchParams.set('ratebypass', 'yes'); return { headers: { 'user-agent': agent } }; },
+  (url, start, end, agent) => { const x = new URL(url); x.searchParams.set('range', `${start}-${end}`); return { headers: { 'user-agent': agent } }; },
+];
+
 function tracks(vid, visitor, j) {
   const af = (j.streamingData?.adaptiveFormats || []).filter((f) => f.url);
   const score = (f) => (f.height || 0) * 10 + (f.mimeType.includes('avc1') ? 3 : f.mimeType.includes('vp9') ? 2 : 1);
@@ -167,28 +194,40 @@ export default {
       }
       if (url.pathname === '/part') {
         // Ссылки googlevideo подписаны под IP (ip=…), а у Cloudflare выходной IP меняется между запросами.
-        // Поэтому ссылку берём заново в этом же вызове и сразу качаем кусок с того же выхода.
+        // Поэтому ссылку берём заново в этом же вызове и сразу качаем кусок с того же выхода;
+        // если выходной адрес всё же сменился (403), повторяем с новым разбором.
         const vid = url.searchParams.get('id') || '';
         const itag = Number(url.searchParams.get('itag'));
         if (!/^[\w-]{11}$/.test(vid) || !itag) return json({ error: 'bad params' }, 400, h);
         const start = Math.max(0, Number(url.searchParams.get('start')) || 0);
         const end = Math.min(start + CHUNK - 1, Number(url.searchParams.get('end')) || start + CHUNK - 1);
         // Ищем дорожку теми же клиентами, каким она находилась: наборы itag'ов у них разные.
+        // Плеер кэшируется: на видео уходит один вызов плеера, а не один на каждый кусок.
+        // Падение куска лечится так: свежий URL плеера, затем другой вид запроса диапазона.
         const wanted = url.searchParams.get('visitor') || '';
-        let found = null;
+        let part = null;
         let lastError = null;
-        for (const client of CLIENTS) {
-          try {
-            const j = await playerWithRetry(vid, client, client.visitor ? wanted : '');
-            const match = (j.streamingData?.adaptiveFormats || []).find((x) => x.itag === itag && x.url);
-            if (match) { found = { format: match, client }; break; }
-          } catch (e) { lastError = e; if (!e.retry) break; }
+        for (let attempt = 0; attempt < 4 && !part; attempt += 1) {
+          const shape = rangeShapes[attempt % rangeShapes.length];
+          for (const client of CLIENTS) {
+            try {
+              const j = await cachedPlayer(vid, client, client.visitor ? wanted : '', attempt > 0);
+              const match = (j.streamingData?.adaptiveFormats || []).find((x) => x.itag === itag && x.url);
+              if (!match) continue;
+              const target = new URL(match.url);
+              const r = await fetch(target, shape(match.url, start, end, client.userAgent)).catch((e) => { lastError = e; return null; });
+              if (r && r.ok) {
+                part = new Response(r.body, { status: r.status, headers: { ...h, 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } });
+              } else if (r) {
+                lastError = new Error(`googlevideo ${r.status}`);
+                await r.body?.cancel().catch(() => {});
+              }
+              if (part) break;
+            } catch (e) { lastError = e; if (!e.retry) break; }
+          }
         }
-        if (!found) return json({ error: lastError ? String(lastError.message || lastError) : 'itag not found', retry: Boolean(lastError?.retry) }, lastError?.retry ? 503 : 404, h);
-        const target = new URL(found.format.url);
-        target.searchParams.set('range', `${start}-${end}`);
-        const r = await fetch(target, { headers: { 'user-agent': found.client.userAgent } });
-        return new Response(r.body, { status: r.status, headers: { ...h, 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } });
+        if (!part) return json({ error: lastError ? String(lastError.message || lastError) : 'chunk failed' }, lastError?.retry ? 503 : 502, h);
+        return part;
       }
       if (url.pathname === '/chunk') {
         const target = new URL(url.searchParams.get('u') || '');

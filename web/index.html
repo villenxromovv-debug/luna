@@ -38,6 +38,7 @@
         <input id="link" type="url" inputmode="url" placeholder="Ссылка на YouTube, Twitch, TikTok или VK" autocomplete="off" spellcheck="false" aria-label="Ссылка на видео" />
         <button type="button" id="link-btn" class="btn">Открыть</button>
       </div>
+      <div id="oembed" class="oembed" hidden></div>
       <div id="link-state" class="link-state" role="status" aria-live="polite" hidden>
         <p id="link-msg"></p>
         <p id="link-fallback" class="link-fallback" hidden>Не выходит по ссылке? <button type="button" id="file-fallback">Загрузить файл с устройства</button> или <a id="ext-fallback" href="%BASE_URL%../extension/">поставить расширение</a></p>
