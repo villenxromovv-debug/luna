@@ -1,5 +1,6 @@
 // Global application and navigation state
 var currentMainTab = 'studio';
+var previousMainTab = 'studio';
 var currentGuideTab = 'wf-youtube';
 var currentActiveProjectId = null;
 var vaultItems = [];
@@ -16,17 +17,77 @@ var currentlyPlayingAudioId = null;
 var clipperFilesCache = [];
 
 var currentPlatform = 'youtube';
-var currentYtSub = 'type_yt_ai_clip';
+var currentYtSub = 'type_yt_video';
 var currentIgSub = 'type_ig_reels';
 var currentTtSub = 'type_tt_video';
-var currentTwSub = 'type_twitch_video';
 
 var selectedRatio = '9:16';
 var selectedClipCount = 5;
 var selectedFaceDetect = false;
+var selectedFramingMode = 'auto';
+var preferredFramingState = null;
+var freeFastModeEnabled = false;
+var aiFastMode = true;
+var aiBurnCaptions = false;
+var aiCompileMode = false;
+var aiOptionsPanelOpen = false;
+var aiDurationMode = 'auto';
+var aiMinClipSec = 20;
+var aiMaxClipSec = 70;
+var aiFocusPromptText = '';
+var aiOptionsDraft = null;
+var latestVideoDurationSec = { url: '', duration: 0 };
+var infoFetchController = null;
+
+function isAiClipAction(act) {
+  return act === 'type_yt_ai_clip' || act === 'ai_clip';
+}
+
+function getHeroTabForAction(act) {
+  return isAiClipAction(act) ? 'clipper' : 'studio';
+}
+
+function _createHeroTabState() {
+  return {
+    url: '',
+    platform: 'youtube',
+    previewVisible: false,
+    previewThumbSrc: '',
+    previewThumbHidden: true,
+    previewPlatformTag: 'YouTube',
+    previewBulletHidden: true,
+    previewDuration: '',
+    previewDurationHidden: true,
+    previewTitle: 'Название видео',
+    youtubeShortLocked: false,
+    selectedQuality: '1080',
+    latestVideoTitle: { url: '', title: '' },
+    lastUnavailableUrl: '',
+    jobId: null,
+    jobAction: null,
+    jobQuality: '1080',
+    jobStatus: null,
+    jobData: null,
+    jobProjectId: null,
+    jobWorkspaceName: null,
+    taskStartTimestamps: {},
+    taskDurations: {},
+    highestProgress: 0,
+    progressVisible: false,
+    resultsVisible: false,
+    completionBannerVisible: false,
+    cancelVisible: false,
+    cancelLabel: 'Отмена',
+    pollInterval: null,
+  };
+}
+
+var heroTabStates = {
+  studio: _createHeroTabState(),
+  clipper: _createHeroTabState(),
+};
 var selectedQuality = '1080';
 var selectedVideoRatio = 'original';
-var selectedVideoFps = 'auto';
 var selectedTrimRatio = 'original';
 var isYoutubeShortLocked = false;
 
@@ -197,6 +258,10 @@ function alignExtraTrimSegments() {
 window.addEventListener('resize', alignExtraTrimSegments);
 
 function addTrimSegmentUI() {
+  if (trimSegments.length >= 20) {
+    showToast('Достигнут максимум в 20 фрагментов.', true);
+    return;
+  }
   // Sync row 0 from DOM first
   const inS0 = document.getElementById('trimInputStart_0');
   const inE0 = document.getElementById('trimInputEnd_0');
@@ -491,8 +556,8 @@ function selectTrimRatioFromMenu(r, label) {
   closeDropdownSmoothly('trimRatioMenu', 'trimRatioChevron', 'trimRatioDropdownBtn', 80);
   requestAnimationFrame(alignExtraTrimSegments);
 }
-var currentLang = 'en';
-var defaultClipLanguage = 'en';
+var currentLang = 'ru';
+var defaultClipLanguage = 'ru';
 
 var activeJobId = null;
 var pollInterval = null;
@@ -503,22 +568,779 @@ if (window.lucide && typeof window.lucide.createIcons === 'function') {
 
 const SUB_FEATURES = {
   youtube: [
-    { id: 'type_yt_ai_clip', label: 'ИИ-клипы', desc: 'Вирусный рейтинг', icon: 'clapperboard', btnText: 'Создать', drawer: 'ai-clip' },
-    { id: 'type_yt_video', label: 'Видео Full HD', desc: '1080p / 720p / 480p MP4', icon: 'film', btnText: 'Скачать', drawer: 'quality' },
+    { id: 'type_yt_video', label: 'Видео Full HD', desc: '1080p / 720p MP4', icon: 'film', btnText: 'Скачать', drawer: 'quality' },
     { id: 'type_yt_mp3', label: 'Аудио MP3', desc: '320 кбит/с, высокое качество', icon: 'music', btnText: 'Скачать', drawer: null },
-    { id: 'type_yt_clip', label: 'Нарезка видео', desc: 'Ручная нарезка по таймкодам', icon: 'scissors', btnText: 'Скачать', drawer: 'trimmer' }
+    { id: 'type_yt_clip', label: 'Нарезка видео', desc: 'Ручная нарезка по времени', icon: 'scissors', btnText: 'Скачать', drawer: 'trimmer' }
   ],
   instagram: [
-    { id: 'type_ig_reels', label: 'Reels', desc: 'Reels / видео-пост', icon: 'film', btnText: 'Скачать', drawer: null }
+    { id: 'type_ig_reels', label: 'Видео MP4', desc: 'HD-видео MP4', icon: 'film', btnText: 'Скачать', drawer: null },
+    { id: 'type_ig_mp3', label: 'Аудио MP3', desc: 'Песня / саундтрек Reels', icon: 'music', btnText: 'Скачать', drawer: null }
   ],
   tiktok: [
     { id: 'type_tt_video', label: 'Видео MP4', desc: 'HD-видео MP4', icon: 'film', btnText: 'Скачать', drawer: null },
-    { id: 'type_tt_mp3', label: 'Аудио MP3', desc: 'Трек или саундтрек из TikTok', icon: 'music', btnText: 'Скачать', drawer: null }
-  ],
-  twitch: [
-    { id: 'type_twitch_video', label: 'Видео / VOD', desc: 'VOD, клип или запись стрима', icon: 'film', btnText: 'Скачать', drawer: 'quality' }
+    { id: 'type_tt_mp3', label: 'Аудио MP3', desc: 'Песня / саундтрек TikTok', icon: 'music', btnText: 'Скачать', drawer: null }
   ]
 };
+
+function resolveCurrentAction() {
+  if (currentMainTab === 'clipper') {
+    return 'type_yt_ai_clip';
+  }
+  if (currentPlatform === 'youtube') return currentYtSub;
+  if (currentPlatform === 'instagram') return currentIgSub;
+  if (currentPlatform === 'tiktok') return currentTtSub;
+  return 'type_yt_video';
+}
+
+function syncTabActivityDots() {
+  const studioRunning = Boolean(
+    heroTabStates.studio && heroTabStates.studio.jobStatus === 'running' && currentMainTab !== 'studio'
+  );
+  const clipperRunning = Boolean(
+    heroTabStates.clipper && heroTabStates.clipper.jobStatus === 'running' && currentMainTab !== 'clipper'
+  );
+
+  [
+    ['tabDotStudio', 'heroTabDotStudio', studioRunning],
+    ['tabDotClipper', 'heroTabDotClipper', clipperRunning],
+  ].forEach(([topId, heroId, show]) => {
+    const topEl = document.getElementById(topId);
+    const heroEl = document.getElementById(heroId);
+    if (topEl) topEl.classList.toggle('hidden', !show);
+    if (heroEl) heroEl.classList.toggle('hidden', !show);
+  });
+
+  const anyCreateRunning = Boolean(
+    (heroTabStates.studio && heroTabStates.studio.jobStatus === 'running') ||
+    (heroTabStates.clipper && heroTabStates.clipper.jobStatus === 'running')
+  );
+  const showSbCreateDot = anyCreateRunning && currentMainTab !== 'studio' && currentMainTab !== 'clipper';
+  const sbCreateDotEl = document.getElementById('sbDotCreate');
+  if (sbCreateDotEl) sbCreateDotEl.classList.toggle('hidden', !showSbCreateDot);
+}
+
+// Dual Navigation Layout & Collapsible Overlay Sidebar UI Controllers
+const LUNA_NAV_LAYOUT_STORAGE_KEY = 'luna_nav_layout';
+let __navLayoutStatusTimer = null;
+let __navLayoutSaving = false;
+let lastHeroInputTab = 'studio';
+
+function applyNavLayout(layout) {
+  const next = layout === 'top' ? 'top' : 'side';
+  try {
+    window.localStorage.setItem(LUNA_NAV_LAYOUT_STORAGE_KEY, next);
+  } catch (_) {}
+  document.documentElement.setAttribute('data-nav-layout', next);
+  if (next !== 'side') closeLunaSidebar();
+  renderNavLayoutSettingsUI();
+  syncLunaSidebarNavState();
+  if (next === 'top' && typeof updateTabsPill === 'function') {
+    requestAnimationFrame(() => updateTabsPill(true));
+  }
+  if (typeof window.syncGuideAsidePosition === 'function') {
+    requestAnimationFrame(() => window.syncGuideAsidePosition());
+  }
+  return next;
+}
+
+function getActiveNavLayout() {
+  const attr = document.documentElement.getAttribute('data-nav-layout');
+  if (attr === 'side' || attr === 'top') return attr;
+  try {
+    const saved = window.localStorage.getItem(LUNA_NAV_LAYOUT_STORAGE_KEY);
+    if (saved === 'side' || saved === 'top') return saved;
+  } catch (_) {}
+  return 'side';
+}
+
+function renderNavLayoutSettingsUI() {
+  const active = getActiveNavLayout();
+  document.querySelectorAll('#navLayoutGrid [data-nav-layout-option]').forEach((card) => {
+    const opt = card.getAttribute('data-nav-layout-option');
+    const isAct = opt === active;
+    card.classList.toggle('is-active', isAct);
+    card.setAttribute('aria-checked', isAct ? 'true' : 'false');
+    const titleEl = card.querySelector('.nav-layout-card-title');
+    const checkEl = card.querySelector('.nav-layout-check');
+    if (titleEl) {
+      titleEl.classList.toggle('text-white', isAct);
+      titleEl.classList.toggle('text-zinc-300', !isAct);
+    }
+    if (checkEl) checkEl.classList.toggle('hidden', !isAct);
+  });
+}
+
+async function selectNavLayout(layout) {
+  const next = layout === 'side' ? 'side' : 'top';
+  const prev = getActiveNavLayout();
+  applyNavLayout(next);
+  __navLayoutSaving = true;
+  try {
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nav_layout: next }),
+    });
+  } catch (_) {
+  } finally {
+    __navLayoutSaving = false;
+  }
+  if (prev !== next) {
+    const statusEl = document.getElementById('navLayoutSaveStatus');
+    if (statusEl) {
+      statusEl.textContent = 'Сохранено';
+      statusEl.className = 'text-[11px] text-emerald-400 font-sans';
+      clearTimeout(__navLayoutStatusTimer);
+      __navLayoutStatusTimer = setTimeout(() => {
+        statusEl.textContent = 'Сохраняется по клику';
+        statusEl.className = 'text-[11px] text-zinc-500 font-sans';
+      }, 1800);
+    }
+    showToast(`Раскладка навигации: ${next === 'side' ? 'сбоку' : 'сверху'}`);
+  }
+}
+
+function openLunaSidebar() {
+  if (getActiveNavLayout() !== 'side' || document.body.classList.contains('in-workspace')) return;
+  const sb = document.getElementById('lunaSidebar');
+  const scrim = document.getElementById('lunaSidebarScrim');
+  const brandBtn = document.getElementById('sbBrandToggleBtn');
+  const spaceTip = document.getElementById('lunaRailSpaceTooltip');
+  if (sb) sb.classList.add('is-open');
+  if (scrim) scrim.classList.add('is-open');
+  if (brandBtn) {
+    brandBtn.setAttribute('aria-expanded', 'true');
+    brandBtn.setAttribute('aria-label', 'Студия Klypix');
+  }
+  if (spaceTip) spaceTip.classList.remove('is-visible');
+  renderSidebarWorkspaces();
+}
+
+function closeLunaSidebar() {
+  const sb = document.getElementById('lunaSidebar');
+  const scrim = document.getElementById('lunaSidebarScrim');
+  const brandBtn = document.getElementById('sbBrandToggleBtn');
+  const spaceTip = document.getElementById('lunaRailSpaceTooltip');
+  if (sb) sb.classList.remove('is-open');
+  if (scrim) scrim.classList.remove('is-open');
+  if (brandBtn) {
+    brandBtn.setAttribute('aria-expanded', 'false');
+    brandBtn.setAttribute('aria-label', 'Открыть боковую панель');
+  }
+  if (spaceTip) spaceTip.classList.remove('is-visible');
+}
+
+function toggleLunaSidebar() {
+  const sb = document.getElementById('lunaSidebar');
+  if (sb && sb.classList.contains('is-open')) closeLunaSidebar();
+  else openLunaSidebar();
+}
+
+function handleLunaSidebarBrandClick() {
+  const sb = document.getElementById('lunaSidebar');
+  if (!sb || !sb.classList.contains('is-open')) {
+    openLunaSidebar();
+    return;
+  }
+  selectCreateFromSidebar();
+}
+
+function handleLunaSidebarMiddleClick() {
+  const sb = document.getElementById('lunaSidebar');
+  if (sb && !sb.classList.contains('is-open')) {
+    openLunaSidebar();
+  }
+}
+
+function selectCreateFromSidebar() {
+  selectNavFromSidebar(lastHeroInputTab === 'clipper' ? 'clipper' : 'studio');
+}
+
+const LUNA_UI_THEME_STORAGE_KEY = 'luna_ui_theme';
+let __uiThemeSaving = false;
+
+function getActiveUiTheme() {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'light' || attr === 'dark') return attr;
+  try {
+    const saved = window.localStorage.getItem(LUNA_UI_THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch (_) {}
+  return 'dark';
+}
+
+function renderUiThemeSidebarUI() {
+  const active = getActiveUiTheme();
+  const isLight = active === 'light';
+  const row = document.getElementById('sbThemeRow');
+  const iconBtn = document.getElementById('sbThemeIconBtn');
+  const darkBtn = document.getElementById('sbThemeDarkBtn');
+  const lightBtn = document.getElementById('sbThemeLightBtn');
+  const bgNotice = document.getElementById('studioBgLightNotice');
+
+  if (row) row.setAttribute('data-tooltip', isLight ? 'Тема: светлая' : 'Тема: тёмная');
+  if (iconBtn) iconBtn.setAttribute('aria-label', isLight ? 'Переключить на тёмную тему' : 'Переключить на светлую тему');
+  if (darkBtn) {
+    darkBtn.classList.toggle('is-active', !isLight);
+    darkBtn.setAttribute('aria-pressed', !isLight ? 'true' : 'false');
+  }
+  if (lightBtn) {
+    lightBtn.classList.toggle('is-active', isLight);
+    lightBtn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+  }
+  if (bgNotice) {
+    bgNotice.classList.toggle('hidden', !isLight);
+  }
+}
+
+function applyUiTheme(theme) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  const root = document.documentElement;
+  if (root.getAttribute('data-theme') !== next) {
+    // cross-fade colors while switching between Dark and Light
+    root.classList.add('theme-anim');
+    clearTimeout(applyUiTheme._animTimer);
+    applyUiTheme._animTimer = setTimeout(() => {
+      root.classList.remove('theme-anim');
+      applyUiTheme._animTimer = null;
+    }, 520);
+  }
+  root.setAttribute('data-theme', next);
+  try {
+    window.localStorage.setItem(LUNA_UI_THEME_STORAGE_KEY, next);
+  } catch (_) {}
+  renderUiThemeSidebarUI();
+  if (typeof window.syncStudioBackgroundForTheme === 'function') {
+    window.syncStudioBackgroundForTheme();
+  } else if (typeof window.applyStudioBackground === 'function' && typeof window.getActiveStudioBackground === 'function') {
+    window.applyStudioBackground(window.getActiveStudioBackground(), { persistCache: false });
+  }
+  if (typeof redrawVisibleGuideFlows === 'function') {
+    requestAnimationFrame(() => redrawVisibleGuideFlows());
+  }
+  if (document.body.classList.contains('in-workspace') && typeof drawClipperConnectors === 'function') {
+    requestAnimationFrame(() => drawClipperConnectors());
+  }
+  return next;
+}
+
+async function handleLunaThemePreviewClick(mode) {
+  const prev = getActiveUiTheme();
+  const target = mode === 'toggle'
+    ? (prev === 'light' ? 'dark' : 'light')
+    : (mode === 'light' ? 'light' : 'dark');
+  applyUiTheme(target);
+  __uiThemeSaving = true;
+  try {
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ui_theme: target }),
+    });
+  } catch (_) {
+  } finally {
+    __uiThemeSaving = false;
+  }
+  if (prev !== target) {
+    showToast(`Theme set to ${target === 'light' ? 'Светлая' : 'Тёмная'}`);
+  }
+}
+
+function selectNavFromSidebar(tab) {
+  switchMainTab(tab);
+  if (currentMainTab === tab || (tab === 'settings' && settingsModalOpen)) {
+    closeLunaSidebar();
+  }
+}
+
+function syncLunaSidebarNavState() {
+  const inWs = document.body.classList.contains('in-workspace');
+  const activeKey = settingsModalOpen
+    ? 'settings'
+    : (inWs
+      ? ''
+      : ((currentMainTab === 'studio' || currentMainTab === 'clipper') ? 'create' : currentMainTab));
+  document.querySelectorAll('#lunaSidebar .luna-sb-nav-row[data-sb-nav]').forEach((btn) => {
+    const key = btn.getAttribute('data-sb-nav');
+    btn.classList.toggle('is-active', key === activeKey);
+  });
+  renderSidebarWorkspaces();
+}
+
+function getSidebarProjectBadgeLabel(proj) {
+  const bucket = typeof getProjectWorkspaceBucket === 'function' ? getProjectWorkspaceBucket(proj) : '';
+  const map = {
+    ai_clip: 'ИИ-клипы',
+    audio_mp3: 'Audio MP3',
+    yt_trim: 'Trimmer',
+    ig_reels: 'Reels',
+    tt_video: 'TikTok',
+    yt_video: 'Video',
+  };
+  return map[bucket] || 'Workspace';
+}
+
+function openWorkspaceFromSidebar(projectId) {
+  if (
+    (settingsModalOpen || currentMainTab === 'settings') &&
+    typeof guardUnsavedSettingsLeave === 'function' &&
+    guardUnsavedSettingsLeave()
+  ) {
+    return;
+  }
+  if (settingsModalOpen) {
+    closeSettingsModal({ force: true, updateUrl: false });
+  }
+  closeLunaSidebar();
+  if (currentMainTab !== 'vault') {
+    switchMainTab('vault', { updateUrl: false });
+  }
+  openProjectPage(projectId);
+}
+
+let __lastSidebarWsSignature = null;
+
+function renderSidebarWorkspaces() {
+  const listEl = document.getElementById('sbWorkspacesList');
+  if (!listEl) return;
+  const projects = Array.isArray(vaultProjects)
+    ? vaultProjects.filter((p) => p && !p.virtual && p.project_id)
+    : [];
+
+  if (projects.length === 0) {
+    if (__lastSidebarWsSignature === 'EMPTY' && listEl.children.length > 0) return;
+    __lastSidebarWsSignature = 'EMPTY';
+    listEl.innerHTML = '<div class="luna-sb-ws-empty">Медиатек пока нет</div>';
+    return;
+  }
+
+  const ordered = [...projects].sort((a, b) => {
+    const ta = typeof getProjectTimestamp === 'function' ? getProjectTimestamp(a) : 0;
+    const tb = typeof getProjectTimestamp === 'function' ? getProjectTimestamp(b) : 0;
+    return tb - ta;
+  });
+
+  const topItems = ordered.slice(0, 12);
+  const sig = topItems.map((proj) => {
+    const isAct = Boolean(currentActiveProjectId && currentActiveProjectId === proj.project_id);
+    return `${proj.project_id}:${proj.workspace_name || proj.source_title || 'Workspace'}:${getSidebarProjectBadgeLabel(proj)}:${isAct ? 1 : 0}`;
+  }).join('|');
+  if (sig === __lastSidebarWsSignature && listEl.children.length > 0) {
+    return;
+  }
+  __lastSidebarWsSignature = sig;
+
+  listEl.innerHTML = '';
+  topItems.forEach((proj) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isAct = Boolean(currentActiveProjectId && currentActiveProjectId === proj.project_id);
+    btn.className = 'luna-sb-ws-item' + (isAct ? ' is-active' : '');
+    btn.onclick = () => openWorkspaceFromSidebar(proj.project_id);
+
+    const title = document.createElement('span');
+    title.className = 'luna-sb-ws-title';
+    title.textContent = proj.workspace_name || proj.source_title || 'Workspace';
+
+    const chip = document.createElement('span');
+    chip.className = 'luna-sb-ws-chip';
+    chip.textContent = getSidebarProjectBadgeLabel(proj);
+
+    btn.appendChild(title);
+    btn.appendChild(chip);
+    listEl.appendChild(btn);
+  });
+}
+
+function initLunaSidebarInteractions() {
+  const sb = document.getElementById('lunaSidebar');
+  const middle = document.getElementById('lunaSbMiddle');
+  const spaceTip = document.getElementById('lunaRailSpaceTooltip');
+  if (!sb || !middle || !spaceTip || middle.dataset.lunaBound === '1') return;
+  middle.dataset.lunaBound = '1';
+
+  middle.addEventListener('mousemove', (e) => {
+    if (sb.classList.contains('is-open') || getActiveNavLayout() !== 'side') {
+      spaceTip.classList.remove('is-visible');
+      return;
+    }
+    const scale = typeof getLunaUiScale === 'function' ? getLunaUiScale() : 1;
+    const scaledY = e.clientY / (scale || 1);
+    const maxHeight = window.innerHeight / (scale || 1);
+    const clampedY = Math.min(Math.max(scaledY, 72), Math.max(88, maxHeight - 64));
+    spaceTip.style.top = `${clampedY}px`;
+    spaceTip.classList.add('is-visible');
+  });
+
+  middle.addEventListener('mouseleave', () => {
+    spaceTip.classList.remove('is-visible');
+  });
+}
+
+function applyPlatformVisuals(platform) {
+  const plat = platform || 'youtube';
+  const labelEl = document.getElementById('currentPlatformLabel');
+  const iconEl = document.getElementById('currentPlatformIcon');
+  const platMap = {
+    youtube: { label: 'YouTube', icon: '/assets/youtube-logo.svg?v=3' },
+    instagram: { label: 'Reels', icon: '/assets/instagram-logo.svg?v=3' },
+    tiktok: { label: 'TikTok', icon: '/assets/tiktok-logo.svg?v=3' },
+  };
+  const cfg = platMap[plat] || platMap.youtube;
+  if (labelEl) labelEl.innerText = cfg.label;
+  if (iconEl) iconEl.src = cfg.icon;
+  document.querySelectorAll('.platform-menu-item[data-plat]').forEach(item => {
+    item.classList.toggle('active', item.getAttribute('data-plat') === plat);
+  });
+}
+
+function saveHeroTabState(tabKey) {
+  if (tabKey !== 'studio' && tabKey !== 'clipper') return;
+  const st = heroTabStates[tabKey];
+  if (!st) return;
+  st.url = mainUrlInput ? mainUrlInput.value : '';
+  st.platform = currentPlatform || 'youtube';
+  st.youtubeShortLocked = Boolean(isYoutubeShortLocked);
+  st.selectedQuality = selectedQuality || '1080';
+  st.latestVideoTitle = { ...(latestVideoTitle || { url: '', title: '' }) };
+  st.lastUnavailableUrl = lastUnavailableUrl || '';
+  if (videoInfoCard) {
+    st.previewVisible = !videoInfoCard.classList.contains('hidden');
+    st.previewThumbSrc = previewThumb ? (previewThumb.getAttribute('src') || '') : '';
+    st.previewThumbHidden = previewThumb ? previewThumb.classList.contains('hidden') : true;
+    st.previewPlatformTag = previewPlatformTag ? previewPlatformTag.innerText : 'YouTube';
+    st.previewBulletHidden = previewBullet ? previewBullet.classList.contains('hidden') : true;
+    st.previewDuration = previewDuration ? previewDuration.innerText : '';
+    st.previewDurationHidden = previewDuration ? previewDuration.classList.contains('hidden') : true;
+    st.previewTitle = previewTitle ? previewTitle.innerText : 'Название видео';
+  }
+  st.progressVisible = Boolean(progressStateCard && !progressStateCard.classList.contains('hidden'));
+  st.resultsVisible = Boolean(resultsShowcase && !resultsShowcase.classList.contains('hidden'));
+  const compBanner = document.getElementById('progressCompletionBanner');
+  st.completionBannerVisible = Boolean(compBanner && !compBanner.classList.contains('hidden'));
+  const cancelBtn = document.getElementById('btnCancelJob');
+  st.cancelVisible = Boolean(cancelBtn && !cancelBtn.classList.contains('hidden'));
+  st.cancelLabel = cancelBtn?.querySelector('span')?.textContent || 'Отмена';
+  st.taskStartTimestamps = { ...taskStartTimestamps };
+  st.taskDurations = { ...taskDurations };
+  st.highestProgress = highestJobProgress;
+  st.jobProjectId = currentJobProjectId;
+  st.jobWorkspaceName = currentJobWorkspaceName;
+}
+
+function restoreHeroTabState(tabKey) {
+  if (tabKey !== 'studio' && tabKey !== 'clipper') return;
+  const st = heroTabStates[tabKey];
+  if (!st) return;
+
+  if (infoFetchController) {
+    try { infoFetchController.abort(); } catch (_) {}
+    infoFetchController = null;
+  }
+  clearTimeout(debounceTimer);
+
+  if (tabKey !== 'clipper' && aiOptionsPanelOpen) {
+    closeAiOptionsModal();
+  }
+
+  if (taskElapsedTimer) {
+    clearInterval(taskElapsedTimer);
+    taskElapsedTimer = null;
+  }
+
+  currentPlatform = (tabKey === 'clipper') ? 'youtube' : (st.platform || 'youtube');
+  applyPlatformVisuals(currentPlatform);
+  isYoutubeShortLocked = Boolean(st.youtubeShortLocked);
+  selectedQuality = Object.prototype.hasOwnProperty.call(QUALITY_LABELS, st.selectedQuality) ? st.selectedQuality : '1080';
+  const qItem = document.querySelector(`.quality-menu-item[data-quality="${selectedQuality}"]`);
+  const qLabelEl = document.getElementById('currentQualityLabel');
+  if (qLabelEl) {
+    qLabelEl.innerText = QUALITY_LABELS[selectedQuality] || qItem?.querySelector('.quality-item-title')?.textContent?.trim() || `${selectedQuality}p`;
+  }
+  document.querySelectorAll('.quality-menu-item[data-quality]').forEach(item => {
+    item.classList.toggle('active', item.getAttribute('data-quality') === selectedQuality);
+  });
+  latestVideoTitle = { ...(st.latestVideoTitle || { url: '', title: '' }) };
+  lastUnavailableUrl = st.lastUnavailableUrl || '';
+  if (mainUrlInput) mainUrlInput.value = st.url || '';
+
+  if (videoInfoCard) {
+    videoInfoCard.classList.toggle('hidden', !st.previewVisible);
+    if (previewThumb) {
+      if (st.previewThumbSrc) previewThumb.src = st.previewThumbSrc;
+      else previewThumb.removeAttribute('src');
+      previewThumb.classList.toggle('hidden', st.previewThumbHidden);
+    }
+    if (previewPlatformTag) previewPlatformTag.innerText = st.previewPlatformTag || 'YouTube';
+    if (previewBullet) previewBullet.classList.toggle('hidden', st.previewBulletHidden);
+    if (previewDuration) {
+      previewDuration.innerText = st.previewDuration || '';
+      previewDuration.classList.toggle('hidden', st.previewDurationHidden);
+    }
+    if (previewTitle) previewTitle.innerText = st.previewTitle || 'Название видео';
+  }
+
+  activeJobId = st.jobId || null;
+  pollInterval = st.pollInterval || null;
+  currentJobProjectId = st.jobProjectId || null;
+  currentJobWorkspaceName = st.jobWorkspaceName || null;
+  taskStartTimestamps = { ...(st.taskStartTimestamps || {}) };
+  taskDurations = { ...(st.taskDurations || {}) };
+  highestJobProgress = Number(st.highestProgress || 0);
+
+  const isRunning = st.jobStatus === 'running';
+  if (mainActionBtn) {
+    mainActionBtn.disabled = isRunning;
+    mainActionBtn.classList.toggle('opacity-50', isRunning);
+    mainActionBtn.classList.toggle('cursor-not-allowed', isRunning);
+  }
+
+  const compBanner = document.getElementById('progressCompletionBanner');
+  if (st.progressVisible && (st.jobStatus || st.jobData)) {
+    if (progressStateCard) progressStateCard.classList.remove('hidden');
+    if (jobIdPill) {
+      const displayId = st.jobId || st.jobData?.id || '';
+      jobIdPill.innerText = displayId ? `JOB-${displayId}` : '';
+    }
+    const act = st.jobAction || st.jobData?.action || resolveCurrentAction();
+    const qual = st.jobQuality || st.jobData?.quality || selectedQuality || '1080';
+    initTaskRows(act, qual, {
+      usePartial: typeof st.jobData?.use_partial_flow === 'boolean' ? st.jobData.use_partial_flow : aiFastMode,
+      analysisMode: st.jobData?.analysis_mode || getEffectiveAnalysisMode()
+    });
+    highestJobProgress = Number(st.highestProgress || 0);
+    if (st.jobStatus === 'completed' && st.jobData) {
+      updateProgressUI('done', st.jobData);
+      const wsLabel = document.getElementById('completionWsLabel');
+      if (wsLabel) wsLabel.innerText = st.jobData.workspace_name || st.jobWorkspaceName || 'Workspace';
+      if (compBanner) compBanner.classList.toggle('hidden', !st.completionBannerVisible);
+      setCancelButtonVisible(false);
+    } else if (st.jobStatus === 'failed') {
+      if (st.jobData) updateProgressUI(st.jobData.stage || 'queued', st.jobData);
+      if (compBanner) compBanner.classList.add('hidden');
+      setCancelButtonVisible(true, st.cancelLabel || 'Закрыть');
+      currentTaskRows.forEach(r => {
+        if (r.status === 'running') {
+          r.status = 'failed';
+          const b = document.getElementById(`task-badge-${r.key}`);
+          const p = document.getElementById(`task-pill-${r.key}`);
+          const pBox = document.getElementById(`task-progress-box-${r.key}`);
+          if (b) b.innerHTML = getBadgeHtml('failed', r.step);
+          if (p) p.innerHTML = getPillHtml('failed');
+          if (pBox) pBox.classList.add('hidden');
+        }
+      });
+    } else {
+      if (compBanner) compBanner.classList.add('hidden');
+      setCancelButtonVisible(st.cancelVisible, st.cancelLabel || 'Отмена');
+      updateProgressUI(st.jobData?.stage || 'queued', st.jobData || {});
+    }
+  } else {
+    if (progressStateCard) progressStateCard.classList.add('hidden');
+    if (compBanner) compBanner.classList.add('hidden');
+    setCancelButtonVisible(false);
+  }
+
+  if (st.resultsVisible && st.jobData && st.jobStatus === 'completed') {
+    renderOpusResults(st.jobData);
+  } else {
+    if (resultsShowcase) resultsShowcase.classList.add('hidden');
+    if (shortsGalleryGrid) shortsGalleryGrid.innerHTML = '';
+  }
+
+  syncTabActivityDots();
+  syncHeroVerticalCenterState();
+}
+
+const LUNA_HERO_GREETING_STORAGE_KEY = 'luna_hero_greeting_picks_v1';
+const __lunaSessionHeroGreetings = {};
+
+const LUNA_HERO_GREETINGS = {
+  morning: {
+    studio: [
+      'Доброе утро.',
+      'Утренняя сессия.',
+      'Что сохраняем сегодня?',
+      'Готово, когда будете готовы.',
+    ],
+    clipper: [
+      'Доброе утро.',
+      'Готовы нарезать?',
+      'Утренняя нарезка.',
+      'Что нарезаем сегодня?',
+    ],
+  },
+  afternoon: {
+    studio: [
+      'Добрый день.',
+      'Что скачиваем дальше?',
+      'Снова в Студии.',
+      'Готово, когда будете готовы.',
+    ],
+    clipper: [
+      'Добрый день.',
+      'Что нарезаем сегодня?',
+      'Дневной монтаж.',
+      'Длинное — в короткое.',
+    ],
+  },
+  evening: {
+    studio: [
+      'Добрый вечер.',
+      'Вечерняя студия.',
+      'Работаем над чем-то вечером?',
+      'Что создаём?',
+    ],
+    clipper: [
+      'Добрый вечер.',
+      'Готовы к вертикальным нарезкам?',
+      'Вечерние клипы.',
+      'Что нарезаем сегодня вечером?',
+    ],
+  },
+  night: {
+    studio: [
+      'Доброй ночи.',
+      'Допоздна за творчеством?',
+      'Ночная сессия.',
+      'Продолжаем.',
+    ],
+    clipper: [
+      'Допоздна за нарезкой?',
+      'Ночная нарезка.',
+      'Доброй ночи.',
+      'Ночная смена в ИИ-клипах.',
+    ],
+  },
+};
+
+function getLunaTimeSlot(hour = new Date().getHours()) {
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 22) return 'evening';
+  return 'night';
+}
+
+function getRollingHeroGreeting(mode) {
+  const normalizedMode = mode === 'clipper' ? 'clipper' : 'studio';
+  const slot = getLunaTimeSlot();
+  const cacheKey = `${slot}_${normalizedMode}`;
+  const slotData = LUNA_HERO_GREETINGS[slot] || LUNA_HERO_GREETINGS.evening;
+  const pool = slotData[normalizedMode] || slotData.studio;
+  if (!Array.isArray(pool) || pool.length === 0) {
+    return 'Готово, когда будете готовы.';
+  }
+  if (__lunaSessionHeroGreetings[cacheKey]) {
+    return __lunaSessionHeroGreetings[cacheKey];
+  }
+
+  let storedMap = {};
+  try {
+    const raw = window.sessionStorage.getItem(LUNA_HERO_GREETING_STORAGE_KEY);
+    if (raw) storedMap = JSON.parse(raw) || {};
+  } catch (_) {}
+
+  const lastIdx = typeof storedMap[cacheKey] === 'number' ? storedMap[cacheKey] : -1;
+  let nextIdx = 0;
+  if (pool.length > 1) {
+    nextIdx = Math.floor(Math.random() * pool.length);
+    if (nextIdx === lastIdx) {
+      nextIdx = (nextIdx + 1) % pool.length;
+    }
+  }
+
+  storedMap[cacheKey] = nextIdx;
+  try {
+    window.sessionStorage.setItem(LUNA_HERO_GREETING_STORAGE_KEY, JSON.stringify(storedMap));
+  } catch (_) {}
+
+  __lunaSessionHeroGreetings[cacheKey] = pool[nextIdx];
+  return __lunaSessionHeroGreetings[cacheKey];
+}
+
+function applyHeroGreeting(mode) {
+  const normalizedMode = mode === 'clipper' ? 'clipper' : 'studio';
+  const picked = getRollingHeroGreeting(normalizedMode);
+  const titleEl = document.getElementById('heroGreetingTitle');
+  if (titleEl) titleEl.textContent = picked;
+}
+
+function syncHeroVerticalCenterState() {
+  const section = document.getElementById('section-studio');
+  if (!section) return;
+  const infoEl = document.getElementById('videoInfoCard');
+  const progEl = document.getElementById('progressStateCard');
+  const resEl = document.getElementById('resultsShowcase');
+  const infoVisible = Boolean(infoEl && !infoEl.classList.contains('hidden'));
+  const progVisible = Boolean(progEl && !progEl.classList.contains('hidden'));
+  const resVisible = Boolean(resEl && !resEl.classList.contains('hidden'));
+  const isCentered = !infoVisible && !progVisible && !resVisible;
+  section.classList.toggle('is-hero-centered', isCentered);
+  const onHeroTab = currentMainTab === 'studio' || currentMainTab === 'clipper';
+  document.body.classList.toggle('hero-stage-centered', isCentered && onHeroTab);
+}
+
+function initHeroVerticalCenterObserver() {
+  if (typeof MutationObserver !== 'function') return;
+  ['videoInfoCard', 'progressStateCard', 'resultsShowcase'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.lunaCenterObserved === '1') return;
+    el.dataset.lunaCenterObserved = '1';
+    const obs = new MutationObserver(() => syncHeroVerticalCenterState());
+    obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+}
+
+function syncHeroModeUI() {
+  const isClipper = currentMainTab === 'clipper';
+  const subWrap = document.getElementById('subFeatureWrap');
+  if (subWrap) subWrap.classList.toggle('hidden', isClipper);
+
+  const platWrap = document.getElementById('platformSelectorWrap');
+  if (platWrap) platWrap.classList.toggle('hidden', isClipper);
+
+  const heroCapsule = document.getElementById('heroInputCapsule');
+  if (heroCapsule) {
+    heroCapsule.classList.toggle('pr-4', isClipper);
+    heroCapsule.classList.toggle('sm:pr-[18px]', isClipper);
+    heroCapsule.classList.toggle('pr-1.5', !isClipper);
+    heroCapsule.classList.toggle('sm:pr-2', !isClipper);
+  }
+
+  const heroModeTabs = document.getElementById('heroModeTabs');
+  const heroTabStudio = document.getElementById('heroModeTabStudio');
+  const heroTabClipper = document.getElementById('heroModeTabClipper');
+  if (heroModeTabs) heroModeTabs.classList.toggle('is-clipper', isClipper);
+  if (heroTabStudio) {
+    heroTabStudio.classList.toggle('is-active', !isClipper);
+    heroTabStudio.setAttribute('aria-selected', String(!isClipper));
+  }
+  if (heroTabClipper) {
+    heroTabClipper.classList.toggle('is-active', isClipper);
+    heroTabClipper.setAttribute('aria-selected', String(isClipper));
+  }
+
+  applyHeroGreeting(isClipper ? 'clipper' : 'studio');
+
+  if (isClipper) {
+    closeDropdownSmoothly('platformMenu', 'platformChevron', 'platformDropdownBtn', 0);
+    currentPlatform = 'youtube';
+    applyPlatformVisuals('youtube');
+    if (mainUrlInput) mainUrlInput.placeholder = 'Вставьте ссылку YouTube';
+    const action = resolveCurrentAction();
+    setMainActionLabel('Generate');
+    updateDrawer({ id: action, label: 'ИИ-клипы', btnText: 'Generate', drawer: 'ai-clip' });
+    syncFaceDetectLockUI();
+  } else {
+    populateSubFeatureMenu(currentPlatform);
+    const defaultSub = currentPlatform === 'youtube' ? currentYtSub : (currentPlatform === 'instagram' ? currentIgSub : currentTtSub);
+    selectSubFeature(defaultSub, false);
+  }
+  syncHeroVerticalCenterState();
+  if (window.lucide && document.querySelector('[data-lucide]')) {
+    window.lucide.createIcons();
+  }
+}
 
 const mainUrlInput = document.getElementById('mainUrlInput');
 const mainBtnText = document.getElementById('mainBtnText');
@@ -563,12 +1385,11 @@ async function pasteMainUrl() {
 }
 
 function formatPlatformName(platform) {
-  if (!platform) return 'Медиа';
+  if (!platform) return 'Media';
   const p = platform.toLowerCase();
   if (p.includes('youtube')) return 'YouTube';
   if (p.includes('tiktok')) return 'TikTok';
   if (p.includes('instagram') || p.includes('reels')) return 'Instagram';
-  if (p.includes('twitch')) return 'Twitch';
   return platform.charAt(0).toUpperCase() + platform.slice(1);
 }
 
@@ -584,8 +1405,8 @@ function isYoutubeShortUrl(url) {
   }
 }
 
-const SUPPORTED_MEDIA_DOMAINS = ['youtube.com', 'youtu.be', 'instagram.com', 'instagr.am', 'tiktok.com', 'twitch.tv'];
-const QUALITY_LABELS = { '1080': '1080p FHD', '720': '720p HD', '480': '480p SD', '360': '360p SD' };
+const SUPPORTED_MEDIA_DOMAINS = ['youtube.com', 'youtu.be', 'instagram.com', 'instagr.am', 'tiktok.com'];
+const QUALITY_LABELS = { '1080': '1080p FHD', '720': '720p HD' };
 
 function isSupportedMediaHost(hostname) {
   const host = String(hostname || '').toLowerCase();
@@ -628,13 +1449,6 @@ function extractVideoInfoInstant(url) {
       platform: 'Instagram',
       thumbnail: null,
       title: 'Загружаем название Reels...'
-    };
-  }
-  if (host === 'twitch.tv' || host.endsWith('.twitch.tv')) {
-    return {
-      platform: 'Twitch',
-      thumbnail: null,
-      title: 'Загружаем название...'
     };
   }
   return null;
@@ -754,9 +1568,9 @@ function syncRatioControlLock(btnId, chevId, locked, lockTitle = 'Для YouTube
     btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
     btn.classList.toggle('is-locked', locked);
     if (locked) {
-      btn.setAttribute('title', lockTitle);
+      btn.setAttribute('aria-description', lockTitle);
     } else {
-      btn.removeAttribute('title');
+      btn.removeAttribute('aria-description');
     }
     const existingLock = btn.querySelector('.pill-lock-icon');
     if (locked && !existingLock) {
@@ -770,6 +1584,7 @@ function syncRatioControlLock(btnId, chevId, locked, lockTitle = 'Для YouTube
 
 function syncFaceDetectLockUI() {
   const locked = selectedRatio === '16:9' || selectedRatio === 'original';
+  const isVertical916 = selectedRatio === '9:16';
   const lockTitle = selectedRatio === 'original'
     ? 'Отслеживание лица недоступно для исходного соотношения'
     : 'Отслеживание лица недоступно для широкого соотношения 16:9';
@@ -779,12 +1594,53 @@ function syncFaceDetectLockUI() {
     locked,
     lockTitle
   );
+
+  const centerDesc = document.getElementById('fdCenterCropDesc');
+  if (centerDesc) {
+    centerDesc.innerText = locked ? 'Полный кадр (без обрезки)' : `Статичная обрезка ${selectedRatio} по центру`;
+  }
+
+  document.querySelectorAll('#faceDetectMenu .fd-menu-item[data-ratio-only="9:16"]').forEach((item) => {
+    const disabled = !isVertical916;
+    item.classList.toggle('is-disabled', disabled);
+    item.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+    const sub = item.querySelector('.fd-item-sub');
+    if (sub) {
+      if (!sub.dataset.origText) sub.dataset.origText = (sub.textContent || '').trim();
+      sub.textContent = disabled ? 'только 9:16 вертикаль' : sub.dataset.origText;
+    }
+  });
+
+  const labelEl = document.getElementById('currentFaceDetectLabel');
   if (locked) {
-    if (selectedFaceDetect) selectFaceDetectFromMenu(false, 'Центральный кроп');
+    if (selectedFaceDetect || selectedFramingMode !== 'auto') {
+      preferredFramingState = { fd: selectedFaceDetect, framing: selectedFramingMode };
+      selectFramingModeFromMenu(false, 'auto', 'Полный кадр');
+    } else if (labelEl) {
+      labelEl.innerText = 'Полный кадр';
+    }
     const menu = document.getElementById('faceDetectMenu');
     const btn = document.getElementById('faceDetectDropdownBtn');
     if (menu) { menu.setAttribute('data-open', 'false'); menu.classList.remove('open'); }
     if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('active'); }
+  } else {
+    if (preferredFramingState) {
+      const prev = preferredFramingState;
+      preferredFramingState = null;
+      const canUsePrev = isVertical916 || (prev.framing !== 'dual_face' && prev.framing !== 'gaming');
+      if (canUsePrev) {
+        const lbl = !prev.fd
+          ? 'Обрезка по центру'
+          : (prev.framing === 'gaming' ? 'Игровой сплит' : (prev.framing === 'dual_face' ? 'Двойной сплит' : 'Слежение за лицом'));
+        selectFramingModeFromMenu(prev.fd, prev.framing, lbl);
+      } else {
+        selectFramingModeFromMenu(true, 'auto', 'Слежение за лицом');
+      }
+    } else if (!isVertical916 && (selectedFramingMode === 'dual_face' || selectedFramingMode === 'gaming')) {
+      selectFramingModeFromMenu(true, 'auto', 'Слежение за лицом');
+    } else if (!selectedFaceDetect && labelEl && labelEl.innerText === 'Полный кадр') {
+      labelEl.innerText = 'Обрезка по центру';
+    }
   }
 }
 
@@ -796,9 +1652,9 @@ function syncSubFeatureShortLockUI() {
     item.classList.toggle('is-disabled', locked);
     item.setAttribute('aria-disabled', locked ? 'true' : 'false');
     if (locked) {
-      item.setAttribute('title', lockTitle);
+      item.setAttribute('aria-description', lockTitle);
     } else {
-      item.removeAttribute('title');
+      item.removeAttribute('aria-description');
     }
     item.querySelector('.short-lock-tag')?.remove();
     const existingLock = item.querySelector('.short-lock-icon');
@@ -826,12 +1682,31 @@ function syncYoutubeShortLockUI() {
   }
 }
 
+function _redirectUrlFromClipperToStudio(url, targetPlatform, toastMsg) {
+  if (mainUrlInput) mainUrlInput.value = '';
+  heroTabStates.clipper.url = '';
+  heroTabStates.clipper.previewVisible = false;
+  if (targetPlatform === 'youtube') {
+    currentYtSub = 'type_yt_video';
+  }
+  switchMainTab('studio', { updateUrl: true });
+  switchPlatform(targetPlatform, false);
+  if (mainUrlInput) mainUrlInput.value = url;
+  heroTabStates.studio.url = url;
+  heroTabStates.studio.platform = targetPlatform;
+  if (toastMsg) showToast(toastMsg);
+}
+
 function syncYoutubeShortState(url) {
   const nextShort = isYoutubeShortUrl(url);
   const becameShort = !isYoutubeShortLocked && nextShort;
   isYoutubeShortLocked = nextShort;
 
-  if (
+  if (nextShort && currentPlatform === 'youtube' && currentMainTab === 'clipper') {
+    _redirectUrlFromClipperToStudio(url, 'youtube', 'Для YouTube Shorts используется «Видео Full HD» в Студии.');
+    isYoutubeShortLocked = true;
+    heroTabStates.studio.youtubeShortLocked = true;
+  } else if (
     nextShort &&
     currentPlatform === 'youtube' &&
     (becameShort || Object.prototype.hasOwnProperty.call(YOUTUBE_SHORT_LOCKED_FEATURES, currentYtSub))
@@ -847,16 +1722,19 @@ function detectUrlPlatform(url) {
   const checkHost = host || (!/^https?:\/\//i.test(trimmed) ? trimmed.toLowerCase() : '');
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com') || (!host && checkHost.includes('tiktok.com'))) {
     isYoutubeShortLocked = false;
+    if (currentMainTab === 'clipper') {
+      _redirectUrlFromClipperToStudio(trimmed, 'tiktok', 'Ссылки TikTok открываются в Студии.');
+      return;
+    }
     switchPlatform('tiktok', false);
-    return;
-  }
-  if (host === 'twitch.tv' || host.endsWith('.twitch.tv') || (!host && checkHost.includes('twitch.tv'))) {
-    isYoutubeShortLocked = false;
-    switchPlatform('twitch', false);
     return;
   }
   if (host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am' || host.endsWith('.instagr.am') || (!host && (checkHost.includes('instagram.com') || checkHost.includes('instagr.am')))) {
     isYoutubeShortLocked = false;
+    if (currentMainTab === 'clipper') {
+      _redirectUrlFromClipperToStudio(trimmed, 'instagram', 'Ссылки Instagram открываются в Студии.');
+      return;
+    }
     switchPlatform('instagram', false);
     return;
   }
@@ -877,7 +1755,7 @@ let debounceTimer = null;
 let lastUnavailableUrl = '';
 function showUnavailablePreview(message, url, notify = true) {
   latestVideoTitle = { url: '', title: '' };
-  previewPlatformTag.innerText = 'Недоступно';
+  previewPlatformTag.innerText = 'Unavailable';
   previewTitle.innerText = 'Ссылка недоступна';
   previewDuration.innerText = '';
   previewDuration.classList.add('hidden');
@@ -904,7 +1782,7 @@ function fetchVideoInfo(url, delay = 150) {
       debounceTimer = setTimeout(() => {
         if (mainUrlInput.value.trim() !== cleanUrl) return;
         showUnavailablePreview(
-          'Неверная ссылка. Вставьте ссылку, начинающуюся с https://, с YouTube, Instagram, TikTok или Twitch.',
+          'Недопустимая ссылка. Вставьте ссылку, начинающуюся с https://, — с YouTube, Instagram или TikTok.',
           cleanUrl,
           false
         );
@@ -931,7 +1809,12 @@ function fetchVideoInfo(url, delay = 150) {
     return;
   }
   debounceTimer = setTimeout(async () => {
+    const reqTab = currentMainTab;
+    if (infoFetchController) {
+      try { infoFetchController.abort(); } catch (_) {}
+    }
     const controller = new AbortController();
+    infoFetchController = controller;
     const timeout = setTimeout(() => controller.abort(), 14000);
     try {
       const res = await fetch('/api/info', {
@@ -940,13 +1823,14 @@ function fetchVideoInfo(url, delay = 150) {
         body: JSON.stringify({ url: cleanUrl }),
         signal: controller.signal
       });
-      if (mainUrlInput.value.trim() !== cleanUrl) return;
+      if (currentMainTab !== reqTab || mainUrlInput.value.trim() !== cleanUrl) return;
       if (res.ok) {
         const data = await res.json();
-        if (mainUrlInput.value.trim() !== cleanUrl) return;
-        if (data.title && data.title !== 'Media Item') {
+        if (currentMainTab !== reqTab || mainUrlInput.value.trim() !== cleanUrl) return;
+        if (data.title && data.title !== 'Медиафайл') {
           lastUnavailableUrl = '';
           latestVideoTitle = { url: cleanUrl, title: data.title };
+          latestVideoDurationSec = { url: cleanUrl, duration: Number(data.duration || 0) };
           previewTitle.innerText = data.title;
           const durText = formatDuration(data.duration);
           if (durText) {
@@ -980,13 +1864,15 @@ function fetchVideoInfo(url, delay = 150) {
         showUnavailablePreview(detailMsg, cleanUrl);
       }
     } catch (e) {
-      if (mainUrlInput.value.trim() !== cleanUrl) return;
+      if (e && e.name === 'AbortError') return;
+      if (currentMainTab !== reqTab || mainUrlInput.value.trim() !== cleanUrl) return;
       showUnavailablePreview(
         'Не удалось прочитать ссылку. Проверьте адрес или скопируйте свежую ссылку из приложения.',
         cleanUrl
       );
     } finally {
       clearTimeout(timeout);
+      if (infoFetchController === controller) infoFetchController = null;
     }
   }, delay);
 }
@@ -1015,6 +1901,7 @@ function attachGlidingListener(menu) {
   getItems().forEach(item => {
     item.onmouseenter = (e) => {
       e.stopPropagation();
+      if (item.classList.contains('is-disabled')) return;
       moveToItem(item);
     };
   });
@@ -1046,7 +1933,7 @@ function alignMenuIndicator(menuId) {
 }
 
 function initAllGlidingIndicators() {
-  ['platformMenu', 'subFeatureMenu', 'aspectRatioMenu', 'clipCountMenu', 'faceDetectMenu', 'qualityMenu', 'videoRatioMenu', 'videoFpsMenu', 'trimRatioMenu', 'vaultModeMenu', 'vaultSortMenu'].forEach(id => {
+  ['platformMenu', 'subFeatureMenu', 'aspectRatioMenu', 'clipCountMenu', 'faceDetectMenu', 'qualityMenu', 'videoRatioMenu', 'trimRatioMenu', 'vaultModeMenu', 'vaultSortMenu'].forEach(id => {
     const m = document.getElementById(id);
     if (m) attachGlidingListener(m);
   });
@@ -1055,6 +1942,7 @@ function initAllGlidingIndicators() {
 // Dropdown Toggles
 function togglePlatformDropdown(e) {
   if (e) e.stopPropagation();
+  if (currentMainTab === 'clipper') return;
   const menu = document.getElementById('platformMenu');
   const chev = document.getElementById('platformChevron');
   const btn = document.getElementById('platformDropdownBtn');
@@ -1100,6 +1988,10 @@ function selectPlatformBadge(plat) {
 
 // Platform Switcher
 function switchPlatform(plat, manualSwitch = false) {
+  if (currentMainTab === 'clipper' && plat !== 'youtube') {
+    currentPlatform = plat;
+    switchMainTab('studio', { updateUrl: true });
+  }
   currentPlatform = plat;
 
   if (manualSwitch) {
@@ -1116,14 +2008,12 @@ function switchPlatform(plat, manualSwitch = false) {
   const labels = {
     youtube: 'YouTube',
     instagram: 'Reels',
-    tiktok: 'TikTok',
-    twitch: 'Twitch'
+    tiktok: 'TikTok'
   };
   const icons = {
     youtube: '/assets/youtube-logo.svg?v=3',
     instagram: '/assets/instagram-logo.svg?v=3',
-    tiktok: '/assets/tiktok-logo.svg?v=3',
-    twitch: '/assets/twitch-logo.svg?v=3'
+    tiktok: '/assets/tiktok-logo.svg?v=3'
   };
 
   const labelEl = document.getElementById('currentPlatformLabel');
@@ -1137,30 +2027,28 @@ function switchPlatform(plat, manualSwitch = false) {
     item.classList.toggle('active', isAct);
   });
 
-  // Populate sub-features menu for this platform
-  populateSubFeatureMenu(plat);
+  if (currentMainTab === 'clipper') {
+    syncHeroModeUI();
+  } else {
+    // Populate sub-features menu for this platform
+    populateSubFeatureMenu(plat);
 
-  // Select default sub-feature
-  const defaultSub = plat === 'youtube' ? currentYtSub : (plat === 'instagram' ? currentIgSub : (plat === 'twitch' ? currentTwSub : currentTtSub));
-  selectSubFeature(defaultSub, false);
+    // Select default sub-feature
+    const defaultSub = plat === 'youtube' ? currentYtSub : (plat === 'instagram' ? currentIgSub : currentTtSub);
+    selectSubFeature(defaultSub, false);
+  }
   syncYoutubeShortLockUI();
 
-  // Handle sub-feature chevron and interactivity for single-option platforms (Reels)
+  // Sub-feature chevron and interactivity apply uniformly across YouTube, Reels, and TikTok
   const subChev = document.getElementById('subChevron');
   const subBtn = document.getElementById('subFeatureDropdownBtn');
-  if (plat === 'instagram' || plat === 'twitch') {
-    if (subChev) subChev.classList.add('hidden');
-    if (subBtn) subBtn.style.cursor = 'default';
-  } else {
-    if (subChev) subChev.classList.remove('hidden');
-    if (subBtn) subBtn.style.cursor = 'pointer';
-  }
+  if (subChev) subChev.classList.remove('hidden');
+  if (subBtn) subBtn.style.cursor = 'pointer';
 
   // Update placeholder
   if (plat === 'youtube') mainUrlInput.placeholder = 'Вставьте ссылку YouTube';
   else if (plat === 'instagram') mainUrlInput.placeholder = 'Вставьте ссылку на Reels';
-  else if (plat === 'tiktok') mainUrlInput.placeholder = 'Вставьте ссылку TikTok';
-  else if (plat === 'twitch') mainUrlInput.placeholder = 'Вставьте ссылку Twitch';
+  else if (plat === 'tiktok') mainUrlInput.placeholder = 'Вставьте ссылку на TikTok';
 }
 
 function populateSubFeatureMenu(plat) {
@@ -1197,7 +2085,7 @@ function selectSubFeature(subId, closeMenu = true) {
   if (currentPlatform === 'youtube') currentYtSub = subId;
   else if (currentPlatform === 'instagram') currentIgSub = subId;
   else if (currentPlatform === 'tiktok') currentTtSub = subId;
-  else if (currentPlatform === 'twitch') currentTwSub = subId;
+  if (currentMainTab === 'clipper') return;
 
   const features = SUB_FEATURES[currentPlatform] || [];
   const feat = features.find(f => f.id === subId) || features[0];
@@ -1219,13 +2107,13 @@ function selectSubFeature(subId, closeMenu = true) {
     item.classList.toggle('active', isAct);
     if (iconEl) {
       iconEl.classList.toggle('text-white', isAct);
-      iconEl.classList.toggle('text-[#d0d0d0]', !isAct);
-      iconEl.classList.remove('text-white', 'text-[#c4c4c4]');
+      iconEl.classList.toggle('text-[#a1a1aa]', !isAct);
+      iconEl.classList.remove('text-white', 'text-[#71717a]');
     }
     if (titleEl) {
       titleEl.classList.toggle('text-white', isAct);
       titleEl.classList.toggle('text-[#d4d4d8]', !isAct);
-      titleEl.classList.remove('text-[#d0d0d0]');
+      titleEl.classList.remove('text-[#a1a1aa]');
     }
   });
 
@@ -1236,7 +2124,9 @@ function selectSubFeature(subId, closeMenu = true) {
     closeDropdownSmoothly('subFeatureMenu', 'subChevron', 'subFeatureDropdownBtn', 80);
   }
 
-  lucide.createIcons();
+  if (window.lucide && document.querySelector('[data-lucide]')) {
+    lucide.createIcons();
+  }
 }
 
 function updateDrawer(feat) {
@@ -1253,18 +2143,21 @@ function updateDrawer(feat) {
   if (feat.drawer === 'ai-clip') {
     if (drawerQualityPill) drawerQualityPill.classList.remove('hidden');
     if (drawerAi) drawerAi.classList.remove('hidden');
-  } else if (feat.drawer === 'quality') {
-    if (drawerQualityPill) drawerQualityPill.classList.remove('hidden');
-    if (drawerQuality) drawerQuality.classList.remove('hidden');
-  } else if (feat.drawer === 'trimmer') {
-    if (drawerTrimmer) drawerTrimmer.classList.remove('hidden');
-    renderTrimSegments();
+  } else {
+    if (aiOptionsPanelOpen) closeAiOptionsModal();
+    if (feat.drawer === 'quality') {
+      if (drawerQualityPill) drawerQualityPill.classList.remove('hidden');
+      if (drawerQuality) drawerQuality.classList.remove('hidden');
+    } else if (feat.drawer === 'trimmer') {
+      if (drawerTrimmer) drawerTrimmer.classList.remove('hidden');
+      renderTrimSegments();
+    }
   }
 }
 
 // Central Dropdown Manager (Prevents overlapping/collision)
 function closeAllDropdowns(exceptId = null) {
-  const menus = ['subFeatureMenu', 'aspectRatioMenu', 'clipCountMenu', 'faceDetectMenu', 'qualityMenu', 'videoRatioMenu', 'videoFpsMenu', 'trimRatioMenu', 'platformMenu', 'vaultModeMenu', 'vaultSortMenu'];
+  const menus = ['subFeatureMenu', 'aspectRatioMenu', 'clipCountMenu', 'faceDetectMenu', 'qualityMenu', 'videoRatioMenu', 'trimRatioMenu', 'platformMenu', 'vaultModeMenu', 'vaultSortMenu'];
   const chevrons = {
     subFeatureMenu: 'subChevron',
     aspectRatioMenu: 'aspectChevron',
@@ -1272,7 +2165,6 @@ function closeAllDropdowns(exceptId = null) {
     faceDetectMenu: 'faceChevron',
     qualityMenu: 'qualityChevron',
     videoRatioMenu: 'videoRatioChevron',
-    videoFpsMenu: 'videoFpsChevron',
     trimRatioMenu: 'trimRatioChevron',
     platformMenu: 'platformChevron',
     vaultModeMenu: 'vaultModeChevron',
@@ -1285,7 +2177,6 @@ function closeAllDropdowns(exceptId = null) {
     faceDetectMenu: 'faceDetectDropdownBtn',
     qualityMenu: 'qualityDropdownBtn',
     videoRatioMenu: 'videoRatioDropdownBtn',
-    videoFpsMenu: 'videoFpsDropdownBtn',
     trimRatioMenu: 'trimRatioDropdownBtn',
     platformMenu: 'platformDropdownBtn',
     vaultModeMenu: 'vaultModeDropdownBtn',
@@ -1310,11 +2201,13 @@ function closeAllDropdowns(exceptId = null) {
       }
     }
   });
+  if (exceptId !== 'aiOptionsPanel' && aiOptionsPanelOpen) {
+    closeAiOptionsModal();
+  }
 }
 
 function toggleSubFeatureDropdown(e) {
   if (e) e.stopPropagation();
-  if (currentPlatform === 'instagram') return;
   const menu = document.getElementById('subFeatureMenu');
   const chev = document.getElementById('subChevron');
   const btn = document.getElementById('subFeatureDropdownBtn');
@@ -1368,8 +2261,8 @@ function selectRatioFromMenu(r, label) {
 
 function setRatio(r) {
   const labels = {
-    '9:16': '9:16 Vertical',
-    '16:9': '16:9 Wide',
+    '9:16': '9:16 вертикальный',
+    '16:9': '16:9 широкий',
     '1:1': '1:1 Square',
     '3:4': '3:4 Portrait'
   };
@@ -1396,21 +2289,50 @@ function toggleClipCountDropdown(e) {
   }
 }
 
-function selectClipCountFromMenu(cnt, label) {
-  selectedClipCount = Number(cnt);
+function syncClipCountLabel() {
   const labelEl = document.getElementById('currentClipCountLabel');
-  if (labelEl) labelEl.innerText = label;
+  if (!labelEl) return;
+  const unit = Number(selectedClipCount) === 1 ? 'Clip' : 'Clips';
+  labelEl.innerText = aiCompileMode
+    ? `1 Video (${selectedClipCount} segs)`
+    : `${selectedClipCount} ${unit}`;
+}
+
+function selectClipCountFromMenu(cnt, label) {
+  const clamped = Math.max(3, Math.min(15, Math.round(Number(cnt) || 5)));
+  selectedClipCount = clamped;
+  syncClipCountLabel();
 
   document.querySelectorAll('.count-menu-item[data-count]').forEach(item => {
-    const isAct = Number(item.getAttribute('data-count')) === Number(cnt);
+    const isAct = Number(item.getAttribute('data-count')) === clamped;
     item.classList.toggle('active', isAct);
   });
+  const customInput = document.getElementById('customClipCountInput');
+  if (customInput) {
+    customInput.value = [3, 5, 7].includes(clamped) ? '' : String(clamped);
+  }
 
   closeDropdownSmoothly('clipCountMenu', 'countChevron', 'clipCountDropdownBtn', 80);
 }
 
+function applyCustomClipCount(e) {
+  if (e) e.stopPropagation();
+  const input = document.getElementById('customClipCountInput');
+  const raw = input ? parseInt(String(input.value || '').trim(), 10) : NaN;
+  if (!Number.isFinite(raw) || raw < 3 || raw > 15) {
+    showToast('Укажите количество клипов от 3 до 15.', 'error');
+    if (input) input.focus();
+    return;
+  }
+  const url = (mainUrlInput?.value || '').trim();
+  if (raw > 10 && latestVideoDurationSec.url === url && latestVideoDurationSec.duration > 0 && latestVideoDurationSec.duration <= 1800) {
+    showToast('Для 11–15 клипов нужно видео длиннее 30 минут.', 'error');
+  }
+  selectClipCountFromMenu(raw, `${raw} Clips`);
+}
+
 function setClipCount(cnt) {
-  selectClipCountFromMenu(cnt, `Клипов: ${cnt}`);
+  selectClipCountFromMenu(cnt, `${cnt} ${Number(cnt) === 1 ? 'Clip' : 'Clips'}`);
 }
 
 // Face Detect Dropdown Handlers
@@ -1434,27 +2356,34 @@ function toggleFaceDetectDropdown(e) {
   }
 }
 
-function selectFaceDetectFromMenu(val, label) {
+function selectFramingModeFromMenu(val, framing, label) {
   const locked = selectedRatio === '16:9' || selectedRatio === 'original';
+  const reqFraming = framing || 'auto';
+  if (!locked && selectedRatio !== '9:16' && (reqFraming === 'dual_face' || reqFraming === 'gaming')) {
+    return;
+  }
   selectedFaceDetect = locked ? false : (val === true || val === 'true');
-  const displayLabel = selectedFaceDetect ? label : 'Центральный кроп';
+  selectedFramingMode = (locked || !selectedFaceDetect) ? 'auto' : reqFraming;
+  const displayLabel = locked ? 'Полный кадр' : (selectedFaceDetect ? label : 'Обрезка по центру');
   const labelEl = document.getElementById('currentFaceDetectLabel');
   const iconEl = document.getElementById('currentFaceDetectIcon');
   if (labelEl) labelEl.innerText = displayLabel;
   if (iconEl) {
-    iconEl.innerHTML = selectedFaceDetect
-      ? '<i data-lucide="scan-face" class="w-3.5 h-3.5"></i>'
-      : '<i data-lucide="crop" class="w-3.5 h-3.5"></i>';
+    const iconName = !selectedFaceDetect
+      ? 'crop'
+      : (selectedFramingMode === 'gaming' ? 'gamepad-2' : (selectedFramingMode === 'dual_face' ? 'rows-2' : 'scan-face'));
+    iconEl.innerHTML = `<i data-lucide="${iconName}" class="w-3 h-3"></i>`;
   }
 
   document.querySelectorAll('.fd-menu-item[data-fd]').forEach(item => {
-    const isAct = (item.getAttribute('data-fd') === 'true') === selectedFaceDetect;
+    const fdBool = item.getAttribute('data-fd') === 'true';
+    const itemFraming = item.getAttribute('data-framing') || 'auto';
+    const isAct = fdBool === selectedFaceDetect && (!selectedFaceDetect || itemFraming === selectedFramingMode);
     const icon = item.querySelector('.fd-icon');
     item.classList.toggle('active', isAct);
     if (icon) {
       icon.classList.toggle('text-white', isAct);
-      icon.classList.toggle('text-[#d0d0d0]', !isAct);
-      icon.classList.remove('text-white', 'text-[#c4c4c4]');
+      icon.classList.toggle('text-[#a1a1aa]', !isAct);
     }
   });
 
@@ -1462,9 +2391,341 @@ function selectFaceDetectFromMenu(val, label) {
   lucide.createIcons();
 }
 
+function selectFaceDetectFromMenu(val, label) {
+  selectFramingModeFromMenu(val, 'auto', label);
+}
+
 function setFaceDetect(val) {
   const isTrue = (val === true || val === 'true');
-  selectFaceDetectFromMenu(isTrue, isTrue ? 'Отслеживание лица' : 'Центральный кроп');
+  selectFramingModeFromMenu(isTrue, 'auto', isTrue ? 'Слежение за лицом' : 'Обрезка по центру');
+}
+
+let optionInfoPopoverHoverTimer = null;
+
+function hasOpenOptionInfoPopover() {
+  return Array.from(document.querySelectorAll('.luna-info-popover')).some(
+    (el) => !el.classList.contains('hidden')
+  );
+}
+
+function positionOptionInfoPopover(btn, popover) {
+  if (!btn || !popover || !popover.closest('#section-settings')) return;
+  const uiZoom = typeof getLunaUiScale === 'function' ? getLunaUiScale() : 1;
+  const btnRect = btn.getBoundingClientRect();
+  const scrollPane = document.getElementById('settingsModalScrollPane');
+  const paneRect = scrollPane ? scrollPane.getBoundingClientRect() : null;
+  const vpW = window.innerWidth / uiZoom;
+  const vpH = window.innerHeight / uiZoom;
+  const maxBottom = paneRect ? Math.min(vpH - 12, paneRect.bottom / uiZoom) : vpH - 12;
+
+  const prevVis = popover.style.visibility;
+  popover.style.visibility = 'hidden';
+  popover.classList.remove('hidden');
+  const popW = popover.offsetWidth || 272;
+  const popH = popover.offsetHeight || 96;
+  popover.style.visibility = prevVis || '';
+
+  const rLeft = btnRect.left / uiZoom;
+  const rRight = btnRect.right / uiZoom;
+  const rTop = btnRect.top / uiZoom;
+  const rBottom = btnRect.bottom / uiZoom;
+
+  const preferRightAlign = Boolean(popover.closest('.luna-key-delete-wrap'));
+  const rawLeft = preferRightAlign ? rRight - popW : rLeft - 6;
+  const left = Math.max(12, Math.min(rawLeft, vpW - popW - 12));
+  const openAbove = rBottom + 6 + popH > maxBottom && rTop - 6 - popH >= 12;
+  const top = openAbove ? rTop - popH - 6 : rBottom + 6;
+
+  popover.style.left = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(top)}px`;
+}
+
+function closeAllOptionInfoPopovers() {
+  clearTimeout(optionInfoPopoverHoverTimer);
+  optionInfoPopoverHoverTimer = null;
+  document.querySelectorAll('.luna-info-popover').forEach((el) => {
+    el.classList.add('hidden');
+    delete el.dataset.pinned;
+  });
+  document.querySelectorAll('.luna-info-btn').forEach((btn) => {
+    btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function openOptionInfoPopover(popoverId, btnId, options = {}) {
+  const popover = document.getElementById(popoverId);
+  const btn = document.getElementById(btnId);
+  if (!popover) return;
+  clearTimeout(optionInfoPopoverHoverTimer);
+  optionInfoPopoverHoverTimer = null;
+  const alreadyOpen = !popover.classList.contains('hidden');
+  if (!alreadyOpen) {
+    closeAllOptionInfoPopovers();
+    popover.classList.remove('hidden');
+  } else {
+    document.querySelectorAll('.luna-info-popover').forEach((el) => {
+      if (el !== popover) {
+        el.classList.add('hidden');
+        delete el.dataset.pinned;
+      }
+    });
+    document.querySelectorAll('.luna-info-btn').forEach((otherBtn) => {
+      if (otherBtn !== btn) otherBtn.setAttribute('aria-expanded', 'false');
+    });
+  }
+  if (options.pinned) popover.dataset.pinned = '1';
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  positionOptionInfoPopover(btn, popover);
+}
+
+function toggleOptionInfoPopover(popoverId, btnId, e) {
+  if (e) e.stopPropagation();
+  const popover = document.getElementById(popoverId);
+  if (!popover) return;
+  const isOpen = !popover.classList.contains('hidden');
+  if (isOpen && popover.dataset.pinned === '1') {
+    closeAllOptionInfoPopovers();
+    return;
+  }
+  openOptionInfoPopover(popoverId, btnId, { pinned: true });
+}
+
+function initOptionInfoPopovers() {
+  document.querySelectorAll('.luna-info-anchor').forEach((anchor) => {
+    if (anchor.dataset.infoHoverBound === '1') return;
+    anchor.dataset.infoHoverBound = '1';
+    const btn = anchor.querySelector('.luna-info-btn, .luna-hover-trigger');
+    const popover = anchor.querySelector('.luna-info-popover');
+    if (!btn || !popover || !popover.id || !btn.id) return;
+
+    const scheduleClose = () => {
+      if (popover.dataset.pinned === '1') return;
+      clearTimeout(optionInfoPopoverHoverTimer);
+      optionInfoPopoverHoverTimer = setTimeout(() => {
+        if (popover.dataset.pinned !== '1') {
+          popover.classList.add('hidden');
+          if (btn.classList.contains('luna-info-btn')) btn.setAttribute('aria-expanded', 'false');
+        }
+      }, 140);
+    };
+
+    const handleEnter = () => {
+      clearTimeout(optionInfoPopoverHoverTimer);
+      optionInfoPopoverHoverTimer = null;
+      openOptionInfoPopover(popover.id, btn.id, { pinned: false });
+    };
+
+    btn.addEventListener('mouseenter', handleEnter);
+    btn.addEventListener('mouseleave', scheduleClose);
+    popover.addEventListener('mouseenter', handleEnter);
+    popover.addEventListener('mouseleave', scheduleClose);
+
+    btn.addEventListener('focus', () => {
+      openOptionInfoPopover(popover.id, btn.id, { pinned: false });
+    });
+    anchor.addEventListener('focusout', (ev) => {
+      if (popover.dataset.pinned === '1') return;
+      if (!anchor.contains(ev.relatedTarget)) {
+        popover.classList.add('hidden');
+        if (btn.classList.contains('luna-info-btn')) btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+}
+
+function openAiOptionsModal() {
+  const panel = document.getElementById('aiOptionsPanel');
+  const btn = document.getElementById('aiOptionsBtn');
+  if (!panel) return;
+  closeAllDropdowns('aiOptionsPanel');
+  closeAllOptionInfoPopovers();
+  aiOptionsDraft = {
+    fastMode: aiFastMode,
+    durationMode: aiDurationMode,
+    minClipSec: aiMinClipSec,
+    maxClipSec: aiMaxClipSec,
+    focusPrompt: aiFocusPromptText,
+  };
+  const focusEl = document.getElementById('aiFocusPromptInput');
+  if (focusEl) focusEl.value = aiFocusPromptText;
+  const minEl = document.getElementById('aiMinDurationInput');
+  const maxEl = document.getElementById('aiMaxDurationInput');
+  if (minEl) minEl.value = String(aiMinClipSec);
+  if (maxEl) maxEl.value = String(aiMaxClipSec);
+  aiOptionsPanelOpen = true;
+  panel.classList.remove('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  updateAiOptionsButtonsUI();
+}
+
+function closeAiOptionsModal() {
+  const panel = document.getElementById('aiOptionsPanel');
+  const btn = document.getElementById('aiOptionsBtn');
+  closeAllOptionInfoPopovers();
+  if (aiOptionsDraft) {
+    aiFastMode = aiOptionsDraft.fastMode;
+    aiDurationMode = aiOptionsDraft.durationMode;
+    aiMinClipSec = aiOptionsDraft.minClipSec;
+    aiMaxClipSec = aiOptionsDraft.maxClipSec;
+    aiFocusPromptText = aiOptionsDraft.focusPrompt;
+    const focusEl = document.getElementById('aiFocusPromptInput');
+    if (focusEl) focusEl.value = aiFocusPromptText;
+    const minEl = document.getElementById('aiMinDurationInput');
+    const maxEl = document.getElementById('aiMaxDurationInput');
+    if (minEl) minEl.value = String(aiMinClipSec);
+    if (maxEl) maxEl.value = String(aiMaxClipSec);
+    aiOptionsDraft = null;
+  }
+  aiOptionsPanelOpen = false;
+  if (panel) panel.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  updateAiOptionsButtonsUI();
+}
+
+function saveAiOptionsModal() {
+  const panel = document.getElementById('aiOptionsPanel');
+  const btn = document.getElementById('aiOptionsBtn');
+  closeAllOptionInfoPopovers();
+  if (aiDurationMode === 'custom') {
+    syncAiCustomDurationInputs(true);
+  } else {
+    aiMinClipSec = 20;
+    aiMaxClipSec = 70;
+  }
+  const focusEl = document.getElementById('aiFocusPromptInput');
+  aiFocusPromptText = (focusEl?.value || '').trim();
+  if (focusEl) focusEl.value = aiFocusPromptText;
+  const prevFastMode = aiOptionsDraft ? aiOptionsDraft.fastMode : aiFastMode;
+  aiOptionsDraft = null;
+  aiOptionsPanelOpen = false;
+  if (panel) panel.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  updateAiOptionsButtonsUI();
+  if (!freeFastModeEnabled && prevFastMode !== aiFastMode) {
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fast_partial_default: Boolean(aiFastMode) }),
+    }).then(() => {
+      if (savedSettingsSnapshot) savedSettingsSnapshot.fast_partial_default = Boolean(aiFastMode);
+    }).catch(() => {});
+  }
+}
+
+function toggleAiOptionsPanel(e) {
+  if (e) e.stopPropagation();
+  const panel = document.getElementById('aiOptionsPanel');
+  if (!panel) return;
+  if (panel.classList.contains('hidden')) {
+    openAiOptionsModal();
+  } else {
+    closeAiOptionsModal();
+  }
+}
+
+function setAiDurationMode(mode) {
+  aiDurationMode = mode === 'custom' ? 'custom' : 'auto';
+  if (aiDurationMode === 'auto') {
+    aiMinClipSec = 20;
+    aiMaxClipSec = 70;
+  } else {
+    syncAiCustomDurationInputs(true);
+  }
+  updateAiOptionsButtonsUI();
+}
+
+function syncAiCustomDurationInputs(enforceClamp = true) {
+  const minEl = document.getElementById('aiMinDurationInput');
+  const maxEl = document.getElementById('aiMaxDurationInput');
+  let mn = parseInt(String(minEl?.value || '20').trim(), 10);
+  let mx = parseInt(String(maxEl?.value || '70').trim(), 10);
+  if (!Number.isFinite(mn)) mn = 20;
+  if (!Number.isFinite(mx)) mx = 70;
+  if (enforceClamp) {
+    mn = Math.max(15, Math.min(85, mn));
+    mx = Math.max(20, Math.min(90, mx));
+    if (mx < mn + 5) mx = Math.min(90, mn + 5);
+    if (mn > mx - 5) mn = Math.max(15, mx - 5);
+    if (minEl) minEl.value = String(mn);
+    if (maxEl) maxEl.value = String(mx);
+  }
+  aiMinClipSec = mn;
+  aiMaxClipSec = mx;
+  updateAiOptionsButtonsUI();
+}
+
+function updateAiOptionsButtonsUI() {
+  aiBurnCaptions = false;
+  aiCompileMode = false;
+  const fastBtn = document.getElementById('optFastModeBtn');
+  if (fastBtn) {
+    fastBtn.setAttribute('aria-checked', aiFastMode ? 'true' : 'false');
+    fastBtn.classList.toggle('is-on', Boolean(aiFastMode));
+  }
+  const segGroup = document.getElementById('aiDurationSegGroup');
+  const autoBtn = document.getElementById('optDurationAutoBtn');
+  const customBtn = document.getElementById('optDurationCustomBtn');
+  const autoNote = document.getElementById('aiAutoDurationNote');
+  const customRow = document.getElementById('aiCustomDurationRow');
+  const isCustomDur = aiDurationMode === 'custom';
+  if (segGroup) {
+    segGroup.classList.toggle('is-custom', isCustomDur);
+  }
+  if (autoBtn) {
+    autoBtn.setAttribute('aria-pressed', isCustomDur ? 'false' : 'true');
+    autoBtn.classList.toggle('is-active', !isCustomDur);
+  }
+  if (customBtn) {
+    customBtn.setAttribute('aria-pressed', isCustomDur ? 'true' : 'false');
+    customBtn.classList.toggle('is-active', isCustomDur);
+  }
+  if (autoNote) {
+    autoNote.classList.toggle('hidden', isCustomDur);
+  }
+  if (customRow) {
+    customRow.classList.toggle('hidden', !isCustomDur);
+  }
+  syncClipCountLabel();
+  const lbl = document.getElementById('aiOptionsBtnLabel');
+  if (lbl) {
+    lbl.innerText = 'Опции';
+  }
+}
+
+async function toggleAiFlag(flagName) {
+  if (flagName === 'fastMode') {
+    if (aiFastMode && freeFastModeEnabled) {
+      const proceed = await showConfirmModal(
+        'Выключить режим Free & Fast?',
+        'Отключение Fast Partial выключит режим Free & Fast. Продолжить?',
+        'Продолжить'
+      );
+      if (!proceed) return;
+      aiFastMode = false;
+      freeFastModeEnabled = false;
+      if (aiOptionsDraft) aiOptionsDraft.fastMode = false;
+      if (typeof syncFreeFastModeUI === 'function') syncFreeFastModeUI();
+      updateAiOptionsButtonsUI();
+      try {
+        await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ free_fast_mode: false, fast_partial_default: false }),
+        });
+        if (savedSettingsSnapshot) {
+          savedSettingsSnapshot.free_fast_mode = false;
+          savedSettingsSnapshot.fast_partial_default = false;
+        }
+        if (typeof syncSettingsDirtyState === 'function') syncSettingsDirtyState();
+        showToast('Режим Free & Fast выключен');
+      } catch (e) {
+        console.warn('[FreeFastMode] Could not persist toggle off:', e);
+      }
+      return;
+    }
+    aiFastMode = !aiFastMode;
+  }
+  updateAiOptionsButtonsUI();
 }
 
 // Quality Dropdown Handlers
@@ -1488,12 +2749,13 @@ function toggleQualityDropdown(e) {
 }
 
 function selectQualityFromMenu(q, label) {
-  selectedQuality = q;
+  const safeQ = Object.prototype.hasOwnProperty.call(QUALITY_LABELS, q) ? q : '1080';
+  selectedQuality = safeQ;
   const labelEl = document.getElementById('currentQualityLabel');
-  if (labelEl) labelEl.innerText = label;
+  if (labelEl) labelEl.innerText = QUALITY_LABELS[safeQ] || label || '1080p FHD';
 
   document.querySelectorAll('.quality-menu-item[data-quality]').forEach(item => {
-    const isAct = item.getAttribute('data-quality') === q;
+    const isAct = item.getAttribute('data-quality') === safeQ;
     item.classList.toggle('active', isAct);
   });
 
@@ -1537,39 +2799,6 @@ function selectVideoRatioFromMenu(r, label) {
   requestAnimationFrame(alignExtraTrimSegments);
 }
 
-// Video FPS Dropdown Handlers
-function toggleVideoFpsDropdown(e) {
-  if (e) e.stopPropagation();
-  const menu = document.getElementById('videoFpsMenu');
-  const chev = document.getElementById('videoFpsChevron');
-  const btn = document.getElementById('videoFpsDropdownBtn');
-  const isClosed = menu?.getAttribute('data-open') !== 'true' && !menu?.classList.contains('open');
-  closeAllDropdowns(isClosed ? 'videoFpsMenu' : null);
-  if (menu) {
-    menu.setAttribute('data-open', isClosed ? 'true' : 'false');
-    menu.classList.toggle('open', isClosed);
-    if (chev) chev.classList.toggle('rotate-180', isClosed);
-    if (btn) {
-      btn.setAttribute('aria-expanded', isClosed ? 'true' : 'false');
-      btn.classList.toggle('active', isClosed);
-    }
-    if (isClosed) alignMenuIndicator('videoFpsMenu');
-  }
-}
-
-function selectVideoFpsFromMenu(fps, label) {
-  selectedVideoFps = fps;
-  const labelEl = document.getElementById('currentVideoFpsLabel');
-  if (labelEl) labelEl.innerText = label;
-
-  document.querySelectorAll('#videoFpsMenu .quality-menu-item[data-vfps]').forEach(item => {
-    const isAct = item.getAttribute('data-vfps') === fps;
-    item.classList.toggle('active', isAct);
-  });
-
-  closeDropdownSmoothly('videoFpsMenu', 'videoFpsChevron', 'videoFpsDropdownBtn', 80);
-}
-
 function setQuality(q) {
   selectQualityFromMenu(q, QUALITY_LABELS[q] || `${q}p`);
 }
@@ -1590,11 +2819,12 @@ document.addEventListener('click', (e) => {
   const isDropdownClick = e.target.closest(
     '#platformDropdownBtn, #platformMenu, #subFeatureDropdownBtn, #subFeatureMenu, ' +
     '#aspectRatioDropdownBtn, #aspectRatioMenu, #clipCountDropdownBtn, #clipCountMenu, ' +
-    '#faceDetectDropdownBtn, #faceDetectMenu, #qualityDropdownBtn, #qualityMenu, #videoRatioDropdownBtn, #videoRatioMenu, #videoFpsDropdownBtn, #videoFpsMenu, #trimRatioDropdownBtn, #trimRatioMenu, ' +
+    '#faceDetectDropdownBtn, #faceDetectMenu, #qualityDropdownBtn, #qualityMenu, #videoRatioDropdownBtn, #videoRatioMenu, #trimRatioDropdownBtn, #trimRatioMenu, ' +
     '#vaultModeDropdownBtn, #vaultModeMenu, #vaultSortDropdownBtn, #vaultSortMenu'
   );
+  const isAiOptionsClick = e.target.closest('#aiOptionsBtn, #aiOptionsPanel');
   if (!isDropdownClick) {
-    closeAllDropdowns(null);
+    closeAllDropdowns(isAiOptionsClick ? 'aiOptionsPanel' : null);
   }
   const isWsDropdownClick = e.target.closest('#wsDropdownWrapper');
   if (!isWsDropdownClick && typeof closeWsDropdown === 'function') {
@@ -1603,62 +2833,111 @@ document.addEventListener('click', (e) => {
 });
 
 function setLang(lang) {
-  currentLang = lang || 'en';
+  currentLang = lang || 'ru';
 }
 
-// Initialize Default Platform & Sub-features
-switchPlatform('youtube', false);
-setLang('en');
+// Initialize Default Platform & Sub-features (preserve #clipper pre-paint UI before hash router runs)
+if (document.documentElement.getAttribute('data-init-clipper') === '1') {
+  applyPlatformVisuals('youtube');
+} else {
+  switchPlatform('youtube', false);
+}
+setLang('ru');
+
+function getEffectiveAnalysisMode() {
+  if (typeof freeFastModeEnabled !== 'undefined' && freeFastModeEnabled) return 'local';
+  const raw = String(
+    (typeof savedSettingsSnapshot !== 'undefined' && savedSettingsSnapshot?.llm_provider)
+    || document.getElementById('selectLlmProvider')?.value
+    || ''
+  ).trim().toLowerCase();
+  return raw || 'auto';
+}
+
+function buildAiClipTaskSteps(usePartial, qualityBadge, analysisMode) {
+  const isLocal = String(analysisMode || '').toLowerCase() === 'local';
+  const analysisBadge = isLocal
+    ? 'Локальный движок'
+    : (analysisMode === 'gemini' ? 'Gemini AI' : (analysisMode === 'openai' ? 'OpenAI' : 'ИИ-отбор'));
+  const analysisDetails = isLocal
+    ? [
+        { label: 'Офлайн-оценка по тепловой карте, реакциям, хукам и аудио', meta: 'Без API-ключа' },
+        { label: 'Границы тем и дедупликация', meta: 'Быстрый локальный' }
+      ]
+    : [
+        { label: 'Оценка хуков, эмоций, развязок и самостоятельности', meta: 'Лучшие моменты' },
+        { label: 'Редакторский рейтинг и шлифовка границ', meta: 'Многоступенчатый' }
+      ];
+  const transcriptStep = {
+    key: 'transcript',
+    label: 'Transcript',
+    amount: 'Captions',
+    details: [
+      { label: 'Проверка субтитров YouTube и таймкодов', meta: 'Сначала субтитры' },
+      { label: 'если субтитров нет — распознавание речи', meta: 'Авто STT' }
+    ]
+  };
+  const analysisStep = {
+    key: 'virality',
+    label: 'Анализ моментов',
+    amount: analysisBadge,
+    details: analysisDetails
+  };
+  const renderStep = {
+    key: 'render',
+    label: 'Рендерим вертикальные клипы',
+    amount: 'H.264',
+    details: [
+      { label: 'Аппаратный кодировщик, если доступен', meta: 'AMF, MF или x264' },
+      { label: 'Кодирование нескольких клипов в MP4', meta: 'H.264 MP4' }
+    ]
+  };
+
+  if (usePartial) {
+    return [
+      {
+        key: 'ingest',
+        label: 'Информация о видео',
+        amount: 'Metadata',
+        details: [
+          { label: 'Чтение метаданных и глав YouTube', meta: 'Быстрый проб' },
+          { label: 'Извлечение отметок Most Replayed', meta: 'Сканирование сигналов' }
+        ]
+      },
+      transcriptStep,
+      analysisStep,
+      {
+        key: 'sections',
+        label: 'Скачивание фрагментов клипов',
+        amount: qualityBadge || '1080p',
+        details: [
+          { label: 'Загрузка только выбранных диапазонов моментов', meta: 'Fast Partial' },
+          { label: 'Муксинг потоков до обрезки', meta: 'Быстрая загрузка' }
+        ]
+      },
+      renderStep
+    ];
+  }
+
+  return [
+    {
+      key: 'ingest',
+      label: 'Скачать видео',
+      amount: qualityBadge || '1080p',
+      details: [
+        { label: 'Полные потоки видео и аудио источника', meta: 'Выбранное качество' },
+        { label: 'Без потерь, в поток источника', meta: 'Прямой поток' }
+      ]
+    },
+    transcriptStep,
+    analysisStep,
+    renderStep
+  ];
+}
 
 // Task configurations and step rows per workflow action
 const TASK_CONFIGS = {
-  type_yt_ai_clip: [
-    {
-      key: 'ingest',
-      label: 'Загрузка видео',
-      amount: 'Исходное видео',
-      details: [
-        { label: 'Видео- и аудиопотоки', meta: 'Выбранное качество' },
-        { label: 'Разделение аудио- и видеопотоков', meta: 'Прямой поток' }
-      ]
-    },
-    {
-      key: 'check_sub',
-      label: 'Проверяем транскрипт',
-      amount: 'YouTube API',
-      details: [
-        { label: 'Поиск автосубтитров и официальных субтитров', meta: 'Авто API' },
-        { label: 'Чтение таймкодов субтитров', meta: 'По фрагментам' }
-      ]
-    },
-    {
-      key: 'whisper',
-      label: 'Транскрибация аудио',
-      amount: 'Облачное API',
-      details: [
-        { label: 'Резервное распознавание речи', meta: 'Без субтитров' },
-        { label: 'Groq, Gemini или локальный Faster-Whisper', meta: 'Много языков' }
-      ]
-    },
-    {
-      key: 'virality',
-      label: 'Анализ вирусного потенциала',
-      amount: 'Оценка хуков',
-      details: [
-        { label: 'Оценка вирусного потенциала и удержания', meta: 'Лучшие хуки' },
-        { label: 'Вертикальное кадрирование и поиск хуков', meta: '9:16' }
-      ]
-    },
-    {
-      key: 'render',
-      label: 'Рендерим вертикальные клипы',
-      amount: 'H.264',
-      details: [
-        { label: 'Аппаратный кодировщик, если доступен', meta: 'AMF, MF или x264' },
-        { label: 'Кодирование нескольких клипов в MP4', meta: 'H.264 MP4' }
-      ]
-    }
-  ],
+  type_yt_ai_clip: buildAiClipTaskSteps(true, '1080p FHD', 'auto'),
 
   type_yt_video: [
     {
@@ -1666,8 +2945,8 @@ const TASK_CONFIGS = {
       label: 'Скачивание видео 1080p',
       amount: '1080p FHD',
       details: [
-        { label: 'Быстрый видео- и аудиопоток', meta: 'Прямой поток' },
-        { label: 'Объединение в MP4 без потерь', meta: 'Без потерь' }
+        { label: 'Высокоскоростные потоки видео и аудио', meta: 'Прямой поток' },
+        { label: 'Склейка без потерь в MP4', meta: 'Без потерь' }
       ]
     },
     {
@@ -1675,7 +2954,7 @@ const TASK_CONFIGS = {
       label: 'Сохраняем в медиатеку',
       amount: 'Ожидание',
       details: [
-        { label: 'Добавление в каталог хранилища', meta: 'Ожидание' },
+        { label: 'Добавление в локальный каталог', meta: 'Ожидание' },
         { label: 'Файлы готовы к просмотру и скачиванию', meta: 'Готово' }
       ]
     }
@@ -1697,7 +2976,7 @@ const TASK_CONFIGS = {
       amount: 'Ожидание',
       details: [
         { label: 'Качественное кодирование FFmpeg LAME', meta: 'CBR 320k' },
-        { label: 'Сохранение в медиатеку', meta: 'Ожидание' }
+        { label: 'Сохранение в локальную медиатеку', meta: 'Ожидание' }
       ]
     }
   ],
@@ -1708,8 +2987,8 @@ const TASK_CONFIGS = {
       label: 'Нарезаем фрагменты',
       amount: 'Свой диапазон',
       details: [
-        { label: 'Проверка временного диапазона', meta: 'Ключевые кадры' },
-        { label: 'Аппаратное извлечение фрагментов', meta: 'Быстрая нарезка' }
+        { label: 'Проверка диапазона времени клипа', meta: 'По ключевым кадрам' },
+        { label: 'Аппаратное извлечение сегментов', meta: 'Быстрая нарезка' }
       ]
     },
     {
@@ -1717,7 +2996,7 @@ const TASK_CONFIGS = {
       label: 'Сохраняем в медиатеку',
       amount: 'Ожидание',
       details: [
-        { label: 'Добавление нарезанного видео в медиатеку', meta: 'Ожидание' },
+        { label: 'Добавление нарезанного видео в библиотеку', meta: 'Ожидание' },
         { label: 'Файл готов к публикации', meta: 'Готово' }
       ]
     }
@@ -1726,11 +3005,11 @@ const TASK_CONFIGS = {
   type_ig_reels: [
     {
       key: 'download',
-      label: 'Скачивание Instagram Reels',
+      label: 'Скачивание Reels Instagram',
       amount: 'Поток Reels',
       details: [
         { label: 'Скачивание видео без водяного знака', meta: 'Без потерь' },
-        { label: 'Проверка целостности MP4', meta: 'Проверен' }
+        { label: 'Проверка целостности MP4-потока', meta: 'Проверено' }
       ]
     },
     {
@@ -1739,7 +3018,7 @@ const TASK_CONFIGS = {
       amount: 'Ожидание',
       details: [
         { label: 'Сохранение в папку Instagram', meta: 'Ожидание' },
-        { label: 'Файл готов к просмотру офлайн', meta: 'Готово' }
+        { label: 'Файл готов к офлайн-просмотру', meta: 'Готово' }
       ]
     }
   ],
@@ -1751,7 +3030,7 @@ const TASK_CONFIGS = {
       amount: 'TikTok HD',
       details: [
         { label: 'Обход водяного знака TikTok', meta: 'HD без знака' },
-        { label: 'Сборка MP4 в исходном разрешении', meta: 'Готово' }
+        { label: 'Муксинг в MP4 полного разрешения', meta: 'Готово' }
       ]
     },
     {
@@ -1763,96 +3042,60 @@ const TASK_CONFIGS = {
         { label: 'Файл готов к использованию', meta: 'Готово' }
       ]
     }
-  ],
-
-  type_tt_mp3: [
-    {
-      key: 'extract',
-      label: 'Скачивание аудио TikTok',
-      amount: 'Саундтрек',
-      details: [
-        { label: 'Извлечение аудио из потока TikTok', meta: 'Аудио HQ' },
-        { label: 'Нормализация динамики и громкости', meta: 'Сбалансировано' }
-      ]
-    },
-    {
-      key: 'vault',
-      label: 'Конвертация в MP3 320 кбит/с и сохранение',
-      amount: 'Ожидание',
-      details: [
-        { label: 'Кодирование FFmpeg LAME 320 кбит/с', meta: 'MP3' },
-        { label: 'Сохранение в медиатеку', meta: 'Ожидание' }
-      ]
-    }
-  ],
-
-  type_twitch_video: [
-    {
-      key: 'download',
-      label: 'Скачивание Twitch',
-      amount: 'VOD / клип',
-      details: [
-        { label: 'VOD, клип или запись стрима с начала', meta: 'yt-dlp' },
-        { label: 'Проверка целостности MP4', meta: 'Проверен' }
-      ]
-    },
-    {
-      key: 'vault',
-      label: 'Сохраняем в медиатеку',
-      amount: 'Ожидание',
-      details: [
-        { label: 'Сохранение в папку Twitch', meta: 'Ожидание' },
-        { label: 'Файл готов к использованию', meta: 'Готово' }
-      ]
-    }
   ]
 };
 
+const buildSocialMp3TaskSteps = (sourceLabel) => [
+  {
+    key: 'extract',
+    label: `Скачивание аудио ${sourceLabel}`,
+    amount: 'Саундтрек',
+    details: [
+      { label: `Извлечение аудио из потока ${sourceLabel}`, meta: 'Аудио HQ' },
+      { label: 'Нормализация динамики и громкости', meta: 'Сбалансировано' }
+    ]
+  },
+  {
+    key: 'vault',
+    label: 'Конвертация в MP3 320 кбит/с и сохранение',
+    amount: 'Ожидание',
+    details: [
+      { label: 'Кодирование FFmpeg LAME, 320 кбит/с', meta: 'MP3' },
+      { label: 'Сохранение в локальную медиатеку', meta: 'Ожидание' }
+    ]
+  }
+];
+
+TASK_CONFIGS.type_ig_mp3 = buildSocialMp3TaskSteps('Instagram Reels');
+TASK_CONFIGS.type_tt_mp3 = buildSocialMp3TaskSteps('TikTok');
+
 let currentActionType = 'type_yt_video';
 let activeTaskQuality = '1080';
+let activeTaskUsePartial = true;
+let activeTaskAnalysisMode = 'auto';
 let currentTaskRows = [];
 let highestJobProgress = 0;
 
-function isDownloadProgressRow(key, stage) {
-  if (key === 'download' || key === 'ingest' || key === 'extract') return true;
+function isDownloadProgressRow(key, stage, progressData) {
+  if (key === 'download' || key === 'extract') return true;
+  if (key === 'ingest') {
+    if (activeTaskUsePartial && !(progressData && progressData.download_speed)) {
+      return false;
+    }
+    return true;
+  }
   if (key === 'trim') return !stage || stage === 'queued' || stage === 'downloading';
   return false;
 }
 
-function initTaskRows(action, qualityOverride) {
-  currentActionType = action || 'type_yt_video';
-  activeTaskQuality = String(qualityOverride || selectedQuality || '1080').trim() || '1080';
-  const qualityBadge = QUALITY_LABELS[activeTaskQuality] || `${activeTaskQuality}p`;
-  highestJobProgress = 0;
-  const template = TASK_CONFIGS[currentActionType] || TASK_CONFIGS.type_yt_video;
-  currentTaskRows = template.map((t, idx) => {
-    let label = t.label;
-    let amount = t.amount;
-    if (currentActionType === 'type_yt_video' && t.key === 'download') {
-      label = `Скачивание видео ${activeTaskQuality}p`;
-      amount = qualityBadge;
-    } else if (currentActionType === 'type_twitch_video' && t.key === 'download') {
-      label = `Скачивание Twitch ${activeTaskQuality}p`;
-      amount = qualityBadge;
-    } else if (currentActionType === 'type_yt_ai_clip' && t.key === 'ingest') {
-      amount = qualityBadge;
-    }
-    return {
-      key: t.key,
-      label,
-      amount,
-      status: idx === 0 ? 'running' : 'pending',
-      step: idx + 1,
-      details: t.details || []
-    };
-  });
-
+function renderTaskRowsDom() {
   const container = document.getElementById('taskRowsContainer');
   if (!container) return;
 
   container.innerHTML = currentTaskRows.map((row, idx) => {
     const badgeHtml = getBadgeHtml(row.status, row.step);
     const pillHtml = getPillHtml(row.status);
+    const showDlInit = isDownloadProgressRow(row.key);
 
     const detailsHtml = (row.details || []).map(d => `
       <div class="flex items-center justify-between text-[11.5px]">
@@ -1903,8 +3146,8 @@ function initTaskRows(action, qualityOverride) {
         <div id="task-progress-box-${row.key}" class="px-3.5 pb-2.5 pt-0.5 ${row.status === 'running' ? '' : 'hidden'}">
           <div class="flex items-center justify-between text-[11px] mb-1.5 font-mono">
             <div class="flex items-center gap-2 min-w-0">
-              <span id="task-progress-pct-${row.key}" class="text-emerald-400 font-semibold tabular-nums text-[11.5px] ${isDownloadProgressRow(row.key) ? '' : 'hidden'}">0%</span>
-              <span id="task-progress-stage-${row.key}" class="text-zinc-300 text-[11px] font-sans truncate ${isDownloadProgressRow(row.key) ? 'hidden' : ''}">Подготовка...</span>
+              <span id="task-progress-pct-${row.key}" class="text-emerald-400 font-semibold tabular-nums text-[11.5px] ${showDlInit ? '' : 'hidden'}">0%</span>
+              <span id="task-progress-stage-${row.key}" class="text-zinc-300 text-[11px] font-sans truncate ${showDlInit ? 'hidden' : ''}">Подготовка...</span>
             </div>
             <div class="flex items-center gap-2.5 text-zinc-400 tabular-nums text-[11px] shrink-0">
               <span id="task-progress-meta-${row.key}">Подключение к потоку...</span>
@@ -1913,12 +3156,12 @@ function initTaskRows(action, qualityOverride) {
                   <circle cx="12" cy="12" r="10"></circle>
                   <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                <span id="task-stopwatch-val-${row.key}">00:00</span>
+                <span id="task-stopwatch-val-${row.key}">${taskStartTimestamps[row.key] ? formatStopwatch(Date.now() - taskStartTimestamps[row.key]) : '00:00'}</span>
               </span>
             </div>
           </div>
           <div class="w-full h-1.5 bg-white/[0.07] rounded-full overflow-hidden p-[1px] relative">
-            <div id="task-progress-fill-${row.key}" class="h-full bg-emerald-400 rounded-full transition-all duration-300 ${isDownloadProgressRow(row.key) ? '' : 'task-indeterminate-bar'}" style="width: ${isDownloadProgressRow(row.key) ? '0%' : '35%'};"></div>
+            <div id="task-progress-fill-${row.key}" class="h-full bg-emerald-400 rounded-full transition-all duration-300 ${showDlInit ? '' : 'task-indeterminate-bar'}" style="width: ${showDlInit ? '0%' : '35%'};"></div>
           </div>
         </div>
 
@@ -1939,6 +3182,84 @@ function initTaskRows(action, qualityOverride) {
       </div>
     `;
   }).join('');
+}
+
+function initTaskRows(action, qualityOverride, opts) {
+  currentActionType = action || 'type_yt_video';
+  activeTaskQuality = String(qualityOverride || selectedQuality || '1080').trim() || '1080';
+  const qualityBadge = QUALITY_LABELS[activeTaskQuality] || `${activeTaskQuality}p`;
+  highestJobProgress = 0;
+
+  const isAi = currentActionType === 'type_yt_ai_clip' || currentActionType === 'ai_clip';
+  const optObj = opts || {};
+  activeTaskUsePartial = isAi
+    ? (typeof optObj.usePartial === 'boolean' ? optObj.usePartial : Boolean(aiFastMode))
+    : false;
+  activeTaskAnalysisMode = isAi
+    ? (optObj.analysisMode || getEffectiveAnalysisMode())
+    : 'auto';
+
+  const template = isAi
+    ? buildAiClipTaskSteps(activeTaskUsePartial, qualityBadge, activeTaskAnalysisMode)
+    : (TASK_CONFIGS[currentActionType] || TASK_CONFIGS.type_yt_video);
+
+  currentTaskRows = template.map((t, idx) => {
+    let label = t.label;
+    let amount = t.amount;
+    if (currentActionType === 'type_yt_video' && t.key === 'download') {
+      label = `Скачивание видео ${activeTaskQuality}p`;
+      amount = qualityBadge;
+    } else if (isAi && t.key === 'render' && selectedRatio === '16:9') {
+      label = 'Рендер клипов';
+    }
+    return {
+      key: t.key,
+      label,
+      amount,
+      status: idx === 0 ? 'running' : 'pending',
+      step: idx + 1,
+      details: t.details || []
+    };
+  });
+
+  renderTaskRowsDom();
+}
+
+function syncAiTaskLayout(pData) {
+  if (currentActionType !== 'type_yt_ai_clip' && currentActionType !== 'ai_clip') return;
+  const stage = (pData && pData.stage) || '';
+  const hasPartialHint = typeof pData?.use_partial_flow === 'boolean';
+  let desiredPartial = activeTaskUsePartial;
+  if (stage === 'fetching_sections') {
+    desiredPartial = true;
+  } else if (hasPartialHint) {
+    desiredPartial = Boolean(pData.use_partial_flow);
+  }
+  const desiredAnalysis = pData?.analysis_mode || activeTaskAnalysisMode;
+  const hasSectionsRow = currentTaskRows.some(r => r.key === 'sections');
+
+  if (desiredPartial !== hasSectionsRow || desiredAnalysis !== activeTaskAnalysisMode) {
+    const prevByKey = {};
+    currentTaskRows.forEach(r => { prevByKey[r.key] = r.status; });
+    if (hasSectionsRow && !desiredPartial && stage === 'downloading') {
+      delete taskDurations.ingest;
+      taskStartTimestamps.ingest = Date.now();
+      highestJobProgress = 0;
+    }
+    activeTaskUsePartial = desiredPartial;
+    activeTaskAnalysisMode = desiredAnalysis;
+    const qualityBadge = QUALITY_LABELS[activeTaskQuality] || `${activeTaskQuality}p`;
+    const template = buildAiClipTaskSteps(activeTaskUsePartial, qualityBadge, activeTaskAnalysisMode);
+    currentTaskRows = template.map((t, idx) => ({
+      key: t.key,
+      label: (t.key === 'render' && selectedRatio === '16:9') ? 'Рендер клипов' : t.label,
+      amount: taskDurations[t.key] || t.amount,
+      status: prevByKey[t.key] || 'pending',
+      step: idx + 1,
+      details: t.details || []
+    }));
+    renderTaskRowsDom();
+  }
 }
 
 function toggleTaskRowAccordion(key) {
@@ -2023,12 +3344,12 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
     if (newStatus === 'running') {
       if (!taskStartTimestamps[row.key]) {
         taskStartTimestamps[row.key] = Date.now();
-        ensureStopwatchRunning();
       }
+      ensureStopwatchRunning();
     } else if (newStatus === 'done') {
       if (taskStartTimestamps[row.key] && !taskDurations[row.key]) {
         const elapsedSec = Math.max(1, Math.round((Date.now() - taskStartTimestamps[row.key]) / 1000));
-        taskDurations[row.key] = elapsedSec < 60 ? `${elapsedSec} с` : `${Math.floor(elapsedSec / 60)} мин ${elapsedSec % 60} с`;
+        taskDurations[row.key] = elapsedSec < 60 ? `${elapsedSec}s` : `${Math.floor(elapsedSec / 60)}m ${elapsedSec % 60}s`;
         if (amountEl) {
           amountEl.innerText = taskDurations[row.key];
         }
@@ -2042,23 +3363,30 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
         } else if (newStatus === 'running') {
           amountEl.innerText = 'Сохранение...';
         } else if (newStatus === 'failed') {
-          amountEl.innerText = 'Ошибка';
+          amountEl.innerText = 'Failed';
         } else {
           amountEl.innerText = 'Ожидание';
         }
+      } else if (row.key === 'transcript') {
+        const txSrc = (progressData && progressData.transcript_source) || '';
+        if (newStatus === 'done') {
+          amountEl.innerText = txSrc || (currentStage === 'transcript_found' ? 'Субтитры YouTube' : 'Готово');
+        } else if (newStatus === 'running') {
+          amountEl.innerText = currentStage === 'checking_transcript' ? 'Проверка...' : 'Распознавание...';
+        }
       } else if (row.key === 'check_sub') {
         if (newStatus === 'done') {
-          amountEl.innerText = currentStage === 'transcript_found' ? 'Найден' : 'Проверен';
+          amountEl.innerText = currentStage === 'transcript_found' ? 'Found' : 'Проверено';
         } else if (newStatus === 'running') {
           amountEl.innerText = 'Проверка...';
         }
       } else if (row.key === 'whisper') {
         if (currentStage === 'transcript_found') {
-          amountEl.innerText = 'Доступен';
+          amountEl.innerText = 'Available';
         } else if (newStatus === 'running') {
-          amountEl.innerText = 'Транскрибация...';
+          amountEl.innerText = 'Распознавание...';
         } else if (newStatus === 'done') {
-          amountEl.innerText = 'Готово';
+          amountEl.innerText = 'Complete';
         }
       }
     }
@@ -2067,7 +3395,8 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
     if (progressBoxEl) {
       if (newStatus === 'running') {
         progressBoxEl.classList.remove('hidden');
-        const isDownload = isDownloadProgressRow(row.key, currentStage);
+        const isDownload = isDownloadProgressRow(row.key, currentStage, progressData);
+        const isStepDeterminate = !isDownload && (row.key === 'render' || row.key === 'sections') && typeof computedProgressPct === 'number' && computedProgressPct >= 0;
 
         if (isDownload) {
           if (progressPctEl) progressPctEl.classList.remove('hidden');
@@ -2079,8 +3408,8 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
           if (progressPctEl) progressPctEl.innerText = pctFormatted;
 
           const speed = (progressData && progressData.download_speed) || '';
-          const eta = (progressData && progressData.download_eta) ? `Осталось: ${progressData.download_eta}` : '';
-          const metaStr = [speed, eta].filter(Boolean).join(' • ') || (pctVal >= 99 ? 'Завершение потока...' : 'Подключение к потоку...');
+          const eta = (progressData && progressData.download_eta) ? `ETA ${progressData.download_eta}` : '';
+          const metaStr = [speed, eta].filter(Boolean).join(' • ') || (pctVal >= 99 ? 'Финализация потока...' : 'Подключение к потоку...');
           if (progressMetaEl) {
             progressMetaEl.innerText = metaStr;
             progressMetaEl.classList.remove('hidden');
@@ -2089,12 +3418,38 @@ function setTaskStatuses(statusArr, progressData, computedProgressPct) {
           if (progressFillEl) {
             progressFillEl.style.width = `${Math.min(100, Math.max(0, pctVal))}%`;
           }
+        } else if (isStepDeterminate) {
+          const pctVal = Math.min(100, Math.max(0, computedProgressPct));
+          if (progressPctEl) {
+            progressPctEl.innerText = `${Math.round(pctVal)}%`;
+            progressPctEl.classList.remove('hidden');
+          }
+          if (progressStageEl) {
+            progressStageEl.classList.remove('hidden');
+            const baseDetail = (progressData && progressData.stage_detail) || 'Обработка...';
+            progressStageEl.innerText = (progressData && progressData._stallHint)
+              ? `${baseDetail} (занимает дольше обычного; можно отменить в любой момент)`
+              : baseDetail;
+          }
+          if (progressMetaEl) progressMetaEl.classList.add('hidden');
+          if (progressFillEl) {
+            if (pctVal <= 0) {
+              progressFillEl.classList.add('task-indeterminate-bar');
+              progressFillEl.style.width = '35%';
+            } else {
+              progressFillEl.classList.remove('task-indeterminate-bar');
+              progressFillEl.style.width = `${pctVal}%`;
+            }
+          }
         } else {
           // Indeterminate: No misleading percentage number! Clean active beam & description
           if (progressPctEl) progressPctEl.classList.add('hidden');
           if (progressStageEl) {
             progressStageEl.classList.remove('hidden');
-            progressStageEl.innerText = (progressData && progressData.stage_detail) || 'Обработка...';
+            const baseDetail = (progressData && progressData.stage_detail) || 'Обработка...';
+            progressStageEl.innerText = (progressData && progressData._stallHint)
+              ? `${baseDetail} (занимает дольше обычного; можно отменить в любой момент)`
+              : baseDetail;
           }
           if (progressMetaEl) progressMetaEl.classList.add('hidden');
           if (progressFillEl) {
@@ -2160,13 +3515,13 @@ function getPillHtml(status) {
   if (status === 'done') {
     return `
       <span class="inline-flex h-5 items-center rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 text-[10.5px] font-medium text-emerald-400" style="animation: pop-in 250ms ease-out both;">
-        Готово
+        Completed
       </span>
     `;
   } else if (status === 'failed') {
     return `
       <span class="inline-flex h-5 items-center gap-1.5 rounded-full bg-rose-500/15 border border-rose-500/25 px-2 text-[10.5px] font-medium text-rose-400" style="animation: pop-in 200ms ease-out both;">
-        Ошибка
+        Failed
       </span>
     `;
   }
@@ -2175,13 +3530,14 @@ function getPillHtml(status) {
 
 // Workspace Confirmation & Trigger Action
 function getPipelineLabel(act) {
-  if (act === 'type_yt_ai_clip' || act === 'ai_clip') return 'ИИ-шортсы 9:16, вирусный рейтинг';
+  if (act === 'type_yt_ai_clip' || act === 'ai_clip') {
+    return `ИИ-клипы (${selectedRatio || '9:16'})`;
+  }
   if (act === 'type_yt_video') return `Полное видео YouTube (${selectedQuality}p)`;
-  if (act === 'type_yt_mp3' || act === 'type_tt_mp3') return 'Аудио MP3, 320 кбит/с';
+  if (act === 'type_yt_mp3' || act === 'type_ig_mp3' || act === 'type_tt_mp3') return 'Аудио MP3, 320 кбит/с';
   if (act === 'type_yt_clip') return 'Ручная нарезка видео';
-  if (act === 'type_ig_reels') return 'Instagram Reels Full HD';
+  if (act === 'type_ig_reels') return 'Reels Instagram Full HD';
   if (act === 'type_tt_video') return 'TikTok без водяного знака';
-  if (act === 'type_twitch_video') return `Twitch (${selectedQuality}p)`;
   return 'Скачивание медиа';
 }
 
@@ -2191,7 +3547,7 @@ function showNoticeModal(heading, desc) {
   const h = document.getElementById('noticeModalHeading');
   const p = document.getElementById('noticeModalDesc');
   if (!modal || !box) return;
-  if (h) h.innerText = heading || 'Уведомление';
+  if (h) h.innerText = heading || 'Notice';
   if (p) p.innerText = desc || '';
   modal.classList.remove('hidden');
   requestAnimationFrame(() => {
@@ -2212,7 +3568,7 @@ function closeNoticeModal() {
   }, 150);
 }
 
-function showConfirmModal(heading, desc, proceedLabel) {
+function showConfirmModal(heading, desc, proceedLabel, tone) {
   return new Promise((resolve) => {
     const modal = document.getElementById('confirmModal');
     const box = document.getElementById('confirmModalBox');
@@ -2224,9 +3580,12 @@ function showConfirmModal(heading, desc, proceedLabel) {
       resolve(true);
       return;
     }
-    if (h) h.innerText = heading || 'Подтверждение';
+    if (h) h.innerText = heading || 'Confirmation';
     if (p) p.innerText = desc || '';
-    if (proceedBtn) proceedBtn.innerText = proceedLabel || 'Продолжить';
+    if (proceedBtn) {
+      proceedBtn.innerText = proceedLabel || 'Продолжить';
+      proceedBtn.classList.toggle('is-danger', tone === 'danger');
+    }
     modal.classList.remove('hidden');
     requestAnimationFrame(() => {
       box.classList.remove('scale-95', 'opacity-0');
@@ -2238,6 +3597,9 @@ function showConfirmModal(heading, desc, proceedLabel) {
       box.classList.add('scale-95', 'opacity-0');
       setTimeout(() => {
         modal.classList.add('hidden');
+        if (proceedBtn) {
+          proceedBtn.classList.remove('is-danger');
+        }
         resolve(result);
       }, 150);
     };
@@ -2247,12 +3609,106 @@ function showConfirmModal(heading, desc, proceedLabel) {
   });
 }
 
-function clearSavedJobStorage() {
+const WHATS_NEW_STORAGE_KEY = 'luna_whats_new_v310';
+
+function openWhatsNewModal() {
+  const modal = document.getElementById('whatsNewModal');
+  const box = document.getElementById('whatsNewModalBox');
+  const video = document.getElementById('whatsNewDemoVideo');
+  if (!modal || !box) return;
+  modal.classList.remove('hidden');
+  if (window.lucide && modal.querySelector('[data-lucide]')) {
+    window.lucide.createIcons();
+  }
+  requestAnimationFrame(() => {
+    box.classList.remove('scale-95', 'opacity-0');
+    box.classList.add('scale-100', 'opacity-100');
+  });
+  if (video) {
+    try {
+      if (video.readyState === 0) video.load();
+      video.currentTime = 0;
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+    } catch (_) {}
+  }
+}
+
+function closeWhatsNewModal(markSeen = true) {
+  if (markSeen) {
+    try {
+      localStorage.setItem(WHATS_NEW_STORAGE_KEY, '1');
+    } catch (_) {}
+  }
+  const modal = document.getElementById('whatsNewModal');
+  const box = document.getElementById('whatsNewModalBox');
+  const video = document.getElementById('whatsNewDemoVideo');
+  if (video) {
+    try {
+      video.pause();
+    } catch (_) {}
+  }
+  if (box) {
+    box.classList.remove('scale-100', 'opacity-100');
+    box.classList.add('scale-95', 'opacity-0');
+  }
+  setTimeout(() => {
+    if (modal) modal.classList.add('hidden');
+  }, 150);
+}
+
+function openSettingsFromWhatsNew() {
+  closeWhatsNewModal(true);
+  setTimeout(() => {
+    if (typeof openSettingsModal === 'function') {
+      openSettingsModal({ category: 'providers' });
+    }
+    setTimeout(() => {
+      document.getElementById('settingsFreeFastBtn')?.focus({ preventScroll: true });
+    }, 60);
+  }, 160);
+}
+
+function maybeShowWhatsNewModal() {
+  let forcePreview = false;
   try {
+    forcePreview = new URLSearchParams(window.location.search || '').get('preview_whats_new') === '1';
+  } catch (_) {}
+  if (!forcePreview) {
+    try {
+      if (localStorage.getItem(WHATS_NEW_STORAGE_KEY) === '1') return;
+    } catch (_) {}
+  }
+  if (typeof settingsModalOpen !== 'undefined' && settingsModalOpen) return;
+  const openModalIds = ['noticeModal', 'confirmModal', 'updateModal', 'deleteModal', 'renameWorkspaceModal', 'workspaceConfirmModal'];
+  const anyModalOpen = openModalIds.some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+  if (anyModalOpen) return;
+  openWhatsNewModal();
+}
+
+function clearSavedJobStorage(tabKey) {
+  try {
+    if (!tabKey || tabKey === 'studio') {
+      localStorage.removeItem('luna_active_job_studio');
+    }
+    if (!tabKey || tabKey === 'clipper') {
+      localStorage.removeItem('luna_active_job_clipper');
+    }
     localStorage.removeItem('luna_active_job_id');
     localStorage.removeItem('luna_active_ws');
     localStorage.removeItem('luna_active_action');
     localStorage.removeItem('luna_active_quality');
+  } catch (e) {}
+}
+
+function saveTabJobStorage(tabKey, info) {
+  try {
+    localStorage.setItem(`luna_active_job_${tabKey}`, JSON.stringify(info));
   } catch (e) {}
 }
 
@@ -2273,15 +3729,15 @@ function showMissingApiKeyToast(message) {
   lunaToast.add({
     type: 'warning',
     title: 'Нужен API-ключ',
-    description: message || 'Для ИИ-клипов нужны API-ключи Gemini и Groq.',
-    timeout: 6500,
+    description: (message || 'Для ИИ-клипов нужны API-ключи.') + ' Или смените провайдера анализа клипов на «Локально (без API-ключа)» в настройках.',
+    timeout: 7000,
     link: {
       label: 'Перейти в настройки',
       onClick: (toastId) => {
         lunaToast.close(toastId);
         switchMainTab('settings');
         setTimeout(() => {
-          const el = document.getElementById('inputGeminiKey') || document.getElementById('sectionSettings');
+          const el = document.getElementById('llmProviderTrigger') || document.getElementById('sectionSettings');
           if (el && typeof el.scrollIntoView === 'function') {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
@@ -2296,8 +3752,15 @@ async function checkAiClipApiKeysBeforeGenerate() {
     const res = await fetch('/api/settings', { cache: 'no-store' });
     if (!res.ok) return { ok: true };
     const cfg = await res.json();
-    const activeLlm = (cfg.llm_provider || '').trim().toLowerCase() || (cfg.has_openai_api_key ? 'openai' : 'gemini');
-    const activeTranscribe = (cfg.transcribe_provider || 'groq').trim().toLowerCase();
+    if (cfg.free_fast_mode) {
+      freeFastModeEnabled = true;
+      aiFastMode = true;
+      return { ok: true };
+    }
+    const rawLlm = (cfg.llm_provider || '').trim().toLowerCase();
+    if (rawLlm === 'local') return { ok: true };
+    const activeLlm = rawLlm || (cfg.has_openai_api_key ? 'openai' : 'gemini');
+    const activeTranscribe = (cfg.transcribe_provider || 'auto').trim().toLowerCase();
     const missing = [];
 
     if (activeLlm === 'gemini' && !cfg.has_gemini_api_key) {
@@ -2306,16 +3769,20 @@ async function checkAiClipApiKeysBeforeGenerate() {
       missing.push('OpenAI');
     }
 
-    if (activeTranscribe === 'groq' && !cfg.has_groq_api_key && !missing.includes('Groq')) {
+    if (activeTranscribe === 'auto' || activeTranscribe === 'youtube' || activeTranscribe === 'whisper') {
+      // Built-in YouTube captions, auto fallback, and local whisper need no STT API key upfront.
+    } else if (activeTranscribe === 'groq' && !cfg.has_groq_api_key && !missing.includes('Groq')) {
       missing.push('Groq');
     } else if (activeTranscribe === 'gemini' && !cfg.has_gemini_api_key && !missing.includes('Gemini')) {
       missing.push('Gemini');
+    } else if (activeTranscribe === 'elevenlabs' && !cfg.has_elevenlabs_api_key) {
+      missing.push('ElevenLabs');
     }
 
     if (missing.length === 0) return { ok: true };
     const message = missing.length === 1
-      ? (missing[0] === 'Groq'
-        ? 'Для транскрибации аудио в ИИ-клипах нужен API-ключ Groq.'
+      ? (missing[0] === 'Groq' || missing[0] === 'ElevenLabs'
+        ? `Для распознавания аудио в ИИ-клипах нужен API-ключ ${missing[0]}.`
         : `Для ИИ-клипов нужен API-ключ ${missing[0]}.`)
       : `Для ИИ-клипов нужны API-ключи ${missing.join(' и ')}.`;
     return { ok: false, message };
@@ -2325,8 +3792,10 @@ async function checkAiClipApiKeysBeforeGenerate() {
 }
 
 async function triggerAction() {
-  if (activeJobId || isProcessStarting) {
-    showNoticeModal('Задача уже выполняется', 'Другая задача ещё выполняется. Дождитесь завершения или отмените её, прежде чем запускать новую.');
+  const activeTabKey = currentMainTab === 'clipper' ? 'clipper' : 'studio';
+  const tabSt = heroTabStates[activeTabKey];
+  if ((tabSt && tabSt.jobId && tabSt.jobStatus === 'running') || isProcessStarting) {
+    showNoticeModal('Задача уже выполняется', 'В этой вкладке уже идёт задача. Дождитесь завершения или отмените её, прежде чем запускать новую.');
     return;
   }
   const url = mainUrlInput.value.trim();
@@ -2334,7 +3803,10 @@ async function triggerAction() {
     mainUrlInput.focus();
     mainUrlInput.classList.add('ring-2', 'ring-red-500/60');
     setTimeout(() => mainUrlInput.classList.remove('ring-2', 'ring-red-500/60'), 1500);
-    showNoticeModal('Нужна ссылка', 'Вставьте ссылку на видео YouTube, Instagram, TikTok или Twitch.');
+    const emptyMsg = currentMainTab === 'clipper'
+      ? 'Введите ссылку на видео YouTube.'
+      : 'Введите ссылку на видео YouTube, Instagram или TikTok.';
+    showNoticeModal('Нужна ссылка', emptyMsg);
     return;
   }
 
@@ -2342,17 +3814,43 @@ async function triggerAction() {
     mainUrlInput.focus();
     mainUrlInput.classList.add('ring-2', 'ring-red-500/60');
     setTimeout(() => mainUrlInput.classList.remove('ring-2', 'ring-red-500/60'), 1500);
-    showNoticeModal('Неверная ссылка', 'Ссылка на видео неверна или неполна. Проверьте, что она начинается с https:// и ведёт на поддерживаемую платформу.');
+    const invalidMsg = currentMainTab === 'clipper'
+      ? 'Ссылка на YouTube неверна или неполна. Она должна начинаться с https:// и вести на youtube.com или youtu.be.'
+      : 'Ссылка на видео неверна или неполна. Она должна начинаться с https:// и вести на поддерживаемую платформу.';
+    showNoticeModal('Недопустимая ссылка', invalidMsg);
     return;
   }
 
-  let action = '';
-  if (currentPlatform === 'youtube') action = currentYtSub;
-  else if (currentPlatform === 'instagram') action = currentIgSub;
-  else if (currentPlatform === 'tiktok') action = currentTtSub;
-  else if (currentPlatform === 'twitch') action = currentTwSub;
+  if (currentMainTab === 'clipper') {
+    let isYtHost = false;
+    try {
+      const host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+      isYtHost = host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be' || host.endsWith('.youtu.be');
+    } catch (_) {}
+    if (!isYtHost) {
+      mainUrlInput.focus();
+      mainUrlInput.classList.add('ring-2', 'ring-red-500/60');
+      setTimeout(() => mainUrlInput.classList.remove('ring-2', 'ring-red-500/60'), 1500);
+      showNoticeModal('Нужна ссылка YouTube', 'ИИ-клипы поддерживают только ссылки YouTube. Для Instagram или TikTok переключитесь на Студию.');
+      return;
+    }
+  }
 
-  if (action === 'type_yt_ai_clip' || action === 'type_ig_ai_clip' || action === 'ai_clip') {
+  const action = resolveCurrentAction();
+
+  if (isAiClipAction(action)) {
+    if (aiDurationMode === 'custom') {
+      syncAiCustomDurationInputs(true);
+    }
+    if (selectedClipCount > 10 && latestVideoDurationSec.url === url && latestVideoDurationSec.duration > 0 && latestVideoDurationSec.duration <= 1800) {
+      const mins = Math.floor(latestVideoDurationSec.duration / 60);
+      const secs = Math.round(latestVideoDurationSec.duration % 60);
+      showNoticeModal(
+        'Video too short for >10 clips',
+        `Custom clip count (${selectedClipCount} clips) above 10 requires a video longer than 30 minutes (this video is ${mins}m ${secs}s). Choose 10 clips or fewer.`
+      );
+      return;
+    }
     const keyCheck = await checkAiClipApiKeysBeforeGenerate();
     if (!keyCheck.ok) {
       showMissingApiKeyToast(keyCheck.message);
@@ -2377,42 +3875,199 @@ async function fetchNextWorkspaceIndex(action) {
   return nextWorkspaceIndex || 1;
 }
 
-window.checkDuplicateWorkspaceName = function (val) {
-  const notice = document.getElementById('wsDuplicateNotice');
-  if (!notice) return;
-  const cleanVal = (val || '').trim().toLowerCase();
-  if (!cleanVal) {
-    notice.classList.add('hidden');
-    return;
-  }
-  const exists = (vaultProjects || []).some(p => (p.workspace_name || '').trim().toLowerCase() === cleanVal);
-  if (exists) {
-    notice.classList.remove('hidden');
-  } else {
-    notice.classList.add('hidden');
-  }
+const WORKSPACE_BUCKET_META = {
+  ai_clip: { label: 'ИИ-клипы', shortLabel: 'ИИ-клипы', allowExisting: false },
+  yt_video: { label: 'Полное видео YouTube', shortLabel: 'YouTube', allowExisting: true },
+  yt_trim: { label: 'Нарезка видео', shortLabel: 'Нарезка видео', allowExisting: true },
+  audio_mp3: { label: 'Аудио MP3', shortLabel: 'Аудио MP3', allowExisting: true },
+  ig_reels: { label: 'Instagram Reels', shortLabel: 'Instagram Reels', allowExisting: true },
+  tt_video: { label: 'Видео TikTok', shortLabel: 'TikTok', allowExisting: true },
 };
+
+function getActionWorkspaceBucket(action, platform = '') {
+  const act = String(action || '').trim().toLowerCase();
+  const plat = String(platform || '').trim().toLowerCase();
+  if (act.includes('ai_clip')) return 'ai_clip';
+  if (act.includes('mp3') || act === 'audio_mp3' || act === 'youtube_audio' || plat.includes('audio')) return 'audio_mp3';
+  if (act === 'type_yt_clip' || act === 'manual_clip' || act === 'clip' || act.includes('trim')) return 'yt_trim';
+  if (act.includes('ig_reels') || act === 'instagram_video' || plat.includes('instagram')) return 'ig_reels';
+  if (act.includes('tt_video') || act === 'tiktok_video' || plat.includes('tiktok')) return 'tt_video';
+  return 'yt_video';
+}
+
+function getProjectWorkspaceBucket(proj) {
+  if (!proj || typeof proj !== 'object') return 'yt_video';
+  const act = String(proj.action || '').trim().toLowerCase();
+  const cat = String(proj.category || '').trim().toLowerCase();
+  const plat = String(proj.platform || '').trim().toLowerCase();
+  if (act.includes('ai_clip') || cat.includes('01-ai-clips')) return 'ai_clip';
+  const files = Array.isArray(proj.files) ? proj.files.filter(f => f && typeof f === 'object') : [];
+  const allAudio = files.length > 0 && files.every(f =>
+    String(f.type || '').trim().toLowerCase() === 'audio' ||
+    String(f.filename || '').trim().toLowerCase().endsWith('.mp3')
+  );
+  if (act.includes('mp3') || cat.includes('audio') || plat.includes('audio') || allAudio) return 'audio_mp3';
+  if (act === 'type_yt_clip' || act === 'manual_clip' || act === 'clip' || act.includes('trim') || cat.includes('trim')) return 'yt_trim';
+  if (act.includes('ig_reels') || plat.includes('instagram') || cat.includes('instagram') || cat.includes('reels')) return 'ig_reels';
+  if (act.includes('tt_video') || plat.includes('tiktok') || cat.includes('tiktok')) return 'tt_video';
+  return 'yt_video';
+}
+
+function getCompatibleExistingWorkspaces(action) {
+  const bucket = getActionWorkspaceBucket(action);
+  if (bucket === 'ai_clip') return [];
+  return (vaultProjects || []).filter(p => p && !p.virtual && getProjectWorkspaceBucket(p) === bucket);
+}
+
+function findExistingWorkspaceByName(val) {
+  const cleanVal = String(val || '').trim().toLowerCase();
+  if (!cleanVal) return null;
+  return (vaultProjects || []).find(p => p && !p.virtual && (p.workspace_name || '').trim().toLowerCase() === cleanVal) || null;
+}
+
+function suggestUniqueWorkspaceName(baseName, action) {
+  const reqBucket = getActionWorkspaceBucket(action);
+  const raw = String(baseName || '').trim() || `Workspace ${String(nextWorkspaceIndex || 1).padStart(2, '0')}`;
+  const isBlocked = (candidate) => {
+    const existing = findExistingWorkspaceByName(candidate);
+    if (!existing) return false;
+    if (reqBucket === 'ai_clip') return true;
+    return getProjectWorkspaceBucket(existing) !== reqBucket;
+  };
+  if (!isBlocked(raw)) return raw;
+  for (let i = 2; i <= 99; i++) {
+    const cand = `${raw} (${i})`;
+    if (!isBlocked(cand)) return cand;
+  }
+  return `${raw} (${Date.now().toString().slice(-4)})`;
+}
 
 let latestVideoTitle = { url: '', title: '' };
 let currentWorkspaceMode = 'new';
+let currentModalAction = '';
 let currentJobProjectId = null;
 let currentJobWorkspaceName = null;
 
+function setWorkspaceStartButtonDisabled(disabled) {
+  const btn = document.getElementById('btnWsConfirmStart');
+  if (!btn) return;
+  btn.disabled = !!disabled;
+  btn.classList.toggle('opacity-45', !!disabled);
+  btn.classList.toggle('cursor-not-allowed', !!disabled);
+}
+
+function getNewWorkspaceValidation(val, action = currentModalAction) {
+  const cleanVal = String(val || '').trim();
+  const reqBucket = getActionWorkspaceBucket(action);
+  const reqMeta = WORKSPACE_BUCKET_META[reqBucket] || WORKSPACE_BUCKET_META.yt_video;
+  if (!cleanVal) return { state: 'ok', message: '' };
+  const existing = findExistingWorkspaceByName(cleanVal);
+  if (!existing) return { state: 'ok', message: '' };
+
+  if (reqBucket === 'ai_clip') {
+    return {
+      state: 'error',
+      message: `Workspace "${existing.workspace_name}" уже существует. Для ИИ-клипов всегда нужно новое имя медиатеки.`,
+    };
+  }
+  const exBucket = getProjectWorkspaceBucket(existing);
+  const exMeta = WORKSPACE_BUCKET_META[exBucket] || WORKSPACE_BUCKET_META.yt_video;
+  if (exBucket === 'ai_clip') {
+    return {
+      state: 'error',
+      message: `Workspace "${existing.workspace_name}" — медиатека ИИ-клипов, её нельзя смешивать с «${reqMeta.label}». Выберите другое имя.`,
+    };
+  }
+  if (exBucket !== reqBucket) {
+    const article = /^[aeiou]/i.test(exMeta.label) ? 'an' : 'a';
+    return {
+      state: 'error',
+      message: `Workspace "${existing.workspace_name}" is ${article} ${exMeta.label} workspace и cannot mix with ${reqMeta.label}. Choose another name.`,
+    };
+  }
+  return {
+    state: 'warn',
+    message: `Такая медиатека ${reqMeta.label} уже существует. Новые файлы будут добавлены в неё.`,
+  };
+}
+
+function syncWorkspaceModalValidation() {
+  const notice = document.getElementById('wsDuplicateNotice');
+  const noticeIconWrap = document.getElementById('wsDuplicateNoticeIconWrap');
+  const noticeText = document.getElementById('wsDuplicateNoticeText');
+  const reqBucket = getActionWorkspaceBucket(currentModalAction);
+
+  if (currentWorkspaceMode === 'existing') {
+    if (notice) notice.classList.add('hidden');
+    if (reqBucket === 'ai_clip') {
+      setWorkspaceStartButtonDisabled(true);
+      return false;
+    }
+    const compatible = getCompatibleExistingWorkspaces(currentModalAction);
+    const hiddenInput = document.getElementById('wsExistingSelect');
+    const selected = hiddenInput ? hiddenInput.value.trim() : '';
+    const ok = compatible.length > 0 && compatible.some(p => p.workspace_name === selected);
+    setWorkspaceStartButtonDisabled(!ok);
+    return ok;
+  }
+
+  const wsInput = document.getElementById('wsModalInput');
+  const res = getNewWorkspaceValidation(wsInput ? wsInput.value : '', currentModalAction);
+  if (notice) {
+    if (res.state === 'ok') {
+      notice.classList.add('hidden');
+    } else {
+      notice.classList.remove('hidden');
+      const isErr = res.state === 'error';
+      notice.className = isErr
+        ? 'p-2.5 rounded-lg bg-red-500/10 border border-red-500/25 text-red-300 text-[11px] flex items-center gap-2'
+        : 'p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] flex items-center gap-2';
+      if (noticeIconWrap) {
+        noticeIconWrap.innerHTML = isErr
+          ? '<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-red-400"></i>'
+          : '<i data-lucide="info" class="w-3.5 h-3.5 text-amber-400"></i>';
+      }
+      if (noticeText) noticeText.innerText = res.message;
+      if (window.lucide) lucide.createIcons({ nodes: [notice] });
+    }
+  }
+  setWorkspaceStartButtonDisabled(res.state === 'error');
+  return res.state !== 'error';
+}
+
+window.checkDuplicateWorkspaceName = function (val) {
+  syncWorkspaceModalValidation();
+};
+
 window.setWorkspaceMode = function (mode) {
-  currentWorkspaceMode = mode;
+  const reqBucket = getActionWorkspaceBucket(currentModalAction);
+  const existingAllowed = reqBucket !== 'ai_clip';
+  const effectiveMode = (mode === 'existing' && existingAllowed) ? 'existing' : 'new';
+  currentWorkspaceMode = effectiveMode;
+
   const btnNew = document.getElementById('wsModeNewBtn');
   const btnExisting = document.getElementById('wsModeExistingBtn');
+  const existingFolderIcon = document.getElementById('wsModeExistingFolderIcon');
+  const existingLockIcon = document.getElementById('wsModeExistingLockIcon');
   const containerNew = document.getElementById('wsNewContainer');
   const containerExisting = document.getElementById('wsExistingContainer');
   const inputNew = document.getElementById('wsModalInput');
-  const selectExisting = document.getElementById('wsExistingSelect');
 
-  if (mode === 'new') {
+  if (btnExisting) {
+    btnExisting.disabled = !existingAllowed;
+    btnExisting.removeAttribute('title');
+  }
+  if (existingFolderIcon) existingFolderIcon.classList.toggle('hidden', !existingAllowed);
+  if (existingLockIcon) existingLockIcon.classList.toggle('hidden', existingAllowed);
+
+  if (effectiveMode === 'new') {
     if (btnNew) {
       btnNew.className = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition cursor-pointer bg-white/[0.08] text-white shadow-sm flex items-center justify-center gap-1.5';
     }
     if (btnExisting) {
-      btnExisting.className = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-medium transition cursor-pointer text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+      btnExisting.className = existingAllowed
+        ? 'flex-1 py-1.5 px-3 rounded-lg text-xs font-medium transition cursor-pointer text-zinc-400 hover:text-white flex items-center justify-center gap-1.5'
+        : 'flex-1 py-1.5 px-3 rounded-lg text-xs font-medium transition text-zinc-600 opacity-55 cursor-not-allowed flex items-center justify-center gap-1.5';
     }
     if (containerNew) containerNew.classList.remove('hidden');
     if (containerExisting) containerExisting.classList.add('hidden');
@@ -2432,8 +4087,9 @@ window.setWorkspaceMode = function (mode) {
     if (containerNew) containerNew.classList.add('hidden');
     if (containerExisting) containerExisting.classList.remove('hidden');
     const trigger = document.getElementById('wsDropdownTrigger');
-    if (trigger) trigger.focus();
+    if (trigger && !trigger.disabled) trigger.focus();
   }
+  syncWorkspaceModalValidation();
   lucide.createIcons();
 };
 
@@ -2442,6 +4098,8 @@ window.toggleWsDropdown = function (e) {
     e.stopPropagation();
     e.preventDefault();
   }
+  const trigger = document.getElementById('wsDropdownTrigger');
+  if (trigger && trigger.disabled) return;
   const menu = document.getElementById('wsDropdownMenu');
   const chevron = document.getElementById('wsDropdownChevron');
   if (!menu) return;
@@ -2470,64 +4128,89 @@ document.addEventListener('click', (e) => {
 });
 
 window.selectCustomWorkspace = function (wsName) {
+  const compatible = getCompatibleExistingWorkspaces(currentModalAction);
+  const proj = compatible.find(p => p.workspace_name === wsName);
+  if (!proj) return;
+
   const hiddenInput = document.getElementById('wsExistingSelect');
   if (hiddenInput) hiddenInput.value = wsName;
 
-  const proj = vaultProjects.find(p => p.workspace_name === wsName);
-  const count = proj && proj.files ? proj.files.length : 0;
-
+  const count = proj.files ? proj.files.length : 0;
   const selectedText = document.getElementById('wsDropdownSelectedText');
   const selectedBadge = document.getElementById('wsDropdownSelectedBadge');
   if (selectedText) selectedText.innerText = wsName;
   if (selectedBadge) {
-    selectedBadge.innerText = `${count} файл(ов)`;
+    selectedBadge.innerText = `${count} ${count === 1 ? 'file' : 'files'}`;
     selectedBadge.classList.remove('hidden');
   }
 
   closeWsDropdown();
-  populateExistingWorkspacesSelect(wsName);
+  populateExistingWorkspacesSelect(wsName, currentModalAction);
+  syncWorkspaceModalValidation();
 };
 
-window.populateExistingWorkspacesSelect = function (preselectedName = null) {
+window.populateExistingWorkspacesSelect = function (preselectedName = null, action = currentModalAction) {
   const hiddenInput = document.getElementById('wsExistingSelect');
   const listContainer = document.getElementById('wsDropdownList');
   const selectedText = document.getElementById('wsDropdownSelectedText');
   const selectedBadge = document.getElementById('wsDropdownSelectedBadge');
   const triggerBtn = document.getElementById('wsDropdownTrigger');
+  const helperEl = document.getElementById('wsExistingHelper');
   if (!listContainer) return;
+
+  const reqBucket = getActionWorkspaceBucket(action);
+  const reqMeta = WORKSPACE_BUCKET_META[reqBucket] || WORKSPACE_BUCKET_META.yt_video;
+  const compatible = getCompatibleExistingWorkspaces(action);
 
   listContainer.innerHTML = '';
 
-  if (vaultProjects.length === 0) {
+  if (compatible.length === 0) {
     if (hiddenInput) hiddenInput.value = '';
-    if (selectedText) selectedText.innerText = 'В медиатеке пока нет проектов';
+    const emptyMsg = reqBucket === 'ai_clip'
+      ? 'ИИ-клипы всегда создают новую медиатеку'
+      : `No existing ${reqMeta.label} workspaces yet`;
+    if (selectedText) selectedText.innerText = emptyMsg;
     if (selectedBadge) selectedBadge.classList.add('hidden');
-    if (triggerBtn) triggerBtn.disabled = true;
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.classList.add('opacity-60', 'cursor-not-allowed');
+    }
+    if (helperEl) {
+      helperEl.innerText = reqBucket === 'ai_clip'
+        ? 'ИИ-клипы нельзя объединять с существующими медиатеками.'
+        : `Медиатек «${reqMeta.label}» пока нет. Переключитесь на «Создать новую», чтобы начать.`;
+    }
 
     const emptyItem = document.createElement('div');
     emptyItem.className = 'px-3 py-3 text-center text-xs text-zinc-500 font-sans';
-    emptyItem.innerText = 'В медиатеке пока нет проектов';
+    emptyItem.innerText = emptyMsg;
     listContainer.appendChild(emptyItem);
     return;
   }
 
-  if (triggerBtn) triggerBtn.disabled = false;
+  if (triggerBtn) {
+    triggerBtn.disabled = false;
+    triggerBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+  }
+  if (helperEl) {
+    helperEl.innerText = `Showing ${compatible.length} ${reqMeta.label} ${compatible.length === 1 ? 'workspace' : 'workspaces'}. New files will be added without mixing other formats.`;
+  }
 
   let activeName = preselectedName || (hiddenInput ? hiddenInput.value : '');
-  if (!activeName || !vaultProjects.some(p => p.workspace_name === activeName)) {
-    activeName = vaultProjects[0].workspace_name;
+  if (!activeName || !compatible.some(p => p.workspace_name === activeName)) {
+    activeName = compatible[0].workspace_name;
   }
   if (hiddenInput) hiddenInput.value = activeName;
 
-  const activeProj = vaultProjects.find(p => p.workspace_name === activeName) || vaultProjects[0];
+  const activeProj = compatible.find(p => p.workspace_name === activeName) || compatible[0];
   const activeCount = (activeProj && activeProj.files) ? activeProj.files.length : 0;
   if (selectedText) selectedText.innerText = activeProj.workspace_name;
   if (selectedBadge) {
-    selectedBadge.innerText = `${activeCount} файл(ов)`;
+    selectedBadge.innerText = `${activeCount} ${activeCount === 1 ? 'file' : 'files'}`;
     selectedBadge.classList.remove('hidden');
   }
 
-  vaultProjects.forEach(p => {
+  compatible.forEach(p => {
     const isSelected = p.workspace_name === activeName;
     const count = (p.files || []).length;
     const itemBtn = document.createElement('button');
@@ -2543,7 +4226,7 @@ window.populateExistingWorkspacesSelect = function (preselectedName = null) {
         <i data-lucide="folder" class="w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-zinc-500 group-hover:text-white'} shrink-0 transition-colors"></i>
         <span class="truncate">${escapeHtml(p.workspace_name)}</span>
       </div>
-      <span class="text-[9.5px] font-mono ${isSelected ? 'text-white bg-white/10' : 'text-zinc-500 bg-white/[0.04]'} px-1.5 py-0.5 rounded shrink-0">${count} file</span>
+      <span class="text-[9.5px] font-mono ${isSelected ? 'text-white bg-white/10' : 'text-zinc-500 bg-white/[0.04]'} px-1.5 py-0.5 rounded shrink-0">${escapeHtml(reqMeta.shortLabel)} · ${count}</span>
     `;
     listContainer.appendChild(itemBtn);
   });
@@ -2551,14 +4234,22 @@ window.populateExistingWorkspacesSelect = function (preselectedName = null) {
 };
 
 async function openWorkspaceModal(action) {
+  currentModalAction = action || '';
   const modal = document.getElementById('workspaceConfirmModal');
   const wsInput = document.getElementById('wsModalInput');
   const pipelineSummary = document.getElementById('wsModalPipelineSummary');
+  const newHelper = document.getElementById('wsNewHelper');
   const notice = document.getElementById('wsDuplicateNotice');
   if (notice) notice.classList.add('hidden');
 
   if (pipelineSummary) {
     pipelineSummary.innerText = getPipelineLabel(action);
+  }
+  const reqBucket = getActionWorkspaceBucket(action);
+  if (newHelper) {
+    newHelper.innerText = reqBucket === 'ai_clip'
+      ? 'ИИ-клипы всегда создают новую папку медиатеки, чтобы транскрипты и клипы были изолированы.'
+      : 'По умолчанию — название видео, можно ввести любое. Для этой загрузки будет создана новая папка в медиатеке.';
   }
 
   let nextNum = nextWorkspaceIndex || 1;
@@ -2582,16 +4273,14 @@ async function openWorkspaceModal(action) {
   }
 
   try {
-    populateExistingWorkspacesSelect();
-    setWorkspaceMode('new');
-
+    populateExistingWorkspacesSelect(null, action);
     const nextNumStr = String(nextNum).padStart(2, '0');
     if (wsInput) {
       const currentUrl = mainUrlInput.value.trim();
-      // shortcut: falls back to the numbered name if the preview has not loaded yet
-      wsInput.value = latestVideoTitle.url === currentUrl ? latestVideoTitle.title : `Медиатека ${nextNumStr}`;
-      checkDuplicateWorkspaceName(wsInput.value);
+      const rawDefault = latestVideoTitle.url === currentUrl ? latestVideoTitle.title : `Workspace ${nextNumStr}`;
+      wsInput.value = suggestUniqueWorkspaceName(rawDefault, action);
     }
+    setWorkspaceMode('new');
   } catch (err) {
     console.warn('Error setting up workspace inputs:', err);
   }
@@ -2618,48 +4307,64 @@ let isProcessStarting = false;
 
 async function confirmAndStartProcess() {
   if (isProcessStarting) return;
+  if (!syncWorkspaceModalValidation()) return;
 
+  const chosenMode = currentWorkspaceMode === 'existing' ? 'existing' : 'new';
   let chosenWs = '';
-  if (currentWorkspaceMode === 'existing') {
+  if (chosenMode === 'existing') {
     const select = document.getElementById('wsExistingSelect');
     chosenWs = select ? select.value.trim() : '';
+    if (!chosenWs) return;
   } else {
     const wsInput = document.getElementById('wsModalInput');
     chosenWs = wsInput ? wsInput.value.trim() : '';
-  }
-  if (!chosenWs) {
-    chosenWs = `Медиатека ${String(nextWorkspaceIndex || 1).padStart(2, '0')}`;
+    if (!chosenWs) {
+      chosenWs = suggestUniqueWorkspaceName(`Workspace ${String(nextWorkspaceIndex || 1).padStart(2, '0')}`, currentModalAction);
+    }
   }
   closeWorkspaceModal();
-  await executeActualProcess(chosenWs);
+  await executeActualProcess(chosenWs, chosenMode);
 }
 
-async function executeActualProcess(workspaceName) {
+async function executeActualProcess(workspaceName, workspaceMode = 'new') {
   if (isProcessStarting) return;
   isProcessStarting = true;
 
   try {
     const url = mainUrlInput.value.trim();
     if (!url || !isValidMediaUrl(url)) {
-      showNoticeModal('Неверная ссылка', 'Ссылка на видео неверна или неполна. Проверьте, что она начинается с https:// и ведёт на поддерживаемую платформу.');
+      showNoticeModal('Недопустимая ссылка', 'Ссылка на видео неверна или неполна. Она должна начинаться с https:// и вести на поддерживаемую платформу.');
       return;
     }
 
-    let action = '';
-    if (currentPlatform === 'youtube') action = currentYtSub;
-    else if (currentPlatform === 'instagram') action = currentIgSub;
-    else if (currentPlatform === 'tiktok') action = currentTtSub;
-    else if (currentPlatform === 'twitch') action = currentTwSub;
+    const action = resolveCurrentAction();
 
     if (action === 'type_yt_ai_clip') {
       const origBtnText = mainBtnText ? mainBtnText.innerText : mainActionBtn.textContent;
       mainActionBtn.disabled = true;
-      setMainActionLabel('Проверяем субтитры...');
+      setMainActionLabel('Проверяем транскрипт...');
       try {
         const chkRes = await fetch(`/api/check-transcript?url=${encodeURIComponent(url)}`);
         if (chkRes.ok) {
           const chkData = await chkRes.json();
           if (chkData.has_transcript === false) {
+            const activeTxProvider = String(
+              savedSettingsSnapshot?.transcribe_provider
+              || document.getElementById('selectTranscribeProvider')?.value
+              || ''
+            ).trim().toLowerCase();
+            if (freeFastModeEnabled || activeTxProvider === 'youtube') {
+              showNoticeModal(
+                'Субтитры YouTube недоступны',
+                freeFastModeEnabled
+                  ? 'У этого видео нет субтитров YouTube. Выключите Free & Fast или смените провайдера транскрибации в настройках, чтобы распознать аудио.'
+                  : 'У этого видео нет субтитров YouTube. Смените провайдера транскрибации в настройках на «Авто», локальный Whisper или облачный speech-to-text.'
+              );
+              mainActionBtn.disabled = false;
+              mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+              setMainActionLabel(origBtnText);
+              return;
+            }
             const proceed = await showConfirmModal(
               'Встроенных субтитров нет',
               'У этого видео YouTube нет официальных субтитров. ИИ-транскрибация займёт больше времени. Продолжить?'
@@ -2673,7 +4378,7 @@ async function executeActualProcess(workspaceName) {
           }
         }
       } catch (e) {
-        console.warn('Transcript check error, proceeding:', e);
+        console.warn('Ошибка проверки транскрипта, продолжаем:', e);
       } finally {
         setMainActionLabel(origBtnText);
       }
@@ -2698,16 +4403,30 @@ async function executeActualProcess(workspaceName) {
     initTaskRows(action, selectedQuality);
     updateProgressUI('queued');
 
+    const isAiClip = isAiClipAction(action);
+    const jobTabKey = getHeroTabForAction(action);
+    const tabSt = heroTabStates[jobTabKey];
+    const focusPromptVal = (aiFocusPromptText || '').trim();
     const payload = {
       url: url,
       action: action,
       workspace_name: workspaceName,
+      workspace_mode: workspaceMode === 'existing' ? 'existing' : 'new',
       num_clips: selectedClipCount,
+      clip_duration_mode: isAiClip ? aiDurationMode : 'auto',
+      min_clip_sec: (isAiClip && aiDurationMode === 'custom') ? aiMinClipSec : 20,
+      max_clip_sec: (isAiClip && aiDurationMode === 'custom') ? aiMaxClipSec : 70,
       aspect_ratio: action === 'type_yt_clip' ? selectedTrimRatio : (action === 'type_yt_video' ? selectedVideoRatio : selectedRatio),
-      fps: action === 'type_yt_video' ? selectedVideoFps : 'auto',
+      fps: 'auto',
       use_face_detect: selectedFaceDetect,
+      framing_mode: isAiClip ? selectedFramingMode : 'auto',
+      fast_mode: isAiClip ? aiFastMode : true,
+      zero_api: false,
+      burn_captions: false,
+      focus_prompt: (isAiClip && focusPromptVal) ? focusPromptVal : undefined,
+      compile_mode: false,
       quality: selectedQuality,
-      clip_language: (action === 'type_yt_ai_clip' || action === 'type_ig_ai_clip' || action === 'ai_clip') ? defaultClipLanguage : undefined,
+      clip_language: isAiClip ? defaultClipLanguage : undefined,
       start_time: action === 'type_yt_clip' ? (getAllTrimSegments()[0]?.start_time || '00:00') : '00:00',
       end_time: action === 'type_yt_clip' ? (getAllTrimSegments()[0]?.end_time || '00:30') : '00:30',
       segments: action === 'type_yt_clip' ? getAllTrimSegments() : undefined,
@@ -2722,33 +4441,69 @@ async function executeActualProcess(workspaceName) {
 
       if (!res.ok) {
         const err = await res.json();
-        if (res.headers.get('X-Luna-Error-Code') === 'MISSING_API_KEYS') {
-          clearSavedJobStorage();
-          mainActionBtn.disabled = false;
-          mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-          progressStateCard.classList.add('hidden');
-          showMissingApiKeyToast(err.detail);
+        const errCode = res.headers.get('X-Luna-Error-Code');
+        if (errCode === 'MISSING_API_KEYS' || errCode === 'DURATION_TOO_SHORT_FOR_CUSTOM_CLIPS') {
+          clearSavedJobStorage(jobTabKey);
+          tabSt.jobId = null;
+          tabSt.jobStatus = null;
+          tabSt.progressVisible = false;
+          if (currentMainTab === jobTabKey) {
+            mainActionBtn.disabled = false;
+            mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            progressStateCard.classList.add('hidden');
+          }
+          if (errCode === 'MISSING_API_KEYS') {
+            showMissingApiKeyToast(err.detail);
+          } else {
+            showNoticeModal('Video too short for >10 clips', err.detail || 'Своё количество клипов больше 10 требует видео длиннее 30 минут.');
+          }
           return;
         }
         throw new Error(err.detail || 'Не удалось запустить задачу');
       }
 
       const data = await res.json();
-      activeJobId = data.job_id;
-      try {
-        localStorage.setItem('luna_active_job_id', activeJobId);
-        if (workspaceName) localStorage.setItem('luna_active_ws', workspaceName);
-        if (action) localStorage.setItem('luna_active_action', action);
-        if (selectedQuality) localStorage.setItem('luna_active_quality', selectedQuality);
-      } catch (e) {}
-      jobIdPill.innerText = `JOB-${activeJobId}`;
-      startPolling(activeJobId);
+      tabSt.jobId = data.job_id;
+      tabSt.jobAction = action;
+      tabSt.jobQuality = selectedQuality;
+      tabSt.jobStatus = 'running';
+      tabSt.jobData = { id: data.job_id, action: action, quality: selectedQuality, stage: 'queued', progress: 0, workspace_name: workspaceName };
+      tabSt.jobProjectId = null;
+      tabSt.jobWorkspaceName = workspaceName;
+      tabSt.progressVisible = true;
+      tabSt.resultsVisible = false;
+      tabSt.completionBannerVisible = false;
+      tabSt.cancelVisible = true;
+      tabSt.cancelLabel = 'Отмена';
+      tabSt.highestProgress = 0;
+      tabSt.taskStartTimestamps = {};
+      tabSt.taskDurations = {};
+
+      if (currentMainTab === jobTabKey) {
+        activeJobId = data.job_id;
+        jobIdPill.innerText = `JOB-${data.job_id}`;
+      }
+      saveTabJobStorage(jobTabKey, {
+        job_id: data.job_id,
+        workspace_name: workspaceName || '',
+        action: action || '',
+        quality: selectedQuality || '1080',
+        url: url || '',
+      });
+      syncTabActivityDots();
+      startPolling(data.job_id, jobTabKey);
 
     } catch (err) {
-      clearSavedJobStorage();
-      mainActionBtn.disabled = false;
-      mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-      progressStateCard.classList.add('hidden');
+      clearSavedJobStorage(jobTabKey);
+      tabSt.jobId = null;
+      tabSt.jobStatus = null;
+      tabSt.progressVisible = false;
+      if (currentMainTab === jobTabKey) {
+        mainActionBtn.disabled = false;
+        mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        progressStateCard.classList.add('hidden');
+      }
+      syncTabActivityDots();
       showNoticeModal('Не удалось запустить обработку', err.message || 'При обработке запроса произошла ошибка.');
     }
   } finally {
@@ -2766,38 +4521,48 @@ function setCancelButtonVisible(visible, label) {
 }
 
 async function cancelActiveJob() {
-  clearSavedJobStorage();
+  const tabKey = currentMainTab === 'clipper' ? 'clipper' : 'studio';
+  const st = heroTabStates[tabKey];
+  const jid = st ? st.jobId : activeJobId;
+  clearSavedJobStorage(tabKey);
 
-  if (!activeJobId) {
-    if (pollInterval) {
-      clearInterval(pollInterval);
-      pollInterval = null;
-    }
-    if (taskElapsedTimer) {
-      clearInterval(taskElapsedTimer);
-      taskElapsedTimer = null;
-    }
-    progressStateCard.classList.add('hidden');
-    setCancelButtonVisible(false);
-    mainActionBtn.disabled = false;
-    mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-    return;
+  const tabPollInterval = st ? st.pollInterval : null;
+  if (tabPollInterval) {
+    clearInterval(tabPollInterval);
+    st.pollInterval = null;
   }
-
-  try {
-    await fetch(`/api/cancel/${activeJobId}`, { method: 'POST' });
-  } catch (e) {
-    console.warn('Cancel error:', e);
-    showToast('Сервер недоступен, но задача остановлена локально.', true);
-  }
-
-  if (pollInterval) {
+  if (pollInterval && (!st || pollInterval === tabPollInterval)) {
     clearInterval(pollInterval);
     pollInterval = null;
   }
   if (taskElapsedTimer) {
     clearInterval(taskElapsedTimer);
     taskElapsedTimer = null;
+  }
+
+  if (!jid) {
+    if (st) {
+      st.jobId = null;
+      st.jobStatus = null;
+      st.jobData = null;
+      st.progressVisible = false;
+      st.resultsVisible = false;
+      st.completionBannerVisible = false;
+      st.cancelVisible = false;
+    }
+    progressStateCard.classList.add('hidden');
+    setCancelButtonVisible(false);
+    mainActionBtn.disabled = false;
+    mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    syncTabActivityDots();
+    return;
+  }
+
+  try {
+    await fetch(`/api/cancel/${jid}`, { method: 'POST' });
+  } catch (e) {
+    console.warn('Cancel error:', e);
+    showToast('Сервер недоступен, но задача остановлена локально.', true);
   }
 
   currentTaskRows.forEach(r => {
@@ -2812,108 +4577,77 @@ async function cancelActiveJob() {
     }
   });
 
+  if (st) {
+    st.jobId = null;
+    st.jobStatus = null;
+    st.jobData = null;
+    st.progressVisible = false;
+    st.resultsVisible = false;
+    st.completionBannerVisible = false;
+    st.cancelVisible = false;
+  }
   activeJobId = null;
   progressStateCard.classList.add('hidden');
   setCancelButtonVisible(false);
   mainActionBtn.disabled = false;
   mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+  syncTabActivityDots();
 }
 
-function startPolling(jobId) {
-  if (pollInterval) clearInterval(pollInterval);
-  if (taskElapsedTimer) {
-    clearInterval(taskElapsedTimer);
-    taskElapsedTimer = null;
+function startPolling(jobId, tabKey, preserveProgress = false) {
+  const resolvedTab = (tabKey === 'clipper' || tabKey === 'studio')
+    ? tabKey
+    : (currentMainTab === 'clipper' ? 'clipper' : 'studio');
+  const st = heroTabStates[resolvedTab];
+  if (st.pollInterval) {
+    clearInterval(st.pollInterval);
+    st.pollInterval = null;
   }
-  taskStartTimestamps = {};
-  taskDurations = {};
-  highestJobProgress = 0;
-
-  const intervalId = setInterval(async () => {
-    // Ignore late responses from a job that is no longer the active one.
-    if (jobId !== activeJobId) {
-      clearInterval(intervalId);
-      return;
+  const initialProgress = preserveProgress ? Number(st.highestProgress || 0) : 0;
+  if (currentMainTab === resolvedTab) {
+    if (taskElapsedTimer) {
+      clearInterval(taskElapsedTimer);
+      taskElapsedTimer = null;
     }
-    try {
-      const res = await fetch(`/api/status/${jobId}`);
-      // Jobs live in server memory, so a restart loses them and they will never report again.
-      if (res.status === 404) {
-        clearSavedJobStorage();
-        clearInterval(pollInterval);
+    if (!preserveProgress) {
+      taskStartTimestamps = {};
+      taskDurations = {};
+    }
+    highestJobProgress = initialProgress;
+  }
+  if (!preserveProgress) {
+    st.taskStartTimestamps = {};
+    st.taskDurations = {};
+  }
+  st.highestProgress = initialProgress;
+
+  let pollInFlight = false;
+  let consecutivePollErrors = 0;
+  let lastProgressSig = '';
+  let lastActivityAt = Date.now();
+  let intervalId = null;
+
+  function handlePollFailure() {
+    consecutivePollErrors += 1;
+    if (consecutivePollErrors >= 5 && currentMainTab === resolvedTab && stageSubTitle) {
+      stageSubTitle.innerText = 'Соединение с локальным сервером Klypix прервано, переподключаемся...';
+    }
+    if (consecutivePollErrors >= 20) {
+      if (intervalId) clearInterval(intervalId);
+      if (st.pollInterval === intervalId) st.pollInterval = null;
+      clearSavedJobStorage(resolvedTab);
+      st.jobId = null;
+      st.jobStatus = 'failed';
+      st.cancelVisible = true;
+      st.cancelLabel = 'Закрыть';
+      syncTabActivityDots();
+      if (currentMainTab === resolvedTab) {
         pollInterval = null;
         if (taskElapsedTimer) {
           clearInterval(taskElapsedTimer);
           taskElapsedTimer = null;
         }
         activeJobId = null;
-        progressStateCard.classList.add('hidden');
-        mainActionBtn.disabled = false;
-        mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-        showToast('Задача потеряна из-за перезапуска сервера. Запустите её заново.', true);
-        return;
-      }
-      if (!res.ok) return;
-      const data = await res.json();
-
-      // Re-check after the await: the active job may have changed while this response was in flight.
-      if (jobId !== activeJobId) {
-        clearInterval(intervalId);
-        return;
-      }
-
-      if (data.status === 'cancelled') {
-        clearSavedJobStorage();
-        clearInterval(pollInterval);
-        pollInterval = null;
-        if (taskElapsedTimer) {
-          clearInterval(taskElapsedTimer);
-          taskElapsedTimer = null;
-        }
-        activeJobId = null;
-        progressStateCard.classList.add('hidden');
-        mainActionBtn.disabled = false;
-        mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-        return;
-      }
-
-      updateProgressUI(data.stage, data);
-
-      if (data.status === 'completed') {
-        clearSavedJobStorage();
-        clearInterval(pollInterval);
-        pollInterval = null;
-        if (taskElapsedTimer) {
-          clearInterval(taskElapsedTimer);
-          taskElapsedTimer = null;
-        }
-        activeJobId = null;
-        setCancelButtonVisible(false);
-        updateProgressUI('done', data);
-
-        currentJobProjectId = data.project_id || null;
-        currentJobWorkspaceName = data.workspace_name || null;
-        const wsLabel = document.getElementById('completionWsLabel');
-        if (wsLabel) wsLabel.innerText = data.workspace_name || 'Медиатека';
-
-        const compBanner = document.getElementById('progressCompletionBanner');
-        if (compBanner) compBanner.classList.remove('hidden');
-
-        renderOpusResults(data);
-        updateVaultBadge();
-        mainActionBtn.disabled = false;
-        mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-      } else if (data.status === 'failed') {
-        clearSavedJobStorage();
-        clearInterval(pollInterval);
-        pollInterval = null;
-        if (taskElapsedTimer) {
-          clearInterval(taskElapsedTimer);
-          taskElapsedTimer = null;
-        }
-        activeJobId = null;
-        // Keep a way out: the job is gone, but the failed card must be dismissable.
-        setCancelButtonVisible(true, 'Закрыть');
         currentTaskRows.forEach(r => {
           if (r.status === 'running') {
             r.status = 'failed';
@@ -2927,28 +4661,247 @@ function startPolling(jobId) {
         });
         mainActionBtn.disabled = false;
         mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        setCancelButtonVisible(true, 'Закрыть');
+        showNoticeModal('Соединение потеряно', 'Локальный сервер Klypix недоступен. Проверьте, что Klypix запущен, и попробуйте снова.');
+      }
+    }
+  }
+
+  intervalId = setInterval(async () => {
+    // Ignore late responses from a job that is no longer this tab's active job.
+    if (jobId !== st.jobId) {
+      clearInterval(intervalId);
+      return;
+    }
+    if (pollInFlight) return;
+    pollInFlight = true;
+    try {
+      let res;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      try {
+        res = await fetch(`/api/status/${jobId}`, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+      // Jobs live in server memory, so a restart loses them and they will never report again.
+      if (res.status === 404) {
+        clearSavedJobStorage(resolvedTab);
+        clearInterval(intervalId);
+        if (st.pollInterval === intervalId) st.pollInterval = null;
+        st.jobId = null;
+        st.jobStatus = null;
+        st.progressVisible = false;
+        st.cancelVisible = false;
+        syncTabActivityDots();
+        if (currentMainTab === resolvedTab) {
+          pollInterval = null;
+          if (taskElapsedTimer) {
+            clearInterval(taskElapsedTimer);
+            taskElapsedTimer = null;
+          }
+          activeJobId = null;
+          progressStateCard.classList.add('hidden');
+          mainActionBtn.disabled = false;
+          mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        showToast('Задача потеряна из-за перезапуска сервера. Запустите её заново.', true);
+        return;
+      }
+      if (!res.ok) {
+        handlePollFailure();
+        return;
+      }
+      const data = await res.json();
+      consecutivePollErrors = 0;
+
+      // Re-check after the await: this tab's active job may have changed while in flight.
+      if (jobId !== st.jobId) {
+        clearInterval(intervalId);
+        return;
+      }
+
+      const sig = `${data.stage}|${data.step_progress}|${data.progress}|${data.stage_detail}|${data.download_speed}`;
+      if (sig !== lastProgressSig) {
+        lastProgressSig = sig;
+        lastActivityAt = Date.now();
+      }
+      const idleSec = typeof data.idle_sec === 'number'
+        ? data.idle_sec
+        : Math.floor((Date.now() - lastActivityAt) / 1000);
+      const stallThreshold = (data.stage === 'rendering' || data.stage === 'fetching_sections') ? 180 : 90;
+      if (data.status === 'processing' && idleSec >= stallThreshold) {
+        data._stallHint = true;
+      }
+
+      st.jobData = data;
+      if (typeof data.progress === 'number') {
+        st.highestProgress = Math.max(st.highestProgress || 0, data.progress);
+      }
+
+      if (data.status === 'cancelled') {
+        clearSavedJobStorage(resolvedTab);
+        clearInterval(intervalId);
+        if (st.pollInterval === intervalId) st.pollInterval = null;
+        st.jobId = null;
+        st.jobStatus = null;
+        st.progressVisible = false;
+        st.cancelVisible = false;
+        syncTabActivityDots();
+        if (currentMainTab === resolvedTab) {
+          pollInterval = null;
+          if (taskElapsedTimer) {
+            clearInterval(taskElapsedTimer);
+            taskElapsedTimer = null;
+          }
+          activeJobId = null;
+          progressStateCard.classList.add('hidden');
+          mainActionBtn.disabled = false;
+          mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        return;
+      }
+
+      const isVisibleTab = currentMainTab === resolvedTab;
+      if (isVisibleTab) {
+        updateProgressUI(data.stage, data);
+      }
+
+      if (data.status === 'completed') {
+        clearSavedJobStorage(resolvedTab);
+        clearInterval(intervalId);
+        if (st.pollInterval === intervalId) st.pollInterval = null;
+        st.jobId = null;
+        st.jobStatus = 'completed';
+        st.jobProjectId = data.project_id || null;
+        st.jobWorkspaceName = data.workspace_name || st.jobWorkspaceName || null;
+        st.progressVisible = true;
+        st.completionBannerVisible = true;
+        st.resultsVisible = true;
+        st.cancelVisible = false;
+        syncTabActivityDots();
+        updateVaultBadge();
+
+        if (isVisibleTab) {
+          pollInterval = null;
+          if (taskElapsedTimer) {
+            clearInterval(taskElapsedTimer);
+            taskElapsedTimer = null;
+          }
+          activeJobId = null;
+          setCancelButtonVisible(false);
+          updateProgressUI('done', data);
+
+          currentJobProjectId = st.jobProjectId;
+          currentJobWorkspaceName = st.jobWorkspaceName;
+          const wsLabel = document.getElementById('completionWsLabel');
+          if (wsLabel) wsLabel.innerText = st.jobWorkspaceName || 'Workspace';
+
+          const compBanner = document.getElementById('progressCompletionBanner');
+          if (compBanner) compBanner.classList.remove('hidden');
+
+          renderOpusResults(data);
+          mainActionBtn.disabled = false;
+          mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        } else {
+          showToast(
+            resolvedTab === 'clipper'
+              ? 'ИИ-клипы готовы! Переключитесь на «ИИ-клипы» или «Медиатека», чтобы посмотреть.'
+              : 'Скачивание завершено! Переключитесь на «Студия» или «Медиатека», чтобы посмотреть файлы.',
+            false
+          );
+        }
+      } else if (data.status === 'failed') {
+        clearSavedJobStorage(resolvedTab);
+        clearInterval(intervalId);
+        if (st.pollInterval === intervalId) st.pollInterval = null;
+        st.jobId = null;
+        st.jobStatus = 'failed';
+        st.progressVisible = true;
+        st.completionBannerVisible = false;
+        st.resultsVisible = false;
+        st.cancelVisible = true;
+        st.cancelLabel = 'Закрыть';
+        syncTabActivityDots();
+
         let errMsg = data.error || 'Во время обработки произошла ошибка. Проверьте подключение или ссылку.';
-        if (errMsg.includes('This video is unavailable') || errMsg.includes('This video is unavailable')) {
+        if (errMsg.includes('Это видео недоступно')) {
           errMsg = 'Возможно, видео YouTube закрыто, удалено или ограничено. Попробуйте другое видео.';
         }
         if (/getaddrinfo|name resolution|name or service|timed out|timeout|urlopen|unable to download|connection (was )?(reset|aborted|refused)|network is unreachable|errno 2\]/i.test(errMsg)) {
           errMsg = 'Скачивание прервалось. Проверьте интернет и попробуйте снова.';
         }
-        if (data.retryable) {
-          offerRetry(data.id, errMsg);
+
+        if (isVisibleTab) {
+          pollInterval = null;
+          if (taskElapsedTimer) {
+            clearInterval(taskElapsedTimer);
+            taskElapsedTimer = null;
+          }
+          activeJobId = null;
+          // Keep a way out: the job is gone, but the failed card must be dismissable.
+          setCancelButtonVisible(true, 'Закрыть');
+          currentTaskRows.forEach(r => {
+            if (r.status === 'running') {
+              r.status = 'failed';
+              const b = document.getElementById(`task-badge-${r.key}`);
+              const p = document.getElementById(`task-pill-${r.key}`);
+              const pBox = document.getElementById(`task-progress-box-${r.key}`);
+              if (b) b.innerHTML = getBadgeHtml('failed', r.step);
+              if (p) p.innerHTML = getPillHtml('failed');
+              if (pBox) pBox.classList.add('hidden');
+            }
+          });
+          mainActionBtn.disabled = false;
+          mainActionBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          if (data.retryable) {
+            offerRetry(data.id, errMsg);
+          } else {
+            showNoticeModal('Обработка не удалась', errMsg);
+          }
         } else {
-          showNoticeModal('Обработка не удалась', errMsg);
+          showToast(
+            `${resolvedTab === 'clipper' ? 'ИИ-клипы' : 'Studio'} job failed: ${errMsg}`,
+            true
+          );
         }
       }
     } catch (e) {
+      handlePollFailure();
       console.log(e);
+    } finally {
+      pollInFlight = false;
     }
   }, 850);
-  pollInterval = intervalId;
+  st.pollInterval = intervalId;
+  if (currentMainTab === resolvedTab) {
+    pollInterval = intervalId;
+  }
+}
+
+function setTaskStatusMap(statusMap, progressData, computedProgressPct) {
+  const arr = currentTaskRows.map(row => statusMap[row.key] || 'pending');
+  setTaskStatuses(arr, progressData, computedProgressPct);
+}
+
+function resolveAiStepProgressPct(stage, pData) {
+  if (typeof pData?.step_progress === 'number' && Number.isFinite(pData.step_progress)) {
+    return Math.min(100, Math.max(0, pData.step_progress));
+  }
+  const raw = (typeof pData?.progress === 'number') ? pData.progress : 0;
+  if (stage === 'fetching_sections') {
+    return Math.min(100, Math.max(0, ((raw - 66) / 6) * 100));
+  }
+  if (stage === 'clipping' || stage === 'rendering') {
+    return Math.min(100, Math.max(0, ((raw - 72) / 23) * 100));
+  }
+  if (stage === 'saving' || stage === 'done') return 100;
+  return 0;
 }
 
 function updateProgressUI(stage, data) {
   const pData = data || {};
+  syncAiTaskLayout(pData);
   const rawPct = (typeof pData.progress === 'number') ? pData.progress : 0;
   const isDownloadStage = (stage === 'queued' || stage === 'downloading');
 
@@ -2959,46 +4912,76 @@ function updateProgressUI(stage, data) {
   if (isDownloadStage) {
     highestJobProgress = Math.max(highestJobProgress, downloadPct);
   }
-  const progressPct = isDownloadStage ? Math.min(100, Math.max(0, highestJobProgress)) : 0;
+  const progressPct = isDownloadStage
+    ? Math.min(100, Math.max(0, highestJobProgress))
+    : resolveAiStepProgressPct(stage, pData);
 
-  if (currentActionType === 'type_yt_ai_clip') {
+  if (currentActionType === 'type_yt_ai_clip' || currentActionType === 'ai_clip') {
     if (stage === 'queued' || stage === 'downloading') {
-      stageMainTitle.innerText = 'Скачиваем исходное видео';
-      stageSubTitle.innerText = `Скачиваем видеопоток ${activeTaskQuality}p`;
-      setTaskStatuses(['running', 'pending', 'pending', 'pending', 'pending'], pData, progressPct);
+      const isPartialProbe = activeTaskUsePartial && !(pData && pData.download_speed);
+      stageMainTitle.innerText = isPartialProbe ? 'Читаем информацию о видео' : 'Скачиваем исходное видео';
+      stageSubTitle.innerText = (pData && pData.stage_detail)
+        || (isPartialProbe ? 'Читаем метаданные YouTube и отметки тепловой карты' : `Скачиваем видеопоток ${activeTaskQuality}p`);
+      setTaskStatusMap({ ingest: 'running' }, pData, isPartialProbe ? 0 : progressPct);
     } else if (stage === 'checking_transcript') {
-      stageMainTitle.innerText = 'Проверяем транскрипт';
-      stageSubTitle.innerText = 'Ищем автосубтитры и официальные субтитры';
-      setTaskStatuses(['done', 'running', 'pending', 'pending', 'pending'], pData, 0);
+      stageMainTitle.innerText = 'Transcript';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || 'Ищем автосубтитры и официальные субтитры';
+      setTaskStatusMap({ ingest: 'done', transcript: 'running' }, pData, 0);
     } else if (stage === 'transcript_found') {
-      stageMainTitle.innerText = 'Найден готовый транскрипт';
-      stageSubTitle.innerText = 'Встроенная транскрипция извлечена';
-      setTaskStatuses(['done', 'done', 'done', 'pending', 'pending'], pData, 0);
-    } else if (stage === 'transcribing' || stage === 'transcribing_groq' || stage === 'transcribing_local' || stage === 'extracting_audio' || stage === 'uploading') {
-      stageMainTitle.innerText = 'Транскрибация аудио';
-      stageSubTitle.innerText = 'Распознаём речь с помощью ИИ';
-      setTaskStatuses(['done', 'done', 'running', 'pending', 'pending'], pData, 0);
+      stageMainTitle.innerText = 'Транскрипт готов';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || 'Субтитры YouTube извлечены';
+      setTaskStatusMap({ ingest: 'done', transcript: 'done' }, pData, 0);
+    } else if (
+      stage === 'transcribing' ||
+      stage === 'transcribing_groq' ||
+      stage === 'transcribing_gemini' ||
+      stage === 'transcribing_elevenlabs' ||
+      stage === 'transcribing_local' ||
+      stage === 'extracting_audio' ||
+      stage === 'uploading'
+    ) {
+      stageMainTitle.innerText = 'Transcript';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || 'Transcribing audio with speech-to-text';
+      setTaskStatusMap({ ingest: 'done', transcript: 'running' }, pData, 0);
     } else if (stage === 'detecting_highlights' || stage === 'ranking_highlights') {
-      stageMainTitle.innerText = 'Анализ вирусного потенциала';
-      stageSubTitle.innerText = 'Ищем самые сильные моменты';
-      setTaskStatuses(['done', 'done', 'done', 'running', 'pending'], pData, 0);
+      const isLocalMode = String(pData.analysis_mode || activeTaskAnalysisMode || '').toLowerCase() === 'local';
+      stageMainTitle.innerText = 'Анализ моментов';
+      stageSubTitle.innerText = (pData && pData.stage_detail)
+        || (isLocalMode ? 'Локальная оценка по тепловой карте, реакциям и хукам' : 'Ищем самые сильные вирусные моменты');
+      setTaskStatusMap({ ingest: 'done', transcript: 'done', virality: 'running' }, pData, 0);
+    } else if (stage === 'fetching_sections') {
+      stageMainTitle.innerText = 'Скачивание фрагментов клипов';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || `Pulling chosen segments at ${activeTaskQuality}p`;
+      setTaskStatusMap({ ingest: 'done', transcript: 'done', virality: 'done', sections: 'running' }, pData, progressPct);
     } else if (stage === 'clipping' || stage === 'rendering') {
-      const ratioText = selectedRatio === '16:9' ? '16:9 Wide' : selectedRatio;
-      stageMainTitle.innerText = selectedRatio === '16:9' ? 'Рендерим клипы' : 'Рендерим вертикальные клипы';
-      stageSubTitle.innerText = `Кодируем клипы ${ratioText}`;
-      setTaskStatuses(['done', 'done', 'done', 'done', 'running'], pData, 0);
+      const ratioText = selectedRatio === '16:9' ? '16:9 широкий' : selectedRatio;
+      stageMainTitle.innerText = selectedRatio === '16:9' ? 'Рендер клипов' : 'Рендерим вертикальные клипы';
+      stageSubTitle.innerText = (pData && pData.stage_detail) || `Кодируем клипы ${ratioText}`;
+      setTaskStatusMap(
+        { ingest: 'done', transcript: 'done', virality: 'done', sections: 'done', render: 'running' },
+        pData,
+        progressPct
+      );
     } else if (stage === 'saving') {
       stageMainTitle.innerText = 'Сохраняем в медиатеку';
       stageSubTitle.innerText = 'Добавляем клипы в выбранную медиатеку';
-      setTaskStatuses(['done', 'done', 'done', 'done', 'running'], pData, 0);
+      setTaskStatusMap(
+        { ingest: 'done', transcript: 'done', virality: 'done', sections: 'done', render: 'running' },
+        pData,
+        100
+      );
     } else if (stage === 'done') {
       stageMainTitle.innerText = 'Клипы готовы';
       stageSubTitle.innerText = 'Клипы можно публиковать';
-      setTaskStatuses(['done', 'done', 'done', 'done', 'done'], pData, 100);
+      setTaskStatusMap(
+        { ingest: 'done', transcript: 'done', virality: 'done', sections: 'done', render: 'done' },
+        pData,
+        100
+      );
     }
   } else {
     // Direct Video, Audio, or Trimmer: strictly 2 tasks top-to-bottom
-    const isAudio = currentActionType === 'type_yt_mp3' || currentActionType === 'type_tt_mp3';
+    const isAudio = currentActionType === 'type_yt_mp3' || currentActionType === 'type_ig_mp3' || currentActionType === 'type_tt_mp3';
     const isClip = currentActionType === 'type_yt_clip';
 
     if (stage === 'queued') {
@@ -3008,10 +4991,10 @@ function updateProgressUI(stage, data) {
     } else if (stage === 'downloading') {
       stageMainTitle.innerText = isAudio
         ? 'Скачиваем аудио'
-        : (isClip ? 'Скачиваем фрагменты видео' : 'Скачиваем видео');
+        : (isClip ? 'Скачиваем сегменты источника' : 'Скачиваем видео');
       stageSubTitle.innerText = isAudio
         ? 'Скачиваем аудио в высоком качестве'
-        : (isClip ? 'Скачиваем фрагменты из источника' : `Скачиваем видео в ${activeTaskQuality}p`);
+        : (isClip ? 'Скачиваем сегменты видео из источника' : `Downloading the ${activeTaskQuality}p video`);
       setTaskStatuses(['running', 'pending'], pData, progressPct);
     } else if (stage === 'clipping') {
       stageMainTitle.innerText = 'Нарезаем фрагменты';
@@ -3048,6 +5031,7 @@ async function goToCurrentJobWorkspace() {
       nextWorkspaceIndex = data.next_workspace_index || 1;
       vaultStats = data.stats || vaultStats;
       updateVaultStatsUI();
+      renderSidebarWorkspaces();
     }
   } catch (e) {
     console.warn('Failed refreshing vault projects:', e);
@@ -3139,6 +5123,42 @@ function renderAudioShowcaseHtml(fileId, audioUrl, thumbnailUrl, isLarge = false
   `;
 }
 
+function formatClipRangeLabel(startVal, endVal) {
+  const toSec = (val) => {
+    if (typeof val === 'number') return val;
+    if (val === undefined || val === null) return NaN;
+    const trimmed = String(val).trim();
+    if (!trimmed) return NaN;
+    return trimmed.includes(':') ? timeToSeconds(trimmed) : Number(trimmed);
+  };
+  const fmtClock = (sec) => {
+    const whole = Math.max(0, Math.round(sec));
+    const hrs = Math.floor(whole / 3600);
+    const mins = Math.floor((whole % 3600) / 60);
+    const secs = whole % 60;
+    const mm = String(mins).padStart(2, '0');
+    const ss = String(secs).padStart(2, '0');
+    return hrs > 0 ? `${hrs}:${mm}:${ss}` : `${mm}:${ss}`;
+  };
+  const s = toSec(startVal);
+  const e = toSec(endVal);
+  if (isFinite(s) && isFinite(e) && e > s) {
+    return { range: `${fmtClock(s)} - ${fmtClock(e)}`, durSec: Math.round(e - s) };
+  }
+  return { range: '', durSec: 0 };
+}
+
+function isZeroApiClipItem(item, scoringMode = '') {
+  if (!item || typeof item !== 'object') return false;
+  const clipMode = String(item.clip_mode || '').toLowerCase();
+  const mode = String(scoringMode || '').toLowerCase();
+  if (clipMode === 'zero_api') return true;
+  const emptyTitle = !String(item.title || '').trim();
+  const noScore = item.score === null || item.score === undefined || item.score === '';
+  if (mode === 'local' && (noScore || emptyTitle)) return true;
+  return noScore && emptyTitle;
+}
+
 /**
  * Build concise Studio video footer metadata tokens (e.g. "Clip #2 • 41s"),
  * keeping zero-second start times and omitting raw timestamp ranges or "MP4 Video".
@@ -3165,7 +5185,7 @@ function buildStudioVideoMetaParts(item, idx) {
     const qStr = String(item.quality).trim();
     parts.push(/^\d+$/.test(qStr) ? `${qStr}p` : qStr);
   }
-  if (hasRange) parts.push(`${Math.round(endSec - startSec)} с`);
+  if (hasRange) parts.push(`${Math.round(endSec - startSec)}s`);
   return parts;
 }
 
@@ -3205,7 +5225,7 @@ function renderOpusResults(data) {
         <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
           <div>
             <h4 class="text-xs sm:text-sm font-semibold font-sans text-white line-clamp-2 leading-snug mb-1">
-              ${escapeHtml(item.title || item.filename || 'Аудио')}
+              ${escapeHtml(item.title || item.filename || 'Audio')}
             </h4>
             <div class="flex items-center gap-2 text-[11px] text-zinc-400 font-mono">
               <span>320 кбит/с</span>
@@ -3226,7 +5246,7 @@ function renderOpusResults(data) {
       setTimeout(() => initAudioEvents(fileId), 20);
     } else {
       const fileId = `studio-vid-${idx}`;
-      const isPortraitDefault = currentPlatform === 'tiktok' || currentPlatform === 'instagram' || currentActionType === 'type_yt_ai_clip';
+      const isPortraitDefault = currentPlatform === 'tiktok' || currentPlatform === 'instagram' || currentActionType === 'type_yt_ai_clip' || currentActionType === 'ai_clip';
       const itemMeta = resolveMediaRatioMeta(item.aspect_ratio, item.filename, isPortraitDefault);
       const itemIsWide = itemMeta.kind === 'landscape';
 
@@ -3237,13 +5257,16 @@ function renderOpusResults(data) {
           : `<span class="text-zinc-600" aria-hidden="true">•</span><span>${escapeHtml(part)}</span>`)
         .join('');
 
-      const captionSnippetHtml = item.caption ? `
+      const isZeroApiCard = isZeroApiClipItem(item, data?.scoring_mode);
+      const zeroRange = isZeroApiCard ? formatClipRangeLabel(item.start_time, item.end_time) : { range: '', durSec: 0 };
+
+      const captionSnippetHtml = (!isZeroApiCard && item.caption) ? `
         <p class="mt-2 text-xs text-zinc-400 leading-relaxed line-clamp-2 select-all">
           ${escapeHtml(item.caption)}
         </p>
       ` : '';
 
-      const copyBtn = item.caption ? `
+      const copyBtn = (!isZeroApiCard && item.caption) ? `
         <button
           type="button"
           onclick="copyText('${escapeQuotes(item.caption)}', this)"
@@ -3256,7 +5279,7 @@ function renderOpusResults(data) {
 
       card.className = 'vault-file-card rounded-2xl bg-[#171717] border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between group';
       card.innerHTML = `
-        <div class="video-preview-wrapper relative bg-[#09090b] w-full overflow-hidden border-b border-white/[0.06] flex items-center justify-center ${ratioAspectClass(itemMeta)} ${itemIsWide ? 'max-h-[520px]' : 'max-h-[500px]'}" style="aspect-ratio: ${ratioAspectStyle(itemMeta)}" data-file-id="${fileId}">
+        <div class="video-preview-wrapper relative bg-[#0a0a0a] w-full overflow-hidden border-b border-white/[0.06] flex items-center justify-center ${ratioAspectClass(itemMeta)} ${itemIsWide ? 'max-h-[520px]' : 'max-h-[500px]'}" style="aspect-ratio: ${ratioAspectStyle(itemMeta)}" data-file-id="${fileId}">
           <div class="ambient-glow absolute inset-0 opacity-15 pointer-events-none filter blur-2xl scale-125 bg-gradient-to-t from-white/10 via-white/5 to-transparent"></div>
 
           ${renderRatioBadgeHtml(itemMeta.label)}
@@ -3276,16 +5299,24 @@ function renderOpusResults(data) {
         </div>
 
         <div class="p-4 flex-1 flex flex-col justify-between gap-3.5">
-          <div>
-            <h4 class="text-sm sm:text-[15px] font-semibold font-sans text-white line-clamp-2 leading-snug tracking-[-0.01em]">
-              ${escapeHtml(item.title || item.filename)}
-            </h4>
-            ${captionSnippetHtml}
-          </div>
+          ${isZeroApiCard ? `
+            <div>
+              <h4 class="text-sm font-semibold font-sans text-white tracking-[-0.01em]">Клип #${idx + 1}</h4>
+            </div>
+          ` : `
+            <div>
+              <h4 class="text-sm sm:text-[15px] font-semibold font-sans text-white line-clamp-2 leading-snug tracking-[-0.01em]">
+                ${escapeHtml(item.title || item.filename)}
+              </h4>
+              ${captionSnippetHtml}
+            </div>
+          `}
 
           <div class="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-            <div class="flex items-center gap-1.5 text-[11.5px] font-mono font-medium text-zinc-400">
-              ${footerMetaHtml}
+            <div class="flex items-center gap-1.5 text-[11.5px] ${isZeroApiCard ? 'font-sans tabular-nums' : 'font-mono'} font-medium text-zinc-400">
+              ${isZeroApiCard && zeroRange.range
+                ? `<span>${escapeHtml(zeroRange.range)}</span><span class="text-zinc-600" aria-hidden="true">·</span><span>${zeroRange.durSec}s</span>`
+                : footerMetaHtml}
             </div>
             <div class="vault-file-actions flex items-center gap-2">
               ${copyBtn}
@@ -3322,7 +5353,7 @@ function copyText(text, btn) {
     const span = btn.querySelector('span');
     if (span) {
       const original = span.innerText;
-      span.innerText = 'Скопировано! ✓';
+      span.innerText = 'Copied! ✓';
       setTimeout(() => { span.innerText = original; }, 2000);
       return;
     }
@@ -3410,6 +5441,7 @@ function attachMediaRecovery(mediaEl) {
 function updateTabsPill(immediate = false) {
   const pill = document.getElementById('mainTabsPill');
   const btnStudio = document.getElementById('tabBtnStudio');
+  const btnClipper = document.getElementById('tabBtnClipper');
   const btnVault = document.getElementById('tabBtnVault');
   if (!pill) return;
 
@@ -3421,24 +5453,28 @@ function updateTabsPill(immediate = false) {
       void pill.offsetHeight;
       pill.style.transition = '';
     }
-    if (btnStudio) {
-      btnStudio.classList.remove('active');
-      btnStudio.setAttribute('aria-selected', 'false');
-    }
-    if (btnVault) {
-      btnVault.classList.remove('active');
-      btnVault.setAttribute('aria-selected', 'false');
-    }
+    [btnStudio, btnClipper, btnVault].forEach((b) => {
+      if (b) {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      }
+    });
     return;
   }
 
   pill.style.opacity = '1';
-  const activeTab = currentMainTab === 'vault' ? btnVault : btnStudio;
+  const activeTab = currentMainTab === 'vault'
+    ? btnVault
+    : (currentMainTab === 'clipper' ? btnClipper : btnStudio);
   if (!activeTab) return;
 
   if (btnStudio) {
     btnStudio.classList.toggle('active', currentMainTab === 'studio');
     btnStudio.setAttribute('aria-selected', currentMainTab === 'studio' ? 'true' : 'false');
+  }
+  if (btnClipper) {
+    btnClipper.classList.toggle('active', currentMainTab === 'clipper');
+    btnClipper.setAttribute('aria-selected', currentMainTab === 'clipper' ? 'true' : 'false');
   }
   if (btnVault) {
     btnVault.classList.toggle('active', currentMainTab === 'vault');
@@ -3504,6 +5540,7 @@ function syncLocationHash(targetHash, options = {}) {
 }
 
 function getMainTabHash(tab) {
+  if (tab === 'clipper') return '#clipper';
   if (tab === 'vault') return '#vault';
   if (tab === 'settings') return '#settings';
   if (tab === 'guide') {
@@ -3514,11 +5551,172 @@ function getMainTabHash(tab) {
   return '';
 }
 
+let settingsModalOpen = false;
+let currentSettingsCategory = 'providers';
+
+const SETTINGS_CATEGORY_META = {
+  providers: { title: 'ИИ-провайдеры', desc: 'Настройка API-ключей, моделей и распознавания речи.' },
+  storage: { title: 'Хранилище', desc: 'Папка для сохранения медиафайлов медиатеки.' },
+  system: { title: 'Состояние системы', desc: 'Локальные зависимости и cookies YouTube.' },
+  navigation: { title: 'Навигация', desc: 'Переключение между верхней панелью и боковой навигацией.' },
+  background: { title: 'Фон студии', desc: 'Pick a dark backdrop preset for the Studio canvas.' },
+  updates: { title: 'Обновления', desc: 'Версия Klypix и проверка релизов.' },
+};
+
+function syncSettingsVersionFromData(data) {
+  if (!data || typeof data !== 'object') return;
+  const ver = String(data.current_version || data.current_short_sha || data.app_version || '').trim();
+  const verEl = document.getElementById('settingsAppVersion');
+  if (verEl && ver) {
+    verEl.textContent = ver.startsWith('v') ? ver : `v${ver}`;
+  }
+  const statusEl = document.getElementById('settingsUpdateStatusText');
+  if (statusEl && typeof data.update_available === 'boolean') {
+    if (data.update_available) {
+      const latest = String(data.latest_version || data.latest_short_sha || '').trim();
+      statusEl.textContent = latest ? `New release ${latest} is available.` : 'Доступен новый релиз.';
+    } else {
+      statusEl.textContent = 'Установлена последняя версия.';
+    }
+  }
+}
+
+function selectSettingsCategory(category) {
+  const key = Object.prototype.hasOwnProperty.call(SETTINGS_CATEGORY_META, category) ? category : 'providers';
+  currentSettingsCategory = key;
+  const meta = SETTINGS_CATEGORY_META[key];
+
+  document.querySelectorAll('#section-settings [data-settings-nav]').forEach((btn) => {
+    const isAct = btn.getAttribute('data-settings-nav') === key;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+  });
+
+  document.querySelectorAll('#section-settings [data-settings-pane]').forEach((pane) => {
+    const isAct = pane.getAttribute('data-settings-pane') === key;
+    pane.classList.toggle('hidden', !isAct);
+  });
+
+  const headingEl = document.getElementById('settingsPaneHeading');
+  const descEl = document.getElementById('settingsPaneDesc');
+  if (headingEl) headingEl.textContent = meta.title;
+  if (descEl) descEl.textContent = meta.desc;
+
+  const scrollPane = document.getElementById('settingsModalScrollPane');
+  if (scrollPane) scrollPane.scrollTop = 0;
+
+  if (typeof closeAllMenus === 'function') closeAllMenus();
+  if (typeof closeAllOptionInfoPopovers === 'function') closeAllOptionInfoPopovers();
+  if (key === 'navigation' && typeof renderNavLayoutSettingsUI === 'function') {
+    renderNavLayoutSettingsUI();
+  } else if (key === 'storage') {
+    if (typeof renderSettingsStorageChart === 'function') renderSettingsStorageChart();
+    if ((!vaultStats || !Array.isArray(vaultStats.breakdown)) && typeof updateVaultBadge === 'function') {
+      updateVaultBadge();
+    }
+  } else if (key === 'background' && typeof renderStudioBackgroundCards === 'function') {
+    renderStudioBackgroundCards();
+  } else if (key === 'updates') {
+    fetch('/api/system/check-update?cached=true')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) syncSettingsVersionFromData(data);
+      })
+      .catch(() => {});
+  }
+}
+
+function openSettingsModal(options = {}) {
+  try {
+    if (typeof closeLunaSidebar === 'function') closeLunaSidebar();
+    if (typeof closeAllDropdowns === 'function') closeAllDropdowns(null);
+    if (typeof closeAllMenus === 'function') closeAllMenus();
+
+    if (!settingsModalOpen && currentMainTab && currentMainTab !== 'settings') {
+      previousMainTab = currentMainTab;
+    }
+    settingsModalOpen = true;
+
+    const sectionSettings = document.getElementById('section-settings');
+    if (sectionSettings) sectionSettings.classList.remove('hidden');
+    document.body.classList.add('settings-modal-open');
+
+    const btnNavSettings = document.getElementById('btnNavSettings');
+    if (btnNavSettings) {
+      btnNavSettings.classList.add('text-white', 'active');
+      btnNavSettings.classList.remove('text-zinc-400');
+    }
+
+    selectSettingsCategory(options.category || currentSettingsCategory || 'providers');
+    if (typeof renderNavLayoutSettingsUI === 'function') renderNavLayoutSettingsUI();
+    if (typeof syncLunaSidebarNavState === 'function') syncLunaSidebarNavState();
+
+    try {
+      if (typeof loadSettingsData === 'function') loadSettingsData();
+    } catch (e) {
+      console.error('[Settings] Load error:', e);
+    }
+
+    if (options.updateUrl !== false) {
+      syncLocationHash('#settings', { replace: Boolean(options.replaceUrl) });
+    }
+    if (window.lucide && document.querySelector('[data-lucide]')) {
+      window.lucide.createIcons();
+    }
+  } catch (err) {
+    console.error('[openSettingsModal error]', err);
+  }
+}
+
+function closeSettingsModal(options = {}) {
+  if (!settingsModalOpen) return true;
+  if (
+    !options.force &&
+    !options.isInitial &&
+    typeof guardUnsavedSettingsLeave === 'function' &&
+    guardUnsavedSettingsLeave()
+  ) {
+    return false;
+  }
+
+  if (typeof closeAllMenus === 'function') closeAllMenus();
+  if (typeof closeAllOptionInfoPopovers === 'function') closeAllOptionInfoPopovers();
+  settingsModalOpen = false;
+
+  const sectionSettings = document.getElementById('section-settings');
+  if (sectionSettings) sectionSettings.classList.add('hidden');
+  document.body.classList.remove('settings-modal-open');
+
+  const btnNavSettings = document.getElementById('btnNavSettings');
+  if (btnNavSettings) {
+    btnNavSettings.classList.remove('text-white', 'active');
+    btnNavSettings.classList.add('text-zinc-400');
+  }
+
+  if (typeof syncLunaSidebarNavState === 'function') syncLunaSidebarNavState();
+
+  if (options.updateUrl !== false) {
+    const restoreHash = (document.body.classList.contains('in-workspace') && currentActiveProjectId)
+      ? `#vault-project/${currentActiveProjectId}`
+      : getMainTabHash(currentMainTab);
+    syncLocationHash(restoreHash, { replace: Boolean(options.replaceUrl) });
+  }
+  return true;
+}
+
+function returnFromSettings() {
+  closeSettingsModal();
+}
+
 function switchMainTab(tab, options = {}) {
   try {
+    if (tab === 'settings') {
+      openSettingsModal(options);
+      return;
+    }
     const previousTab = currentMainTab;
     if (
-      previousTab === 'settings' &&
+      (settingsModalOpen || previousTab === 'settings') &&
       tab !== 'settings' &&
       !options.force &&
       !options.isInitial &&
@@ -3527,9 +5725,18 @@ function switchMainTab(tab, options = {}) {
     ) {
       return;
     }
+    if (settingsModalOpen) {
+      closeSettingsModal({ force: true, updateUrl: false });
+    }
     const updateUrl = options.updateUrl !== false;
     const replaceUrl = Boolean(options.replaceUrl);
     const immediatePill = Boolean(options.immediate);
+    if ((previousTab === 'studio' || previousTab === 'clipper') && previousTab !== tab) {
+      saveHeroTabState(previousTab);
+    }
+    if (tab === 'settings' && previousTab && previousTab !== 'settings') {
+      previousMainTab = previousTab;
+    }
     currentMainTab = tab;
     if (studioBgResumeTimer) {
       clearTimeout(studioBgResumeTimer);
@@ -3540,7 +5747,7 @@ function switchMainTab(tab, options = {}) {
       else if (typeof exitVaultSelectionMode === 'function') exitVaultSelectionMode();
     }
 
-    document.body.classList.remove('tab-studio', 'tab-vault', 'tab-settings', 'tab-guide');
+    document.body.classList.remove('tab-studio', 'tab-clipper', 'tab-vault', 'tab-settings', 'tab-guide');
     document.body.classList.add('tab-' + tab);
     if (tab !== 'vault') {
       document.body.classList.remove('in-workspace');
@@ -3557,11 +5764,12 @@ function switchMainTab(tab, options = {}) {
     const btnNavSettings = document.getElementById('btnNavSettings');
     const pill = document.getElementById('mainTabsPill');
 
-    // Running WebGL Background active ONLY in Studio
+    const isHeroTab = tab === 'studio' || tab === 'clipper';
+    const wasHeroTab = previousTab === 'studio' || previousTab === 'clipper';
     const bgContainer = document.getElementById('studioBackgroundContainer');
     const curtainsCanvas = document.getElementById('curtains-canvas');
-    const shouldDeferStudioBg = tab === 'studio' && previousTab !== 'studio';
-    if (tab === 'studio') {
+    const shouldDeferStudioBg = isHeroTab && !wasHeroTab;
+    if (isHeroTab) {
       if (!shouldDeferStudioBg) {
         activateStudioBackground();
       }
@@ -3586,6 +5794,7 @@ function switchMainTab(tab, options = {}) {
     const btnNavGuide = document.getElementById('btnNavGuide');
 
     if (tab === 'settings') {
+      document.body.classList.remove('hero-stage-centered');
       if (sectionStudio) sectionStudio.classList.add('hidden');
       if (sectionVault) sectionVault.classList.add('hidden');
       if (sectionGuide) sectionGuide.classList.add('hidden');
@@ -3611,6 +5820,7 @@ function switchMainTab(tab, options = {}) {
         console.error('[Settings] Load error:', e);
       }
     } else if (tab === 'guide') {
+      document.body.classList.remove('hero-stage-centered');
       if (sectionStudio) sectionStudio.classList.add('hidden');
       if (sectionVault) sectionVault.classList.add('hidden');
       if (sectionSettings) sectionSettings.classList.add('hidden');
@@ -3645,11 +5855,19 @@ function switchMainTab(tab, options = {}) {
         btnNavGuide.classList.remove('text-white', 'active');
       }
 
-      if (tab === 'studio') {
+      if (tab === 'studio' || tab === 'clipper') {
+        lastHeroInputTab = tab;
         if (sectionStudio) sectionStudio.classList.remove('hidden');
         if (sectionVault) sectionVault.classList.add('hidden');
-        document.title = 'Klypix: ИИ-нарезка видео и скачивание';
+        if (previousTab !== tab) {
+          restoreHeroTabState(tab);
+        }
+        syncHeroModeUI();
+        document.title = tab === 'clipper'
+          ? 'Luna: ИИ-клипы'
+          : 'Klypix: скачивание видео и нарезка';
       } else if (tab === 'vault') {
+        document.body.classList.remove('hero-stage-centered');
         if (sectionStudio) sectionStudio.classList.add('hidden');
         if (sectionVault) sectionVault.classList.remove('hidden');
         document.title = 'Klypix: Медиатека';
@@ -3675,6 +5893,8 @@ function switchMainTab(tab, options = {}) {
     }
 
     updateTabsPill(immediatePill);
+    syncTabActivityDots();
+    syncLunaSidebarNavState();
 
     if (updateUrl) {
       syncLocationHash(getMainTabHash(tab), { replace: replaceUrl });
@@ -3683,7 +5903,7 @@ function switchMainTab(tab, options = {}) {
     if (shouldDeferStudioBg) {
       studioBgResumeTimer = setTimeout(() => {
         studioBgResumeTimer = null;
-        if (currentMainTab !== 'studio') return;
+        if (currentMainTab !== 'studio' && currentMainTab !== 'clipper') return;
         activateStudioBackground();
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
           window.lucide.createIcons();
@@ -3870,8 +6090,16 @@ const lunaToast = (() => {
     viewport.querySelectorAll('#toastMessage').forEach(node => node.removeAttribute('id'));
 
     while (active.size >= MAX_VISIBLE) {
-      const oldestId = active.keys().next().value;
-      close(oldestId);
+      let evictId = null;
+      for (const [candId, candEntry] of active.entries()) {
+        const isPersistent = candEntry && (candEntry.timeout === 0 || (typeof settingsPromptToastId !== 'undefined' && candId === settingsPromptToastId));
+        if (!isPersistent) {
+          evictId = candId;
+          break;
+        }
+      }
+      if (!evictId) break;
+      close(evictId);
     }
 
     const card = document.createElement('div');
@@ -4092,10 +6320,16 @@ let currentStorageDir = '';
 const providerKeyUi = {
   openai: { configured: false, editing: true, validated: false, hint: '' },
   gemini: { configured: false, editing: true, validated: false, hint: '' },
-  groq: { configured: false, editing: true, validated: false, hint: '' }
+  groq: { configured: false, editing: true, validated: false, hint: '' },
+  elevenlabs: { configured: false, editing: true, validated: false, hint: '' }
 };
-const providerKeyFields = { openai: 'inputOpenai', gemini: 'inputGemini', groq: 'inputGroq' };
-const providerKeyPlaceholders = { openai: 'Введите API-ключ...', gemini: 'Введите API-ключ Gemini...', groq: 'Введите API-ключ Groq...' };
+const providerKeyFields = { openai: 'inputOpenai', gemini: 'inputGemini', groq: 'inputGroq', elevenlabs: 'inputElevenlabs' };
+const providerKeyPlaceholders = {
+  openai: 'Введите API-ключ...',
+  gemini: 'Введите API-ключ Gemini...',
+  groq: 'Введите API-ключ Groq...',
+  elevenlabs: 'Введите API-ключ ElevenLabs...'
+};
 
 function updateProviderKeyUI(provider) {
   const state = providerKeyUi[provider];
@@ -4104,12 +6338,11 @@ function updateProviderKeyUI(provider) {
   const locked = state.configured && !state.editing;
   input.disabled = locked;
   input.placeholder = locked ? `Ключ сохранён ····${state.hint}` : providerKeyPlaceholders[provider];
-  input.parentElement?.querySelector('button[title="Show / Hide"]')?.classList.toggle('hidden', locked);
+  input.parentElement?.querySelector('button[aria-label="Показать / скрыть"]')?.classList.toggle('hidden', locked);
+  const delWrap = document.getElementById(`delete${provider[0].toUpperCase()}${provider.slice(1)}KeyWrap`);
+  if (delWrap) delWrap.classList.toggle('hidden', !locked);
   document.getElementById(`change${provider[0].toUpperCase()}${provider.slice(1)}Key`)?.classList.toggle('hidden', !state.configured || state.editing);
-  const hasSecondaryAction = state.configured || state.validated;
-  const showActionDot = provider === 'openai'
-    ? hasSecondaryAction
-    : ((state.configured && !state.editing) || state.validated);
+  const showActionDot = state.configured || state.validated;
   document.getElementById(`${provider}KeyActionDot`)?.classList.toggle('hidden', !showActionDot);
   const saveButton = document.getElementById(`save${provider[0].toUpperCase()}${provider.slice(1)}Key`);
   if (saveButton) {
@@ -4120,17 +6353,18 @@ function updateProviderKeyUI(provider) {
   }
   document.getElementById(`cancel${provider[0].toUpperCase()}${provider.slice(1)}Key`)?.classList.toggle('hidden', !state.editing || !state.configured);
   const hasUnsavedTypedKey = Boolean(state.editing && input.value.trim());
-  const statusId = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq' }[provider];
+  const statusId = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq', elevenlabs: 'statusElevenlabs' }[provider];
   const statusEl = document.getElementById(statusId);
   const stateLabel = document.getElementById(`${provider}KeyState`);
+  const editHint = document.getElementById(`${provider}KeyEditHint`);
   if (stateLabel) {
-    stateLabel.className = 'text-[11px]';
+    stateLabel.className = 'text-[11px] leading-snug';
     if (locked) {
-      stateLabel.classList.add('text-zinc-500');
+      stateLabel.classList.add('text-zinc-400');
       stateLabel.textContent = 'API-ключ сохранён. Проверьте его кнопкой «Проверить подключение» или замените кнопкой «Сменить ключ».';
     } else if (state.validated) {
       stateLabel.classList.add('text-emerald-400');
-      stateLabel.textContent = 'Ключ проверен: нажмите «Сохранить ключ» выше.';
+      stateLabel.textContent = 'Ключ проверен. Нажмите «Сохранить ключ» ниже, чтобы применить.';
     } else if (hasUnsavedTypedKey) {
       stateLabel.classList.add('text-amber-400');
       stateLabel.textContent = state.configured
@@ -4140,10 +6374,22 @@ function updateProviderKeyUI(provider) {
         statusEl.innerHTML = '<span class="text-amber-400">Не сохранён • проверьте</span>';
       }
     } else {
-      stateLabel.classList.add('text-zinc-500');
+      stateLabel.classList.add('text-zinc-400');
       stateLabel.textContent = state.configured
         ? 'Введите новый ключ. Текущий действует, пока вы не сохраните новый.'
         : 'API-ключ ещё не сохранён. Проверьте ключ, затем сохраните.';
+    }
+  }
+  if (editHint) {
+    if (!locked && state.validated) {
+      editHint.className = 'text-[11px] leading-snug mt-1 text-emerald-400';
+      editHint.textContent = 'Ключ проверен. Нажмите «Сохранить ключ», чтобы применить.';
+    } else if (!locked && hasUnsavedTypedKey) {
+      editHint.className = 'text-[11px] leading-snug mt-1 text-amber-400';
+      editHint.textContent = 'Перед сохранением проверьте ключ кнопкой «Проверить подключение».';
+    } else {
+      editHint.className = 'hidden text-[11px] leading-snug mt-1';
+      editHint.textContent = '';
     }
   }
 }
@@ -4155,7 +6401,7 @@ function beginKeyChange(provider) {
   state.validated = false;
   const input = document.getElementById(providerKeyFields[provider]);
   if (input) input.value = '';
-  const statusId = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq' }[provider];
+  const statusId = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq', elevenlabs: 'statusElevenlabs' }[provider];
   const status = document.getElementById(statusId);
   if (status) status.textContent = '';
   updateProviderKeyUI(provider);
@@ -4170,7 +6416,7 @@ function cancelKeyChange(provider) {
   const input = document.getElementById(providerKeyFields[provider]);
   if (input) input.value = '';
   updateProviderKeyUI(provider);
-  const status = document.getElementById(`${provider === 'openai' ? 'statusOpenai' : provider === 'gemini' ? 'statusGemini' : 'statusGroq'}`);
+  const status = document.getElementById({ openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq', elevenlabs: 'statusElevenlabs' }[provider]);
   if (status) status.textContent = '';
   syncSettingsDirtyState();
 }
@@ -4179,18 +6425,40 @@ function providerKeyInputChanged(provider) {
   const state = providerKeyUi[provider];
   if (!state?.editing) return;
   state.validated = false;
-  const statusId = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq' }[provider];
+  const statusId = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq', elevenlabs: 'statusElevenlabs' }[provider];
   const status = document.getElementById(statusId);
   if (status) status.textContent = '';
   updateProviderKeyUI(provider);
   syncSettingsDirtyState();
 }
 
+const PROVIDER_KEY_LABELS = {
+  gemini: 'Gemini',
+  groq: 'Groq Cloud',
+  elevenlabs: 'ElevenLabs',
+  openai: 'OpenAI-compatible',
+};
+
+async function deleteProviderKey(provider) {
+  const state = providerKeyUi[provider];
+  if (!state || !state.configured) return;
+  if (typeof closeAllOptionInfoPopovers === 'function') closeAllOptionInfoPopovers();
+  const label = PROVIDER_KEY_LABELS[provider] || provider;
+  const confirmed = await showConfirmModal(
+    'Удалить API-ключ?',
+    `The saved ${label} API key (····${state.hint}) will be removed from Luna.`,
+    'Delete',
+    'danger'
+  );
+  if (!confirmed) return;
+  showToast('Удаление ключей требует небольшого обновления бэкенда. Ключ не был удалён.', 'info');
+}
+
 async function saveProviderKey(provider, options = {}) {
   const state = providerKeyUi[provider];
   const input = document.getElementById(providerKeyFields[provider]);
   if (!state?.editing || !state.validated || !input?.value.trim()) return false;
-  const field = { openai: 'openai_api_key', gemini: 'gemini_api_key', groq: 'groq_api_key' }[provider];
+  const field = { openai: 'openai_api_key', gemini: 'gemini_api_key', groq: 'groq_api_key', elevenlabs: 'elevenlabs_api_key' }[provider];
   const payload = { [field]: input.value.trim() };
   if (provider === 'openai') {
     payload.openai_base_url = document.getElementById('inputOpenaiBase')?.value.trim();
@@ -4217,7 +6485,7 @@ async function saveProviderKey(provider, options = {}) {
     }
     syncSettingsDirtyState();
     if (!options.silent) {
-      showToast(options.auto ? `API-ключ ${provider.toUpperCase()} проверен и сохранён` : `API-ключ ${provider.toUpperCase()} сохранён`);
+      showToast(options.auto ? `${provider.toUpperCase()} API key verified & saved` : `${provider.toUpperCase()} API key saved`);
     }
     if (provider === 'openai') loadOpenaiModels();
     return true;
@@ -4257,10 +6525,12 @@ function closeMenu(menuId) {
   if (menu) menu.classList.add('hidden');
   if (trigger) trigger.setAttribute('aria-expanded', 'false');
   openMenus.delete(menuId);
+  syncSettingsDropdownBackdrop();
 }
 
 function closeAllMenus() {
   Array.from(openMenus.keys()).forEach(closeMenu);
+  syncSettingsDropdownBackdrop();
 }
 
 function toggleMenu(triggerId, menuId, force) {
@@ -4279,6 +6549,32 @@ function toggleMenu(triggerId, menuId, force) {
   openMenus.set(menuId, triggerId);
   attachSettingsGliding(menu);
   alignSettingsIndicator(menuId);
+  focusOpenedSettingsMenu(menu);
+  syncSettingsDropdownBackdrop();
+}
+
+// Dim surroundings & lock outside clicks strictly inside AI Providers when its dropdown is open.
+function syncSettingsDropdownBackdrop() {
+  const settingsBackdrop = document.getElementById('settingsDropdownBackdrop');
+  if (!settingsBackdrop) return;
+  const providersPane = document.getElementById('settingsProvidersSection');
+  const providersActive = Boolean(providersPane && !providersPane.classList.contains('hidden'));
+  const settingsHasOpen = openMenus.size > 0 && providersActive;
+  settingsBackdrop.classList.toggle('hidden', !settingsHasOpen);
+  settingsBackdrop.classList.toggle('is-open', settingsHasOpen);
+}
+
+// Move keyboard focus into the opened menu and keep the selected row in view.
+function focusOpenedSettingsMenu(menu) {
+  if (!menu) return;
+  const items = Array.from(menu.querySelectorAll('.settings-menu-item'));
+  const target = menu.querySelector('.settings-menu-item[aria-selected="true"]') || items[0];
+  if (!target) return;
+  const centered = target.offsetTop - (menu.clientHeight - target.offsetHeight) / 2;
+  menu.scrollTop = Math.max(0, centered);
+  requestAnimationFrame(() => {
+    if (!menu.classList.contains('hidden')) target.focus({ preventScroll: true });
+  });
 }
 
 // Smooth hover highlight, same motion as the Studio dropdowns (220ms glide).
@@ -4311,7 +6607,22 @@ function attachSettingsGliding(menu) {
       event.stopPropagation();
       moveIndicatorTo(menu, item);
     };
+    item.onfocus = () => moveIndicatorTo(menu, item);
   });
+  menu.onkeydown = (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const items = Array.from(menu.querySelectorAll('.settings-menu-item'));
+    if (!items.length) return;
+    event.preventDefault();
+    const idx = items.indexOf(document.activeElement);
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    const next = items[(idx + step + items.length) % items.length];
+    next.focus({ preventScroll: true });
+    if (next.offsetTop < menu.scrollTop) menu.scrollTop = next.offsetTop;
+    else if (next.offsetTop + next.offsetHeight > menu.scrollTop + menu.clientHeight) {
+      menu.scrollTop = next.offsetTop + next.offsetHeight - menu.clientHeight;
+    }
+  };
   menu.onmouseleave = () => {
     moveIndicatorTo(menu, menu.querySelector('[aria-selected="true"]'));
   };
@@ -4360,6 +6671,9 @@ function syncLlmProviderUI() {
     hiddenId: 'selectLlmProvider', menuId: 'llmProviderMenu',
     labelId: 'llmProviderTriggerLabel',
   });
+  const val = (document.getElementById('selectLlmProvider')?.value || '').trim().toLowerCase();
+  const hint = document.getElementById('localModeHint');
+  if (hint) hint.classList.toggle('hidden', val !== 'local');
 }
 
 function syncTranscribeUI() {
@@ -4383,58 +6697,96 @@ function syncModelMenu() {
   });
 }
 
-function setLlmProvider(value) {
+let preFreeFastDraft = null;
+
+function syncFreeFastModeUI() {
+  const btn = document.getElementById('settingsFreeFastBtn');
+  if (btn) {
+    btn.setAttribute('aria-checked', freeFastModeEnabled ? 'true' : 'false');
+    btn.classList.toggle('is-on', Boolean(freeFastModeEnabled));
+  }
+}
+
+function toggleFreeFastMode() {
+  const llmInput = document.getElementById('selectLlmProvider');
+  const txInput = document.getElementById('selectTranscribeProvider');
+  if (!freeFastModeEnabled) {
+    preFreeFastDraft = {
+      llm_provider: llmInput ? llmInput.value : '',
+      transcribe_provider: txInput ? txInput.value : '',
+      fast_partial_default: Boolean(aiFastMode),
+    };
+    freeFastModeEnabled = true;
+    if (llmInput) llmInput.value = 'local';
+    if (txInput) txInput.value = 'youtube';
+    aiFastMode = true;
+    syncLlmProviderUI();
+    syncTranscribeUI();
+    updateAiOptionsButtonsUI();
+    syncFreeFastModeUI();
+    syncSettingsDirtyState();
+  } else {
+    freeFastModeEnabled = false;
+    if (preFreeFastDraft) {
+      if (llmInput) llmInput.value = preFreeFastDraft.llm_provider;
+      if (txInput) txInput.value = preFreeFastDraft.transcribe_provider;
+      aiFastMode = Boolean(preFreeFastDraft.fast_partial_default);
+      preFreeFastDraft = null;
+      syncLlmProviderUI();
+      syncTranscribeUI();
+      updateAiOptionsButtonsUI();
+    }
+    syncFreeFastModeUI();
+    syncSettingsDirtyState();
+  }
+}
+
+async function setLlmProvider(value) {
+  const nextVal = (value || '').trim().toLowerCase();
+  closeMenu('llmProviderMenu');
+  if (freeFastModeEnabled && nextVal !== 'local') {
+    const proceed = await showConfirmModal(
+      'Выключить режим Free & Fast?',
+      'Смена провайдера анализа клипов выключит режим Free & Fast. Продолжить?',
+      'Продолжить'
+    );
+    if (!proceed) return;
+    freeFastModeEnabled = false;
+    preFreeFastDraft = null;
+    syncFreeFastModeUI();
+  }
   const input = document.getElementById('selectLlmProvider');
   if (input) input.value = value || '';
   syncLlmProviderUI();
-  closeMenu('llmProviderMenu');
   if ((value || '') === 'openai' && typeof loadOpenaiModels === 'function') loadOpenaiModels();
   syncSettingsDirtyState();
 }
 
-function selectTranscribe(value) {
+async function selectTranscribe(value) {
+  const nextVal = (value || '').trim().toLowerCase();
+  closeMenu('transcribeMenu');
+  if (freeFastModeEnabled && nextVal !== 'youtube') {
+    const proceed = await showConfirmModal(
+      'Выключить режим Free & Fast?',
+      'Смена провайдера транскрибации выключит режим Free & Fast. Продолжить?',
+      'Продолжить'
+    );
+    if (!proceed) return;
+    freeFastModeEnabled = false;
+    preFreeFastDraft = null;
+    syncFreeFastModeUI();
+  }
   const input = document.getElementById('selectTranscribeProvider');
   if (input) input.value = value || '';
   syncTranscribeUI();
-  closeMenu('transcribeMenu');
   syncSettingsDirtyState();
 }
 
 function setClipLanguage(value) {
   const input = document.getElementById('selectClipLanguage');
-  if (input) input.value = value || 'en';
+  if (input) input.value = value || 'ru';
   syncClipLanguageUI();
   closeMenu('clipLanguageMenu');
-  syncSettingsDirtyState();
-}
-
-function syncSubtitleStyleUI() {
-  syncLogoSelect({
-    hiddenId: 'selectSubtitleStyle', menuId: 'subtitleStyleMenu',
-    labelId: 'subtitleStyleTriggerLabel',
-  });
-}
-
-function setSubtitleStyle(value) {
-  const input = document.getElementById('selectSubtitleStyle');
-  if (input) input.value = value || 'classic';
-  syncSubtitleStyleUI();
-  closeMenu('subtitleStyleMenu');
-  syncSettingsDirtyState();
-}
-
-function syncClipFramingUI() {
-  syncLogoSelect({
-    hiddenId: 'selectClipFraming', menuId: 'clipFramingMenu',
-    labelId: 'clipFramingTriggerLabel',
-  });
-}
-
-function setClipFraming(value) {
-  const input = document.getElementById('selectClipFraming');
-  if (input) input.value = value || 'auto';
-  syncClipFramingUI();
-  closeMenu('clipFramingMenu');
   syncSettingsDirtyState();
 }
 
@@ -4470,7 +6822,7 @@ function renderOpenaiModelItems(names) {
   names.forEach((name) => {
     items.appendChild(buildSelectRow(name, name, () => selectOpenaiModel(name)));
   });
-  items.appendChild(buildSelectRow(CUSTOM_MODEL, 'Custom...', () => selectOpenaiModel(CUSTOM_MODEL)));
+  items.appendChild(buildSelectRow(CUSTOM_MODEL, 'Другое...', () => selectOpenaiModel(CUSTOM_MODEL)));
   attachSettingsGliding(document.getElementById('openaiModelMenu'));
   syncModelMenu();
 }
@@ -4499,9 +6851,17 @@ document.addEventListener('click', (event) => {
     if ((menu && menu.contains(event.target)) || (trigger && trigger.contains(event.target))) return;
     closeMenu(menuId);
   });
+  if (!event.target.closest('.luna-info-anchor') && typeof closeAllOptionInfoPopovers === 'function') {
+    closeAllOptionInfoPopovers();
+  }
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeAllMenus();
+  if (event.key !== 'Escape' || !openMenus.size) return;
+  const triggerId = Array.from(openMenus.values())[0];
+  closeAllMenus();
+  // Escape on an open dropdown only closes the dropdown, not the Settings modal behind it.
+  event.stopImmediatePropagation();
+  document.getElementById(triggerId || '')?.focus({ preventScroll: true });
 });
 window.addEventListener('scroll', () => {
   if (openMenus.size) closeAllMenus();
@@ -4514,7 +6874,7 @@ syncLlmProviderUI();
 syncTranscribeUI();
 syncClipLanguageUI();
 
-// While "Custom..." is active, the trigger should mirror what is typed.
+// While "Другое..." is active, the trigger should mirror what is typed.
 const customModelInput = document.getElementById('inputOpenaiModel');
 if (customModelInput) {
   customModelInput.addEventListener('input', () => {
@@ -4532,12 +6892,12 @@ let settingsPromptToastId = null;
 
 function getSettingsSnapshot() {
   return {
+    free_fast_mode: Boolean(freeFastModeEnabled),
+    fast_partial_default: Boolean(aiFastMode),
     storage_dir: (document.getElementById('inputStorage')?.value || '').trim(),
     llm_provider: document.getElementById('selectLlmProvider')?.value || '',
     transcribe_provider: document.getElementById('selectTranscribeProvider')?.value || '',
-    clip_language: document.getElementById('selectClipLanguage')?.value || 'en',
-    subtitle_style: document.getElementById('selectSubtitleStyle')?.value || 'classic',
-    clip_framing: document.getElementById('selectClipFraming')?.value || 'auto',
+    clip_language: document.getElementById('selectClipLanguage')?.value || 'ru',
     openai_base_url: (document.getElementById('inputOpenaiBase')?.value || '').trim(),
     openai_model: (document.getElementById('inputOpenaiModel')?.value || '').trim(),
   };
@@ -4580,14 +6940,17 @@ function guardUnsavedSettingsLeave() {
 }
 
 function revertSettingsToSnapshot() {
+  preFreeFastDraft = null;
   if (savedSettingsSnapshot) {
+    freeFastModeEnabled = Boolean(savedSettingsSnapshot.free_fast_mode);
+    aiFastMode = typeof savedSettingsSnapshot.fast_partial_default === 'boolean'
+      ? savedSettingsSnapshot.fast_partial_default
+      : true;
     const fields = {
       inputStorage: savedSettingsSnapshot.storage_dir,
       selectLlmProvider: savedSettingsSnapshot.llm_provider,
       selectTranscribeProvider: savedSettingsSnapshot.transcribe_provider,
       selectClipLanguage: savedSettingsSnapshot.clip_language,
-      selectSubtitleStyle: savedSettingsSnapshot.subtitle_style,
-      selectClipFraming: savedSettingsSnapshot.clip_framing,
       inputOpenaiBase: savedSettingsSnapshot.openai_base_url,
       inputOpenaiModel: savedSettingsSnapshot.openai_model,
     };
@@ -4595,11 +6958,11 @@ function revertSettingsToSnapshot() {
       const el = document.getElementById(id);
       if (el) el.value = val ?? '';
     }
+    syncFreeFastModeUI();
+    updateAiOptionsButtonsUI();
     if (typeof syncLlmProviderUI === 'function') syncLlmProviderUI();
     if (typeof syncTranscribeUI === 'function') syncTranscribeUI();
     if (typeof syncClipLanguageUI === 'function') syncClipLanguageUI();
-    if (typeof syncSubtitleStyleUI === 'function') syncSubtitleStyleUI();
-    if (typeof syncClipFramingUI === 'function') syncClipFramingUI();
     const hiddenModel = document.getElementById('selectOpenaiModel');
     if (hiddenModel) {
       const optionValues = Array.from(document.querySelectorAll('#openaiModelItems [data-value]'))
@@ -4611,7 +6974,7 @@ function revertSettingsToSnapshot() {
       if (typeof syncModelMenu === 'function') syncModelMenu();
     }
   }
-  const statusMap = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq' };
+  const statusMap = { openai: 'statusOpenai', gemini: 'statusGemini', groq: 'statusGroq', elevenlabs: 'statusElevenlabs' };
   Object.keys(providerKeyFields).forEach((provider) => {
     const state = providerKeyUi[provider];
     const input = document.getElementById(providerKeyFields[provider]);
@@ -4661,7 +7024,7 @@ function syncSettingsDirtyState() {
 }
 
 window.addEventListener('beforeunload', (event) => {
-  if (currentMainTab === 'settings' && hasUnsavedSettingsChanges()) {
+  if ((settingsModalOpen || currentMainTab === 'settings') && hasUnsavedSettingsChanges()) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -4688,13 +7051,22 @@ async function loadSettingsData() {
     const openaiFields = {
       selectLlmProvider: data.llm_provider,
       selectTranscribeProvider: data.transcribe_provider,
-      selectClipLanguage: data.clip_language || 'en',
-      selectSubtitleStyle: data.subtitle_style || 'classic',
-      selectClipFraming: data.clip_framing || 'auto',
+      selectClipLanguage: data.clip_language || 'ru',
       inputOpenaiBase: data.openai_base_url,
       inputOpenaiModel: data.openai_model
     };
-    defaultClipLanguage = data.clip_language || 'en';
+    freeFastModeEnabled = Boolean(data.free_fast_mode);
+    preFreeFastDraft = null;
+    aiFastMode = freeFastModeEnabled
+      ? true
+      : (typeof data.fast_partial_default === 'boolean' ? data.fast_partial_default : true);
+    defaultClipLanguage = data.clip_language || 'ru';
+    if (!__navLayoutSaving && data.nav_layout && (data.nav_layout === 'side' || data.nav_layout === 'top')) {
+      applyNavLayout(data.nav_layout);
+    }
+    if (!__uiThemeSaving && data.ui_theme && (data.ui_theme === 'light' || data.ui_theme === 'dark')) {
+      applyUiTheme(data.ui_theme);
+    }
     if (data.studio_background && typeof window.applyStudioBackground === 'function') {
       window.applyStudioBackground(data.studio_background);
     }
@@ -4704,11 +7076,11 @@ async function loadSettingsData() {
       if (el && value !== undefined) el.value = value;
     }
     // The dropdowns render from their hidden input values.
+    syncFreeFastModeUI();
+    updateAiOptionsButtonsUI();
     if (typeof syncLlmProviderUI === 'function') syncLlmProviderUI();
     if (typeof syncTranscribeUI === 'function') syncTranscribeUI();
     if (typeof syncClipLanguageUI === 'function') syncClipLanguageUI();
-    if (typeof syncSubtitleStyleUI === 'function') syncSubtitleStyleUI();
-    if (typeof syncClipFramingUI === 'function') syncClipFramingUI();
     // Secrets come back masked, never as the key itself. Show the hint as a
     // placeholder and leave the field empty, so saving cannot overwrite the key.
     const inputOpenai = document.getElementById('inputOpenai');
@@ -4739,6 +7111,15 @@ async function loadSettingsData() {
     if (inputGroq) inputGroq.value = '';
     updateProviderKeyUI('groq');
     if (labelGroqModel && data.groq_model) labelGroqModel.innerText = data.groq_model;
+    const inputElevenlabs = document.getElementById('inputElevenlabs');
+    const labelElevenlabsModel = document.getElementById('labelElevenlabsModel');
+    providerKeyUi.elevenlabs.configured = Boolean(data.has_elevenlabs_api_key);
+    providerKeyUi.elevenlabs.hint = String(data.elevenlabs_api_key || '').slice(-4);
+    providerKeyUi.elevenlabs.editing = !providerKeyUi.elevenlabs.configured;
+    providerKeyUi.elevenlabs.validated = false;
+    if (inputElevenlabs) inputElevenlabs.value = '';
+    updateProviderKeyUI('elevenlabs');
+    if (labelElevenlabsModel && data.elevenlabs_model) labelElevenlabsModel.innerText = data.elevenlabs_model;
     if (inputStorage && data.storage_dir) {
       inputStorage.value = data.storage_dir;
       currentStorageDir = data.storage_dir;
@@ -4766,15 +7147,15 @@ async function saveSettings() {
   }
 
   const isPathChanged = Boolean(currentStorageDir && storageInput.value.trim().toLowerCase() !== currentStorageDir.toLowerCase());
-  const nextClipLang = document.getElementById('selectClipLanguage')?.value || 'en';
+  const nextClipLang = document.getElementById('selectClipLanguage')?.value || 'ru';
   const payload = {
+    free_fast_mode: Boolean(freeFastModeEnabled),
+    fast_partial_default: Boolean(freeFastModeEnabled || aiFastMode),
     storage_dir: storageInput.value.trim(),
     migrate_files: isPathChanged,
     llm_provider: document.getElementById('selectLlmProvider')?.value,
     transcribe_provider: document.getElementById('selectTranscribeProvider')?.value,
     clip_language: nextClipLang,
-    subtitle_style: document.getElementById('selectSubtitleStyle')?.value || 'classic',
-    clip_framing: document.getElementById('selectClipFraming')?.value || 'auto',
     openai_base_url: document.getElementById('inputOpenaiBase')?.value.trim(),
     openai_model: document.getElementById('inputOpenaiModel')?.value.trim(),
   };
@@ -4793,6 +7174,7 @@ async function saveSettings() {
       openai: { field: 'openai_api_key', wrapId: 'wrapOpenai', statusId: 'statusOpenai' },
       gemini: { field: 'gemini_api_key', wrapId: 'wrapGemini', statusId: 'statusGemini' },
       groq: { field: 'groq_api_key', wrapId: 'wrapGroq', statusId: 'statusGroq' },
+      elevenlabs: { field: 'elevenlabs_api_key', wrapId: 'wrapElevenlabs', statusId: 'statusElevenlabs' },
     };
     const verifiedProviders = [];
     for (const [provider, meta] of Object.entries(keyMeta)) {
@@ -4850,6 +7232,7 @@ async function saveSettings() {
 
     currentStorageDir = storageInput.value.trim();
     defaultClipLanguage = nextClipLang;
+    preFreeFastDraft = null;
     savedSettingsSnapshot = getSettingsSnapshot();
     dismissSettingsPromptToast();
 
@@ -4862,7 +7245,7 @@ async function saveSettings() {
     if (data.stats) {
       const filesEl = document.getElementById('settingsTotalFiles');
       const sizeEl = document.getElementById('settingsTotalSize');
-      if (filesEl) filesEl.innerText = `${data.stats.total_files || 0} файлов`;
+      if (filesEl) filesEl.innerText = `${data.stats.total_files || 0} files`;
       if (sizeEl) sizeEl.innerText = `${data.stats.total_size_mb || 0} MB`;
     }
 
@@ -4870,6 +7253,7 @@ async function saveSettings() {
     if (payload.storage_dir && vaultStats) {
       vaultStats.storage_root = payload.storage_dir;
       updateVaultStatsUI();
+      renderSidebarWorkspaces();
     }
   } catch (err) {
     if (toastSaveBtn) {
@@ -4915,7 +7299,7 @@ function renderStudioBackgroundCards() {
 
     const badge = document.createElement('span');
     badge.className = 'bg-preset-badge absolute top-1.5 left-1.5 font-sans font-medium' + (preset.type === 'webgl' ? ' is-animated' : '');
-    badge.textContent = preset.badge || 'Статичный';
+    badge.textContent = preset.badge || 'Static';
     swatch.appendChild(badge);
 
     if (isSaving) {
@@ -5058,7 +7442,7 @@ window.loadOpenaiModels = async function () {
     }
   } else {
     status.innerText = providerKeyUi.openai.configured
-      ? 'Сохранённый ключ скрыт. Смените его, чтобы обновить список моделей'
+      ? 'Ключ сохранён и скрыт; смените его, чтобы обновить список моделей'
       : 'Добавьте API-ключ, чтобы увидеть модели';
   }
 
@@ -5089,7 +7473,7 @@ async function testApiKey(provider, wrapId, inputId, statusElId, btn) {
   }
 
   if (icon) icon.classList.add('animate-pulse', 'text-amber-400');
-  if (statusEl) statusEl.innerHTML = '<span class="text-zinc-500">Проверка...</span>';
+  if (statusEl) statusEl.innerHTML = '<span class="text-zinc-500">Testing...</span>';
 
   try {
     const res = await fetch('/api/settings/test-key', {
@@ -5135,14 +7519,39 @@ async function testApiKey(provider, wrapId, inputId, statusElId, btn) {
 function renderCookieStatus(cookiesData) {
   const cookieFileDetail = document.getElementById('cookieFileDetail');
   const cookieStatusBadge = document.getElementById('cookieStatusBadge');
-  if (cookiesData && cookiesData.exists) {
+  const clearBtn = document.getElementById('btnClearCookies');
+  const changeBtn = document.getElementById('btnChangeCookies');
+  const changeLabel = changeBtn ? changeBtn.querySelector('span') : null;
+
+  const hasCookies = Boolean(cookiesData && cookiesData.exists);
+  const status = (cookiesData && cookiesData.status) || (hasCookies ? 'ready' : 'empty');
+  const name = (cookiesData && cookiesData.name) || 'cookies.txt';
+  const size = (cookiesData && cookiesData.size) || '';
+  const sizePart = size ? ` • ${size}` : '';
+
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hasCookies);
+  if (changeLabel) changeLabel.innerText = hasCookies ? 'Change' : 'Upload';
+
+  if (status === 'ready') {
     setDependencyIcon('chkCookies', 'check', 'w-4 h-4 text-emerald-400');
-    if (cookieFileDetail) cookieFileDetail.innerText = `(${cookiesData.name || 'cookies.txt'} • ${cookiesData.size || ''})`;
-    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Установлено';
+    if (cookieFileDetail) cookieFileDetail.innerText = `(${name}${sizePart} • YouTube login)`;
+    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Готово';
+  } else if (status === 'no_youtube_login') {
+    setDependencyIcon('chkCookies', 'triangle-alert', 'w-4 h-4 text-amber-400');
+    if (cookieFileDetail) cookieFileDetail.innerText = `(${name}${sizePart} • no YouTube login)`;
+    if (cookieStatusBadge) cookieStatusBadge.innerText = 'No YT Login';
+  } else if (status === 'expired') {
+    setDependencyIcon('chkCookies', 'triangle-alert', 'w-4 h-4 text-amber-400');
+    if (cookieFileDetail) cookieFileDetail.innerText = `(${name}${sizePart} • session expired)`;
+    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Expired';
+  } else if (status === 'invalid') {
+    setDependencyIcon('chkCookies', 'triangle-alert', 'w-4 h-4 text-amber-400');
+    if (cookieFileDetail) cookieFileDetail.innerText = `(${name} • invalid format)`;
+    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Invalid';
   } else {
     setDependencyIcon('chkCookies', 'alert-circle', 'w-4 h-4 text-zinc-500');
-    if (cookieFileDetail) cookieFileDetail.innerText = '(cookies.txt не найден)';
-    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Пусто';
+    if (cookieFileDetail) cookieFileDetail.innerText = '(optional for 18+ or blocked videos)';
+    if (cookieStatusBadge) cookieStatusBadge.innerText = 'Optional';
   }
 }
 
@@ -5177,28 +7586,28 @@ function renderSystemDependencyStatuses(data, { detailed = false } = {}) {
       statusId: 'statusFfmpeg',
       icon: data.ffmpeg ? 'check' : 'x',
       cls: data.ffmpeg ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-red-400',
-      text: detailed ? (data.ffmpeg_version || (data.ffmpeg ? 'Доступен' : 'Не найден')) : (data.ffmpeg ? 'Доступен' : 'Не найден')
+      text: detailed ? (data.ffmpeg_version || (data.ffmpeg ? 'Available' : 'Ничего не найдено')) : (data.ffmpeg ? 'Available' : 'Ничего не найдено')
     },
     {
       iconId: 'chkYtdlp',
       statusId: 'statusYtdlp',
       icon: 'check',
       cls: 'w-4 h-4 text-emerald-400',
-      text: data.ytdlp || 'Доступен'
+      text: data.ytdlp || 'Available'
     },
     {
       iconId: 'chkOpencv',
       statusId: 'statusOpencv',
       icon: data.opencv ? 'check' : 'alert-circle',
       cls: data.opencv ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-amber-400',
-      text: detailed ? (data.opencv_version || (data.opencv ? 'Активен' : 'Неактивен')) : (data.opencv ? 'Активен' : 'Неактивен')
+      text: detailed ? (data.opencv_version || (data.opencv ? 'Active' : 'Inactive')) : (data.opencv ? 'Active' : 'Inactive')
     },
     {
       iconId: 'chkStorage',
       statusId: 'statusStorageAccess',
       icon: data.storage ? 'check' : 'x',
       cls: data.storage ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-red-400',
-      text: data.storage ? (detailed ? 'Чтение и запись' : 'Запись доступна') : 'Нет доступа'
+      text: data.storage ? (detailed ? 'Чтение и запись доступны' : 'Writable') : 'Нет доступа'
     }
   ];
 
@@ -5246,16 +7655,21 @@ async function runSystemCheck(btn) {
     const missingCritical = [];
     if (!data.ffmpeg) missingCritical.push('FFmpeg');
     if (!data.storage) missingCritical.push('Доступ к хранилищу');
-    const cookiesReady = Boolean(data.cookies && data.cookies.exists);
+    const cookiesExists = Boolean(data.cookies && data.cookies.exists);
+    const cookiesStatus = (data.cookies && data.cookies.status) || (cookiesExists ? 'ready' : 'empty');
+    const cookiesReady = cookiesExists && cookiesStatus === 'ready';
+    const cookiesWarning = cookiesExists && !cookiesReady;
 
     if (missingCritical.length) {
       showToast(`Проверка зависимостей не завершена, не найдено: ${missingCritical.join(', ')}`, true);
+    } else if (cookiesWarning) {
+      showToast('Основные утилиты готовы (cookies.txt нужен свежий вход в YouTube)', 'info');
     } else if (!cookiesReady && !data.opencv) {
       showToast('Основные утилиты готовы (OpenCV неактивен, cookies YouTube не загружены)', 'info');
     } else if (!cookiesReady) {
       showToast('Основные утилиты готовы (cookies YouTube не загружены)', 'info');
     } else if (!data.opencv) {
-      showToast('Утилиты и cookies готовы (OpenCV Face Tracker неактивен)', 'info');
+      showToast('Утилиты и cookies готовы (Трекер лиц OpenCV неактивен)', 'info');
     } else {
       showToast('Все утилиты и cookies YouTube готовы');
     }
@@ -5265,7 +7679,7 @@ async function runSystemCheck(btn) {
   } finally {
     checkingBadges.forEach((el) => el.classList.add('hidden'));
     if (btn) btn.disabled = false;
-    if (label) label.innerText = 'Проверить';
+    if (label) label.innerText = 'Check';
     const currentIcon = document.getElementById('checkSystemIcon');
     if (currentIcon) currentIcon.classList.remove('animate-spin', 'text-amber-400');
   }
@@ -5276,7 +7690,7 @@ async function browseStorageFolder() {
   const originalHtml = btn ? btn.innerHTML : '';
   try {
     if (btn) {
-      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-white"></i><span>Открываем...</span>';
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-white"></i><span>Opening...</span>';
       lucide.createIcons({ root: btn });
     }
     const res = await fetch('/api/settings/browse-folder', { method: 'POST' });
@@ -5291,7 +7705,7 @@ async function browseStorageFolder() {
 
         // Immediately move the files and save the settings
         if (btn) {
-          btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-white"></i><span>Перемещаем...</span>';
+          btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-white"></i><span>Moving...</span>';
           lucide.createIcons({ root: btn });
         }
 
@@ -5312,12 +7726,22 @@ async function browseStorageFolder() {
         }
 
         currentStorageDir = newPath;
-        captureSettingsSnapshot();
+        if (savedSettingsSnapshot && typeof savedSettingsSnapshot === 'object') {
+          savedSettingsSnapshot.storage_dir = newPath;
+          syncSettingsDirtyState();
+        } else {
+          captureSettingsSnapshot();
+        }
         if (saveResult.stats) {
-          const filesEl = document.getElementById('settingsTotalFiles');
-          const sizeEl = document.getElementById('settingsTotalSize');
-          if (filesEl) filesEl.innerText = `Файлов: ${saveResult.stats.total_files || 0}`;
-          if (sizeEl) sizeEl.innerText = `${saveResult.stats.total_size_mb || 0} MB`;
+          vaultStats = Object.assign({}, vaultStats, saveResult.stats);
+          if (typeof updateVaultStatsUI === 'function') {
+            updateVaultStatsUI();
+          } else {
+            const filesEl = document.getElementById('settingsTotalFiles');
+            const sizeEl = document.getElementById('settingsTotalSize');
+            if (filesEl) filesEl.innerText = `Файлов: ${saveResult.stats.total_files || 0}`;
+            if (sizeEl) sizeEl.innerText = `${saveResult.stats.total_size_mb || 0} MB`;
+          }
         }
 
         const migratedCount = saveResult.migrated ? (saveResult.migrated.migrated_files || 0) : 0;
@@ -5375,16 +7799,39 @@ async function handleCookieUpload(input) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Не удалось загрузить cookies');
 
-      const detailEl = document.getElementById('cookieFileDetail');
-      const badgeEl = document.getElementById('cookieStatusBadge');
-
-      if (detailEl) detailEl.innerText = `(${data.filename || file.name} • ${data.size || ''})`;
-      if (badgeEl) badgeEl.innerText = 'Установлено';
-      setDependencyIcon('chkCookies', 'check', 'w-4 h-4 text-emerald-400');
-      showToast(`Файл ${file.name} загружен`);
+      const cookiesInfo = data.cookies || {
+        exists: true,
+        name: data.filename || file.name,
+        size: data.size || '',
+        status: 'ready'
+      };
+      renderCookieStatus(cookiesInfo);
+      if (cookiesInfo.status === 'no_youtube_login') {
+        showToast('В cookies.txt нет активной сессии YouTube', 'info');
+      } else if (cookiesInfo.status === 'expired') {
+        showToast('Cookies YouTube истекли; экспортируйте свежие, будучи в системе', 'info');
+      } else if (cookiesInfo.status === 'invalid') {
+        showToast('Файл не в формате Netscape cookies.txt', true);
+      } else {
+        showToast(`Файл ${file.name} загружен`);
+      }
     } catch (err) {
       showToast(`Не удалось загрузить cookies: ${err.message}`, true);
+    } finally {
+      input.value = '';
     }
+  }
+}
+
+async function clearYoutubeCookies() {
+  try {
+    const res = await fetch('/api/settings/cookies', { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Не удалось удалить cookies');
+    renderCookieStatus(data.cookies || { exists: false, status: 'empty' });
+    showToast('Cookies YouTube удалены');
+  } catch (err) {
+    showToast(`Не удалось удалить cookies: ${err.message}`, true);
   }
 }
 
@@ -5410,6 +7857,7 @@ async function loadVaultItems() {
 
     updateVaultStatsUI();
     renderVaultGallery();
+    renderSidebarWorkspaces();
   } catch (err) {
     console.error('[Vault Load Error]', err);
   } finally {
@@ -5432,6 +7880,7 @@ async function updateVaultBadge() {
         }
       });
       updateVaultStatsUI();
+      renderSidebarWorkspaces();
     }
   } catch (e) {
     console.warn('Could not auto-fetch vault count', e);
@@ -5460,6 +7909,13 @@ function updateVaultStatsUI() {
   const settingsSize = document.getElementById('settingsTotalSize');
   if (settingsSize) settingsSize.innerText = sizeStr;
 
+  const donutCenterVal = document.getElementById('storageDonutCenterValue');
+  if (donutCenterVal) donutCenterVal.innerText = sizeStr;
+
+  if (typeof renderSettingsStorageChart === 'function') {
+    renderSettingsStorageChart();
+  }
+
   const storagePath = document.getElementById('vaultStoragePath');
   if (storagePath && vaultStats.storage_root) {
     storagePath.innerText = vaultStats.storage_root;
@@ -5471,6 +7927,198 @@ function updateVaultStatsUI() {
       updateVaultPlatformUnderline(true);
     });
   }
+}
+
+const LUNA_STORAGE_BUCKET_PALETTE = {
+  ai_clip: { label: 'ИИ-клипы', grad: ['#7c3aed', '#a855f7'], swatch: '#8b5cf6' },
+  yt_video: { label: 'Видео YouTube', grad: ['#0284c7', '#38bdf8'], swatch: '#0ea5e9' },
+  yt_trim: { label: 'Нарезка видео', grad: ['#4f46e5', '#818cf8'], swatch: '#6366f1' },
+  ig_reels: { label: 'Instagram Reels', grad: ['#db2777', '#f472b6'], swatch: '#ec4899' },
+  tt_video: { label: 'TikTok', grad: ['#0d9488', '#2dd4bf'], swatch: '#14b8a6' },
+  audio_mp3: { label: 'Аудио MP3', grad: ['#059669', '#34d399'], swatch: '#10b981' },
+  other: { label: 'Другое медиа', grad: ['#52525b', '#a1a1aa'], swatch: '#71717a' },
+};
+
+function formatStorageBytesShort(bytes) {
+  const b = Math.max(0, Number(bytes) || 0);
+  if (b >= 1024 * 1024 * 1024) return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  if (b >= 1024) return `${Math.round(b / 1024)} KB`;
+  if (b > 0) return `${b} B`;
+  return '0 MB';
+}
+
+function _buildRoundedAnnularSectorPath(cx, cy, rIn, rOut, startRad, endRad, cornerRadius) {
+  const sweep = endRad - startRad;
+  if (sweep <= 0.002) return '';
+  if (sweep >= Math.PI * 2 - 0.002) {
+    return [
+      `M ${cx} ${cy - rOut}`,
+      `A ${rOut} ${rOut} 0 1 1 ${cx - 0.01} ${cy - rOut}`,
+      `Z`,
+      `M ${cx} ${cy - rIn}`,
+      `A ${rIn} ${rIn} 0 1 0 ${cx - 0.01} ${cy - rIn}`,
+      `Z`,
+    ].join(' ');
+  }
+
+  const cr = Math.max(0, Math.min(cornerRadius, (rOut - rIn) * 0.42, (sweep * rIn) * 0.35));
+  const dOut = cr / rOut;
+  const dIn = cr / rIn;
+  const pt = (r, a) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+  const largeArc = sweep - 2 * dOut > Math.PI ? 1 : 0;
+  const largeArcIn = sweep - 2 * dIn > Math.PI ? 1 : 0;
+
+  if (cr < 0.8) {
+    const la = sweep > Math.PI ? 1 : 0;
+    return [
+      `M ${pt(rOut, startRad)}`,
+      `A ${rOut} ${rOut} 0 ${la} 1 ${pt(rOut, endRad)}`,
+      `L ${pt(rIn, endRad)}`,
+      `A ${rIn} ${rIn} 0 ${la} 0 ${pt(rIn, startRad)}`,
+      `Z`,
+    ].join(' ');
+  }
+
+  return [
+    `M ${pt(rOut - cr, startRad)}`,
+    `Q ${pt(rOut, startRad)} ${pt(rOut, startRad + dOut)}`,
+    `A ${rOut} ${rOut} 0 ${largeArc} 1 ${pt(rOut, endRad - dOut)}`,
+    `Q ${pt(rOut, endRad)} ${pt(rOut - cr, endRad)}`,
+    `L ${pt(rIn + cr, endRad)}`,
+    `Q ${pt(rIn, endRad)} ${pt(rIn, endRad - dIn)}`,
+    `A ${rIn} ${rIn} 0 ${largeArcIn} 0 ${pt(rIn, startRad + dIn)}`,
+    `Q ${pt(rIn, startRad)} ${pt(rIn + cr, startRad)}`,
+    `Z`,
+  ].join(' ');
+}
+
+function renderSettingsStorageChart() {
+  const svg = document.getElementById('storageDonutSvg');
+  const legendEl = document.getElementById('storageBreakdownLegend');
+  const centerEl = document.getElementById('storageDonutCenterValue');
+  const tooltipEl = document.getElementById('storageDonutTooltip');
+  if (!svg || !legendEl) return;
+
+  const stats = vaultStats || {};
+  const totalBytes = Math.max(0, Number(stats.total_bytes) || 0);
+  if (centerEl) {
+    centerEl.textContent = (stats.total_gb && stats.total_gb >= 1.0)
+      ? `${stats.total_gb} GB`
+      : formatStorageBytesShort(totalBytes);
+  }
+
+  const rawList = Array.isArray(stats.breakdown) && stats.breakdown.length
+    ? stats.breakdown
+    : ['ai_clip', 'yt_video', 'yt_trim', 'ig_reels', 'tt_video', 'audio_mp3'].map((k) => ({
+        key: k,
+        label: LUNA_STORAGE_BUCKET_PALETTE[k].label,
+        bytes: 0,
+        files: 0,
+      }));
+
+  const items = rawList.map((entry) => {
+    const key = String(entry.key || 'other');
+    const pal = LUNA_STORAGE_BUCKET_PALETTE[key] || LUNA_STORAGE_BUCKET_PALETTE.other;
+    return {
+      key,
+      label: entry.label || pal.label,
+      bytes: Math.max(0, Number(entry.bytes) || 0),
+      files: Math.max(0, Number(entry.files) || 0),
+      grad: pal.grad,
+      swatch: pal.swatch,
+    };
+  });
+
+  const active = items.filter((item) => item.bytes > 0);
+  const cx = 90;
+  const cy = 90;
+  const rIn = 57;
+  const rOut = 82;
+
+  if (!active.length || totalBytes <= 0) {
+    svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${((rIn + rOut) / 2).toFixed(1)}" fill="none" class="luna-storage-empty-ring" stroke-width="${rOut - rIn}" />`;
+  } else {
+    const defsParts = active.map((item, idx) => (
+      `<linearGradient id="lunaStorageGrad_${idx}" x1="0%" y1="0%" x2="100%" y2="100%">` +
+      `<stop offset="0%" stop-color="${item.grad[0]}" />` +
+      `<stop offset="100%" stop-color="${item.grad[1]}" />` +
+      `</linearGradient>`
+    ));
+
+    let shapeHtml = '';
+    if (active.length === 1) {
+      const rMid = ((rIn + rOut) / 2).toFixed(2);
+      shapeHtml = `<circle cx="${cx}" cy="${cy}" r="${rMid}" fill="none" stroke="url(#lunaStorageGrad_0)" stroke-width="${rOut - rIn}" class="luna-storage-slice" data-storage-key="${escapeHtml(active[0].key)}" />`;
+    } else {
+      const gapRad = (5 * Math.PI) / 180;
+      const totalAvail = Math.PI * 2 - active.length * gapRad;
+      const minSliceRad = Math.min(0.14, totalAvail / (active.length * 2.5));
+      const rawSweeps = active.map((item) => Math.max(minSliceRad, (item.bytes / totalBytes) * totalAvail));
+      const sumRaw = rawSweeps.reduce((acc, s) => acc + s, 0) || totalAvail;
+      const scale = totalAvail / sumRaw;
+
+      let cursor = -Math.PI / 2;
+      shapeHtml = active.map((item, idx) => {
+        const sweep = rawSweeps[idx] * scale;
+        const start = cursor;
+        const end = cursor + sweep;
+        cursor = end + gapRad;
+        const d = _buildRoundedAnnularSectorPath(cx, cy, rIn, rOut, start, end, 7);
+        return `<path d="${d}" fill="url(#lunaStorageGrad_${idx})" class="luna-storage-slice" data-storage-key="${escapeHtml(item.key)}" />`;
+      }).join('');
+    }
+
+    svg.innerHTML = `<defs>${defsParts.join('')}</defs>${shapeHtml}`;
+  }
+
+  legendEl.innerHTML = items.map((item) => {
+    const fileLabel = `${item.files} ${item.files === 1 ? 'file' : 'files'}`;
+    const sizeLabel = formatStorageBytesShort(item.bytes);
+    return (
+      `<div class="luna-storage-legend-row" data-storage-key="${escapeHtml(item.key)}">` +
+      `<span class="luna-storage-swatch" style="background:${item.swatch}"></span>` +
+      `<span class="luna-storage-legend-label">${escapeHtml(item.label)}</span>` +
+      `<span class="luna-storage-legend-files">${fileLabel}</span>` +
+      `<span class="luna-storage-legend-val">${sizeLabel}</span>` +
+      `</div>`
+    );
+  }).join('');
+
+  const setActiveKey = (activeKey) => {
+    svg.querySelectorAll('.luna-storage-slice').forEach((el) => {
+      const k = el.getAttribute('data-storage-key');
+      el.classList.toggle('is-highlighted', Boolean(activeKey && k === activeKey));
+      el.classList.toggle('is-dimmed', Boolean(activeKey && k !== activeKey));
+    });
+    legendEl.querySelectorAll('.luna-storage-legend-row').forEach((el) => {
+      const k = el.getAttribute('data-storage-key');
+      el.classList.toggle('is-active', Boolean(activeKey && k === activeKey));
+    });
+    if (tooltipEl) {
+      if (!activeKey) {
+        tooltipEl.classList.add('hidden');
+      } else {
+        const hit = items.find((i) => i.key === activeKey);
+        if (hit) {
+          const pct = totalBytes > 0 ? Math.round((hit.bytes / totalBytes) * 100) : 0;
+          tooltipEl.textContent = `${hit.label}: ${formatStorageBytesShort(hit.bytes)} (${pct}%)`;
+          tooltipEl.classList.remove('hidden');
+        }
+      }
+    }
+  };
+
+  svg.querySelectorAll('.luna-storage-slice').forEach((el) => {
+    const k = el.getAttribute('data-storage-key');
+    el.addEventListener('mouseenter', () => setActiveKey(k));
+    el.addEventListener('mouseleave', () => setActiveKey(null));
+  });
+  legendEl.querySelectorAll('.luna-storage-legend-row').forEach((el) => {
+    const k = el.getAttribute('data-storage-key');
+    el.addEventListener('mouseenter', () => setActiveKey(k));
+    el.addEventListener('mouseleave', () => setActiveKey(null));
+  });
 }
 
 const VAULT_MODE_OPTIONS_BY_PLATFORM = {
@@ -5488,6 +8136,11 @@ const VAULT_MODE_OPTIONS_BY_PLATFORM = {
     { id: 'video', label: 'Полное видео' },
     { id: 'audio', label: 'Аудио MP3' },
   ],
+  instagram: [
+    { id: 'all', label: 'Все типы' },
+    { id: 'clips', label: 'ИИ-клипы' },
+    { id: 'video', label: 'Полное видео' },
+  ],
   tiktok: [
     { id: 'all', label: 'Все типы' },
     { id: 'video', label: 'Видео MP4' },
@@ -5497,8 +8150,8 @@ const VAULT_MODE_OPTIONS_BY_PLATFORM = {
 };
 
 const VAULT_SORT_LABELS = {
-  newest: 'Сначала новые',
-  oldest: 'Сначала старые',
+  newest: 'Newest',
+  oldest: 'Oldest',
   files: 'Больше файлов',
   alpha: 'По имени (A-Z)',
 };
@@ -5542,14 +8195,11 @@ function getProjectPlatformKey(record) {
   const act = (record.action || '').toLowerCase();
   const plat = (record.platform || '').toLowerCase();
 
-  if (plat.includes('instagram') || act.includes('ig_reels') || act.includes('ig_ai_clip') || cat.includes('instagram') || cat.includes('reels')) {
+  if (plat.includes('instagram') || act.includes('ig_reels') || act.includes('ig_mp3') || act.includes('ig_ai_clip') || cat.includes('instagram') || cat.includes('reels')) {
     return 'instagram';
   }
   if (plat.includes('tiktok') || act.includes('tt_video') || act.includes('tt_mp3') || cat.includes('tiktok')) {
     return 'tiktok';
-  }
-  if (plat.includes('twitch') || act.includes('twitch') || cat.includes('twitch')) {
-    return 'twitch';
   }
   if (plat.includes('youtube') || act.startsWith('type_yt_') || cat.includes('youtube') || cat.includes('01-ai-clips')) {
     return 'youtube';
@@ -5819,7 +8469,7 @@ function sortVaultProjects(list) {
 
 function updateVaultTabCounts() {
   const searched = vaultProjects.filter(p => matchesProjectSearch(p));
-  const counts = { all: searched.length, youtube: 0, instagram: 0, tiktok: 0, twitch: 0 };
+  const counts = { all: searched.length, youtube: 0, instagram: 0, tiktok: 0 };
   searched.forEach(proj => {
     const plat = getProjectPlatformKey(proj);
     if (plat in counts) counts[plat] += 1;
@@ -5830,7 +8480,6 @@ function updateVaultTabCounts() {
     youtube: 'vaultCountYoutube',
     instagram: 'vaultCountInstagram',
     tiktok: 'vaultCountTiktok',
-    twitch: 'vaultCountTwitch',
   };
   Object.keys(elMap).forEach(key => {
     const el = document.getElementById(elMap[key]);
@@ -5861,39 +8510,34 @@ function matchesProjectSearch(proj) {
   if (proj.files && Array.isArray(proj.files)) {
     return proj.files.some(f =>
       (f.title || '').toLowerCase().includes(currentVaultSearch) ||
-      (f.filename || '').toLowerCase().includes(currentVaultSearch)
+      (f.filename || '').toLowerCase().includes(currentVaultSearch) ||
+      (f.caption || '').toLowerCase().includes(currentVaultSearch)
     );
   }
   return false;
 }
 
 function getProjectMeter(proj) {
-  const act = (proj.action || '').toLowerCase();
-  const plat = (proj.platform || '').toLowerCase();
-  if (act.includes('ai_clip')) {
+  const bucket = getProjectWorkspaceBucket(proj);
+  if (bucket === 'ai_clip') {
     return { signal: 3, tone: '#ffffff', label: 'ИИ-клипы' };
   }
-  if (act.includes('clip') || act.includes('trim')) {
-    return { signal: 3, tone: '#d0d0d0', label: 'Нарезка видео' };
-  }
-  // Match the platform before the action: "type_tt_video" contains "video", which
-  // used to label TikTok workspaces as YouTube.
-  if (plat.includes('tiktok')) {
-    return { signal: 3, tone: '#d0d0d0', label: 'TikTok' };
-  }
-  if (plat.includes('twitch')) {
-    return { signal: 3, tone: '#9146ff', label: 'Twitch' };
-  }
-  if (plat.includes('instagram') || act.includes('reels')) {
-    return { signal: 3, tone: '#ec4899', label: 'Instagram Reels' };
-  }
-  if (plat.includes('youtube')) {
-    return { signal: 3, tone: '#ef4444', label: 'YouTube' };
-  }
-  if (act.includes('mp3') || plat.includes('audio')) {
+  if (bucket === 'audio_mp3') {
     return { signal: 3, tone: '#f59e0b', label: 'Аудио MP3' };
   }
-  return { signal: 2, tone: '#d0d0d0', label: 'Медиатека' };
+  if (bucket === 'yt_trim') {
+    return { signal: 3, tone: '#a1a1aa', label: 'Нарезка видео' };
+  }
+  if (bucket === 'ig_reels') {
+    return { signal: 3, tone: '#ec4899', label: 'Instagram Reels' };
+  }
+  if (bucket === 'tt_video') {
+    return { signal: 3, tone: '#a1a1aa', label: 'TikTok' };
+  }
+  if (bucket === 'yt_video') {
+    return { signal: 3, tone: '#ef4444', label: 'YouTube' };
+  }
+  return { signal: 2, tone: '#a1a1aa', label: 'Workspace' };
 }
 
 function renderVaultGallery() {
@@ -5931,7 +8575,7 @@ function renderVaultGallery() {
         if (emptyTitle) emptyTitle.innerText = 'Пустая категория';
         if (emptyDesc) emptyDesc.innerText = 'По этому фильтру пока ничего нет.';
       } else {
-        if (emptyTitle) emptyTitle.innerText = 'Пустая медиатека';
+        if (emptyTitle) emptyTitle.innerText = 'Медиатека пуста';
         if (emptyDesc) emptyDesc.innerText = 'В медиатеке пока нет проектов.';
       }
     }
@@ -6063,18 +8707,67 @@ function findActiveProjectFile(fileId) {
   return fromProj || vaultItems.find(it => it.id === fileId) || null;
 }
 
+function isVideoVaultFile(f) {
+  if (!f || typeof f !== 'object') return false;
+  const t = String(f.type || '').toLowerCase();
+  if (t === 'audio') return false;
+  if (t === 'video') return true;
+  const name = String(f.filename || f.file_path || '').toLowerCase();
+  return /\.(mp4|mov|mkv|webm|m4v|avi)$/i.test(name);
+}
+
+function isAiShortClipsProject(proj) {
+  if (!proj || proj.virtual) return false;
+  const isTrim = (
+    proj.action === 'type_yt_clip' ||
+    proj.action === 'manual_clip' ||
+    (proj.category || '').toLowerCase().includes('trim')
+  );
+  return !isTrim && isAiClipperProject(proj) && Array.isArray(proj.files) && proj.files.length > 0;
+}
+
+function isFullVideoStudioProject(proj) {
+  if (!proj || proj.virtual) return false;
+  const isTrim = (
+    proj.action === 'type_yt_clip' ||
+    proj.action === 'manual_clip' ||
+    (proj.category || '').toLowerCase().includes('trim')
+  );
+  if (isTrim || isAiClipperProject(proj)) return false;
+  return Array.isArray(proj.files) && proj.files.some(isVideoVaultFile);
+}
+
+function openAiClipperStudio(projectId, clipId = null) {
+  if (!projectId) return;
+  const base = `/studio/${encodeURIComponent(projectId)}`;
+  window.location.href = clipId ? `${base}?clip=${encodeURIComponent(clipId)}` : base;
+}
+
 function configureVaultCardMenu(context) {
+  const studioBtn = document.getElementById('vaultCardMenuStudioBtn');
   const selectBtn = document.getElementById('vaultCardMenuSelectBtn');
   const selectLabel = document.getElementById('vaultCardMenuSelectLabel');
   const renameBtn = document.getElementById('vaultCardMenuRenameBtn');
   const sepEl = document.getElementById('vaultCardMenuSep');
   const deleteBtn = document.getElementById('vaultCardMenuDeleteBtn');
 
+  if (studioBtn) studioBtn.classList.add('hidden');
   if (selectBtn) selectBtn.classList.remove('hidden');
   if (renameBtn) renameBtn.classList.remove('hidden');
   if (sepEl) sepEl.classList.remove('hidden');
   if (deleteBtn) deleteBtn.classList.remove('hidden');
-  if (selectLabel) selectLabel.textContent = context.type === 'workspace-header' ? 'Выбрать файлы' : 'Выбрать';
+  if (selectLabel) selectLabel.textContent = context.type === 'workspace-header' ? 'Выбрать файлы' : 'Select';
+
+  if (context.type === 'file' && studioBtn && currentActiveProjectId) {
+    const activeProj = vaultProjects.find(p => p.project_id === currentActiveProjectId);
+    const targetFile = findActiveProjectFile(context.id);
+    if (
+      isAiShortClipsProject(activeProj) ||
+      (isFullVideoStudioProject(activeProj) && isVideoVaultFile(targetFile))
+    ) {
+      studioBtn.classList.remove('hidden');
+    }
+  }
 
   if (context.type === 'workspace-header') {
     const proj = vaultProjects.find(p => p.project_id === context.id);
@@ -6180,7 +8873,9 @@ function handleVaultCardMenuAction(action) {
   if (ctx.type === 'file') {
     const file = findActiveProjectFile(ctx.id);
     if (!file) return;
-    if (action === 'select') {
+    if (action === 'open-studio') {
+      openAiClipperStudio(currentActiveProjectId, file.id);
+    } else if (action === 'select') {
       enterFileSelectionMode(file.id);
     } else if (action === 'rename') {
       promptRenameVaultItem(file.id);
@@ -6202,7 +8897,7 @@ function updateSelectionToolbar({ isOpen, selectedCount, allSelected, ariaLabel 
   const deleteBtn = document.getElementById('vaultSelectionDeleteBtn');
   if (deleteBtn) deleteBtn.disabled = selectedCount === 0;
   const selectAllBtn = document.getElementById('vaultSelectionSelectAllBtn');
-  if (selectAllBtn) selectAllBtn.textContent = allSelected ? 'Снять выделение' : 'Выбрать всё';
+  if (selectAllBtn) selectAllBtn.textContent = allSelected ? 'Снять выделение' : 'Выбрать все';
 }
 
 function handleSelectionSelectAll() {
@@ -6374,7 +9069,7 @@ function updateProjectDetailHeaderMeta(proj) {
   const emptyState = document.getElementById('projectFilesEmptyState');
   const btnDetailMenu = document.getElementById('btnProjectDetailMenu');
 
-  if (countEl) countEl.innerText = `Медиафайлов: ${files.length}`;
+  if (countEl) countEl.innerText = `${files.length} Media ${files.length === 1 ? 'File' : 'Files'}`;
   if (sizeEl) sizeEl.innerText = `Всего: ${formatBytes(totalSize)}`;
   if (emptyState) emptyState.classList.toggle('hidden', files.length > 0);
   if (btnDetailMenu) {
@@ -6400,7 +9095,7 @@ function confirmBulkDeleteVaultProjects() {
     if (heading) heading.innerText = `Удалить выбранные медиатеки (${ids.length})?`;
     if (desc) desc.innerText = `Все файлы в выбранных медиатеках (${ids.length}) будут удалены без возможности восстановления.`;
   }
-  if (btnText) btnText.innerText = 'Удалить';
+  if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
     confirmBtn.disabled = false;
     confirmBtn.onclick = executeBulkDeleteVaultProjects;
@@ -6439,7 +9134,7 @@ async function executeBulkDeleteVaultProjects() {
 
   if (confirmBtn) confirmBtn.disabled = false;
   if (btnSpinner) btnSpinner.classList.add('hidden');
-  if (btnText) btnText.innerText = 'Удалить';
+  if (btnText) btnText.innerText = 'Delete';
   closeDeleteModal();
 
   // Keep only the workspaces that failed selected, so the user can retry them.
@@ -6477,7 +9172,7 @@ function confirmBulkDeleteVaultItems() {
     if (heading) heading.innerText = `Удалить выбранные файлы (${ids.length})?`;
     if (desc) desc.innerText = `Выбранные файлы (${ids.length}) будут удалены из этой медиатеки без возможности восстановления.`;
   }
-  if (btnText) btnText.innerText = 'Удалить';
+  if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
     confirmBtn.disabled = false;
     confirmBtn.onclick = executeBulkDeleteVaultItems;
@@ -6542,7 +9237,7 @@ async function executeBulkDeleteVaultItems() {
 
   if (confirmBtn) confirmBtn.disabled = false;
   if (btnSpinner) btnSpinner.classList.add('hidden');
-  if (btnText) btnText.innerText = 'Удалить';
+  if (btnText) btnText.innerText = 'Delete';
   closeDeleteModal();
 
   // Keep only the files that failed selected so the user can retry or cancel.
@@ -6625,6 +9320,8 @@ async function openProjectPage(projectId) {
   currentActiveProjectId = projectId;
   document.body.classList.add('in-workspace');
   document.documentElement.removeAttribute('data-init-route');
+  closeLunaSidebar();
+  syncLunaSidebarNavState();
 
   // Use pushState instead of assigning location.hash so opening a card doesn't
   // fire hashchange and double-render the workspace mid-media-load.
@@ -6632,7 +9329,7 @@ async function openProjectPage(projectId) {
   if (window.location.hash !== targetHash) {
     history.pushState(null, '', targetHash);
   }
-  document.title = `${proj.workspace_name} (${projectId}) | Klypix`;
+  document.title = `${proj.workspace_name} (${projectId}) | Luna`;
 
   const listView = document.getElementById('vaultProjectsListView');
   const detailView = document.getElementById('vaultProjectDetailView');
@@ -6651,13 +9348,13 @@ async function openProjectPage(projectId) {
   const files = proj.files || [];
   const totalSize = files.reduce((acc, f) => acc + (f.file_size || 0), 0);
 
-  if (titleEl) titleEl.innerText = proj.workspace_name || 'Медиатека';
+  if (titleEl) titleEl.innerText = proj.workspace_name || 'Workspace';
   if (idEl) idEl.innerText = `ID: ${proj.project_id}`;
   if (srcEl) {
     srcEl.innerHTML = '';
     srcEl.classList.add('hidden');
   }
-  if (countEl) countEl.innerText = `Медиафайлов: ${files.length}`;
+  if (countEl) countEl.innerText = `${files.length} Media ${files.length === 1 ? 'File' : 'Files'}`;
   if (sizeEl) sizeEl.innerText = `Всего: ${formatBytes(totalSize)}`;
   if (dateEl) dateEl.innerText = formatSavedDate(proj.created_at);
   if (breadcrumbEl) breadcrumbEl.innerText = `${proj.project_id}`;
@@ -6688,8 +9385,20 @@ async function openProjectPage(projectId) {
     }
   });
 
-  if (clipperTitle) clipperTitle.innerText = proj.workspace_name || 'Медиатека';
+  if (clipperTitle) clipperTitle.innerText = proj.workspace_name || 'Workspace';
   if (clipperId) clipperId.innerText = `ID: ${proj.project_id}`;
+  const btnOpenStudio = document.getElementById('btnOpenAiClipperStudio');
+  if (btnOpenStudio) {
+    const canOpenStudio = isAiShortClipsProject(proj);
+    btnOpenStudio.classList.toggle('hidden', !canOpenStudio);
+    btnOpenStudio.href = canOpenStudio ? `/studio/${encodeURIComponent(proj.project_id)}` : '#';
+  }
+  const btnOpenFullStudio = document.getElementById('btnOpenFullVideoStudio');
+  if (btnOpenFullStudio) {
+    const canOpenFullStudio = isFullVideoStudioProject(proj);
+    btnOpenFullStudio.classList.toggle('hidden', !canOpenFullStudio);
+    btnOpenFullStudio.href = canOpenFullStudio ? `/studio/${encodeURIComponent(proj.project_id)}` : '#';
+  }
   if (btnClipperRename) {
     btnClipperRename.onclick = () => promptRenameWorkspace(proj.project_id, proj.workspace_name);
   }
@@ -6779,7 +9488,7 @@ function formatCompactRatio(width, height) {
   const rw = Math.round(w / g);
   const rh = Math.round(h / g);
   if (rw <= 21 && rh <= 21) return `${rw}:${rh}`;
-  // Fallback continued-fraction search so odd "Original" dimensions still show a compact ratio.
+  // Fallback continued-fraction search so odd "Исходное" dimensions still show a compact ratio.
   const target = w / h;
   let best = { num: rw, den: rh, err: Infinity };
   for (let den = 1; den <= 16; den++) {
@@ -6911,6 +9620,7 @@ function closeProjectPage(options = {}) {
   releaseMediaLocks(detailView || document);
   currentActiveProjectId = null;
   document.body.classList.remove('in-workspace');
+  syncLunaSidebarNavState();
   if (!options.preserveHash) {
     syncLocationHash(currentMainTab === 'vault' ? '#vault' : '', { replace: true });
   }
@@ -7071,7 +9781,7 @@ window.compactSutroPlayers = function () {
           cursor: pointer !important;
         }
         /* One time display only, and always the one that carries the duration.
-           The theme ships <media-time-display> and <media-time-display showduration>
+           The theme ships <media-time-display> и <media-time-display showduration>
            and hides one per breakpoint; picking the duration variant keeps
            "current / total" visible on every card size (and H:MM:SS for long videos). */
         media-time-display {
@@ -7568,21 +10278,39 @@ function isAiClipperProject(proj) {
   if (!proj) return false;
   const act = (proj.action || '').toLowerCase();
   const cat = (proj.category || '').toLowerCase();
-  const name = (proj.workspace_name || '').toLowerCase();
-  const isActClip = act.includes('ai_clip') || act.includes('clipper') || act.includes('yt_clip') || act.includes('trim');
+  // Explicit non-clipper project types must never be misclassified by file names like "Best Clips.mp4"
+  if (
+    act === 'type_yt_video' ||
+    act === 'type_yt_short' ||
+    act === 'type_yt_mp3' ||
+    act === 'type_ig_mp3' ||
+    act === 'type_tt_mp3' ||
+    act === 'type_tt_video' ||
+    act === 'type_ig_reels' ||
+    act === 'mp3' ||
+    act === 'audio_mp3'
+  ) {
+    return false;
+  }
+  const isActClip = act.includes('ai_clip') || act.includes('clipper') || act.includes('yt_clip') || act === 'manual_clip' || act.includes('trim');
   const isCatClip = cat.includes('01-ai-clips') || cat.includes('ai-clip') || cat.includes('trim');
-  const hasClipFiles = (proj.files || []).some(f =>
-    (f.category || '').toLowerCase().includes('01-ai-clips') ||
-    (f.action || '').toLowerCase().includes('ai_clip') ||
-    (f.action || '').toLowerCase().includes('yt_clip') ||
-    (f.filename || '').toLowerCase().includes('virality') ||
-    (f.filename || '').toLowerCase().includes('clip')
-  );
+  const hasClipFiles = (proj.files || []).some(f => {
+    const fCat = (f.category || '').toLowerCase();
+    const fAct = (f.action || '').toLowerCase();
+    const fName = (f.filename || '').toLowerCase();
+    return (
+      fCat.includes('01-ai-clips') ||
+      fAct.includes('ai_clip') ||
+      fAct.includes('yt_clip') ||
+      fAct === 'manual_clip' ||
+      fName.includes('virality')
+    );
+  });
   return isActClip || isCatClip || hasClipFiles;
 }
 
-const FLOW_SKY = "#d0d0d0";
-const FLOW_TEAL = "#d0d0d0";
+const FLOW_SKY = "#a1a1aa";
+const FLOW_TEAL = "#a1a1aa";
 const FLOW_AMBER = "#f59e0b";
 const FLOW_ROSE = "#f43f5e";
 const FLOW_EMERALD = "#ffffff";
@@ -7733,7 +10461,7 @@ function drawClipperConnectors() {
       d = `M ${p1.x} ${p1.y} C ${p1.x + k} ${p1.y}, ${p2.x - k} ${p2.y}, ${p2.x} ${p2.y}`;
     } else {
       // Opposite direction (user dragged target to the left / backward):
-      // Smoothly loops out of A's right port and enters B's left port from behind, exactly like n8n
+      // Smoothly loops out of A's right port и enters B's left port from behind, exactly like n8n
       const loopDist = Math.max(Math.abs(dx) * 0.45, 60);
       d = `M ${p1.x} ${p1.y} C ${p1.x + loopDist} ${p1.y}, ${p2.x - loopDist} ${p2.y}, ${p2.x} ${p2.y}`;
     }
@@ -7926,6 +10654,12 @@ function renderClipperWorkflow(proj) {
   triggerNode.className = 'clipper-flow-node flex flex-col items-start w-[224px] shrink-0 cursor-grab active:cursor-grabbing select-none';
   triggerNode.setAttribute('data-node-id', 'node-trigger');
 
+  const platKey = String(proj.platform || 'youtube').toLowerCase();
+  const sourceLinkLabel = platKey === 'instagram'
+    ? 'Ссылка Instagram'
+    : (platKey === 'tiktok' ? 'Ссылка TikTok' : 'Ссылка YouTube');
+  const clipCountLabel = `${files.length} ${files.length === 1 ? 'Clip' : 'Clips'}`;
+
   triggerNode.innerHTML = `
     <div class="w-full h-[238px] rounded-[14px] bg-[#171717] border border-white/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between">
       <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.06] bg-white/[0.02] shrink-0">
@@ -7942,12 +10676,12 @@ function renderClipperWorkflow(proj) {
           <span class="block text-[11px] font-medium text-white leading-tight truncate mt-0.5">${sourceChannel}</span>
         </div>
         <div class="px-3.5 py-2 flex flex-col justify-center flex-1">
-          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Ссылка YouTube</span>
+          <span class="block text-[9px] text-zinc-500 font-mono leading-tight">${sourceLinkLabel}</span>
           ${sourceLinkHtml}
         </div>
         <div class="px-3.5 py-2.5 flex flex-col justify-center flex-1">
           <span class="block text-[9px] text-zinc-500 font-mono leading-tight">Всего клипов</span>
-          <span class="block text-[11px] font-medium text-white leading-tight mt-0.5">Клипов: ${files.length}</span>
+          <span class="block text-[11px] font-medium text-white leading-tight mt-0.5">${clipCountLabel}</span>
         </div>
       </div>
     </div>
@@ -7972,16 +10706,21 @@ function renderClipperWorkflow(proj) {
   detectedRatio = String(detectedRatio).trim();
 
   const isTrimProject = (proj.action === 'type_yt_clip' || proj.action === 'manual_clip' || (proj.category || '').includes('trim'));
-  const transcribeProvider = proj.transcribe_provider || 'Groq Cloud Whisper';
+  const transcribeProvider = proj.transcribe_provider || 'Субтитры YouTube';
+  const rawScoring = String(proj.scoring_mode || '').toLowerCase();
+  const scoringLabel = rawScoring === 'local'
+    ? 'Локально офлайн'
+    : (rawScoring === 'gemini' ? 'Gemini AI' : (rawScoring === 'openai' ? 'OpenAI-compatible' : 'AI Ranking'));
+  const downloadLabel = proj.download_mode === 'fast_partial' ? 'Fast Partial (yt-dlp)' : 'yt-dlp';
   const microSteps = isTrimProject ? [
-    { label: 'Скачивание', sub: 'yt-dlp' },
-    { label: 'Движок', sub: 'Нарезка видео' },
+    { label: 'Скачать', sub: 'yt-dlp' },
+    { label: 'Engine', sub: 'Нарезка видео' },
     { label: 'Соотношение сторон', sub: detectedRatio || 'Исходное' },
-    { label: 'Фрагменты', sub: `Клипов: ${files.length}` }
+    { label: 'Segments', sub: clipCountLabel }
   ] : [
-    { label: 'Скачивание', sub: 'yt-dlp' },
-    { label: 'Транскрибация', sub: transcribeProvider },
-    { label: 'Оценка вирусности', sub: 'ИИ-ранжирование' },
+    { label: 'Скачать', sub: downloadLabel },
+    { label: 'Transcribe', sub: transcribeProvider },
+    { label: 'Ranking', sub: scoringLabel },
     { label: 'Соотношение сторон', sub: detectedRatio }
   ];
 
@@ -8006,7 +10745,7 @@ function renderClipperWorkflow(proj) {
   pipelineNode.innerHTML = `
     <div class="w-full h-[238px] rounded-[14px] bg-[#171717] border border-white/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between">
       <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.06] bg-white/[0.02] shrink-0">
-        <span class="text-[10px] font-semibold text-zinc-300 font-mono">${isTrimProject ? "Конвейер нарезки" : "ИИ-конвейер"}</span>
+        <span class="text-[10px] font-semibold text-zinc-300 font-mono">${isTrimProject ? "Конвейер нарезки" : "AI Pipeline"}</span>
         <span class="text-[9.5px] font-mono text-zinc-400 font-medium">Задача</span>
       </div>
       <div class="divide-y divide-white/[0.04] flex-1 flex flex-col justify-between">
@@ -8027,7 +10766,7 @@ function renderClipperWorkflow(proj) {
     emptyNode.className = 'clipper-flow-node flex flex-col items-start w-[245px] shrink-0';
     emptyNode.innerHTML = `
       <div class="w-full rounded-[14px] bg-[#171717] border border-white/[0.08] p-4 text-center text-[11px] text-zinc-400">
-        Пока ни один клип не готов.
+        No clips have finished rendering yet.
       </div>
     `;
     clipsCol.appendChild(emptyNode);
@@ -8038,14 +10777,17 @@ function renderClipperWorkflow(proj) {
       clipNode.className = 'clipper-flow-node clipper-branch-clip relative flex flex-col items-start w-[245px] shrink-0 cursor-grab active:cursor-grabbing select-none';
       clipNode.setAttribute('data-node-id', `clip-node-${idx}`);
 
-      const score = file.score || 90;
+      const isZeroApiCard = !isTrimProject && isZeroApiClipItem(file, rawScoring);
+      const hasNumericScore = !isZeroApiCard && file.score !== null && file.score !== undefined && file.score !== '';
+      const score = hasNumericScore ? file.score : null;
       const rawMediaUrl = file.url || (file.relative_path ? `/media-vault/${file.relative_path.replace(/\\/g, '/')}` : '#');
       const mediaUrl = encodeMediaUrl(rawMediaUrl);
       const downloadUrl = file.download_url ? encodeMediaUrl(file.download_url) : mediaUrl;
-      const clipTitle = file.title || `Клип #${idx + 1}`;
+      const clipTitle = file.title || `Clip #${idx + 1}`;
       const escapedTitle = escapeHtml(clipTitle);
+      const zeroRange = isZeroApiCard ? formatClipRangeLabel(file.start_time, file.end_time) : { range: '', durSec: 0 };
 
-      const hasCaption = !isTrimProject && Boolean(file.caption && file.caption.trim());
+      const hasCaption = !isTrimProject && !isZeroApiCard && Boolean(file.caption && file.caption.trim());
       const captionSnippet = hasCaption ? escapeHtml(file.caption.trim()) : '';
 
       const captionTrigger = hasCaption ? `
@@ -8063,16 +10805,21 @@ function renderClipperWorkflow(proj) {
         </div>
       ` : '';
 
+      const cardRatioRaw = String(file.aspect_ratio || detectedRatio || '9:16').trim();
+      const cardAspectCss = cardRatioRaw === '16:9' || cardRatioRaw === 'original'
+        ? '16/9'
+        : (cardRatioRaw === '1:1' ? '1/1' : (cardRatioRaw === '3:4' ? '3/4' : '9/16'));
+
       clipNode.innerHTML = `
         ${captionPopover}
-        <div id="vault-card-${file.id}" data-file-id="${file.id}" class="vault-file-card w-full rounded-[14px] bg-[#171717] border border-white/[0.08] shadow-[0_8px_24px_rgba(0,0,0,0.6)] overflow-hidden flex flex-col relative">
+        <div id="vault-card-${file.id}" data-file-id="${file.id}" data-zero-api="${isZeroApiCard ? 'true' : 'false'}" class="vault-file-card w-full rounded-[14px] bg-[#171717] border border-white/[0.08] shadow-[0_8px_24px_rgba(0,0,0,0.6)] overflow-hidden flex flex-col relative">
           <span class="vault-card-check" aria-hidden="true">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 8.5L6.75 11L12 5.5"></path>
             </svg>
           </span>
           <!-- Video Preview Area (Starts directly at top of card, no header bar above) -->
-          <div class="video-preview-wrapper relative bg-black w-full overflow-hidden border-b border-white/[0.06]" style="aspect-ratio: 9/16; max-height: 230px;" data-file-id="${file.id}">
+          <div class="video-preview-wrapper relative bg-black w-full overflow-hidden border-b border-white/[0.06]" style="aspect-ratio: ${cardAspectCss}; max-height: 230px;" data-file-id="${file.id}">
             <media-theme-sutro style="width:100%; height:100%;" data-player-size="mini" disabled>
               <video
                 slot="media"
@@ -8086,22 +10833,26 @@ function renderClipperWorkflow(proj) {
             </media-theme-sutro>
           </div>
 
-          <div class="px-3 pt-2.5 pb-1">
-            <h4 id="clip-title-${file.id}" class="text-[11px] font-semibold text-white line-clamp-1 leading-snug">${escapedTitle}</h4>
-          </div>
-
-          ${captionTrigger}
+          ${isZeroApiCard ? '' : `
+            <div class="px-3 pt-2.5 pb-1">
+              <h4 id="clip-title-${file.id}" class="text-[11px] font-semibold text-white line-clamp-1 leading-snug">${escapedTitle}</h4>
+            </div>
+            ${captionTrigger}
+          `}
 
           <!-- Bottom Bar: Info on Left, Compact Action Icons on Right -->
           <div class="flex items-center justify-between gap-3 px-3 pb-3 pt-2 border-t border-white/[0.04]">
             <div class="min-w-0 flex-1 flex flex-col justify-center">
               ${isTrimProject ? `
-                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Clip #${idx + 1}</span>
+                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Клип #${idx + 1}</span>
                 <span class="text-[10px] font-mono text-zinc-400 leading-tight mt-0.5">${escapeHtml(file.start_time || '00:00')} - ${escapeHtml(file.end_time || '00:30')}</span>
+              ` : (isZeroApiCard ? `
+                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Клип #${idx + 1}</span>
+                <span class="text-[10px] font-sans tabular-nums text-zinc-400 leading-tight mt-0.5 truncate">${zeroRange.range ? `${escapeHtml(zeroRange.range)} · ${zeroRange.durSec}s` : 'Локальный момент'}</span>
               ` : `
-                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">Score ${score}%</span>
-                <span class="text-[10px] font-mono text-zinc-400 leading-tight mt-0.5">Clip #${idx + 1}</span>
-              `}
+                <span class="text-[11px] font-semibold text-white tracking-tight leading-tight">${score !== null ? `Score ${score}%` : `Клип #${idx + 1}`}</span>
+                <span class="text-[10px] font-mono text-zinc-400 leading-tight mt-0.5">Клип #${idx + 1}</span>
+              `)}
             </div>
             <div class="vault-file-actions flex items-center gap-1.5 shrink-0" data-no-drag="true">
               <button type="button" class="t-card-btn-more" data-file-menu-id="${file.id}" data-no-drag="true" onclick="toggleFileCardMenu('${file.id}', this, event)" aria-label="Действия" aria-haspopup="menu" aria-expanded="false">
@@ -8346,6 +11097,8 @@ window.updateVaultFilterCounters = function () {
   });
 };
 
+let vaultMediaPillRaf = null;
+
 window.setVaultMediaFilter = function (filterType, immediate = false) {
   window.currentVaultMediaFilter = filterType;
   const filterGroup = document.getElementById('vaultMediaFilterGroup');
@@ -8362,6 +11115,10 @@ window.setVaultMediaFilter = function (filterType, immediate = false) {
     });
 
     if (activeTab && pill) {
+      if (vaultMediaPillRaf) {
+        cancelAnimationFrame(vaultMediaPillRaf);
+        vaultMediaPillRaf = null;
+      }
       if (immediate) {
         pill.style.transition = 'none';
         pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
@@ -8371,6 +11128,19 @@ window.setVaultMediaFilter = function (filterType, immediate = false) {
       } else {
         pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
         pill.style.width = `${activeTab.offsetWidth}px`;
+        // Track width smoothly while the active .t-tab-count badge animates open
+        const trackStart = performance.now();
+        const trackPill = (now) => {
+          if (!activeTab) return;
+          pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+          pill.style.width = `${activeTab.offsetWidth}px`;
+          if (now - trackStart < 300) {
+            vaultMediaPillRaf = requestAnimationFrame(trackPill);
+          } else {
+            vaultMediaPillRaf = null;
+          }
+        };
+        vaultMediaPillRaf = requestAnimationFrame(trackPill);
       }
     }
   }
@@ -8390,7 +11160,7 @@ window.setVaultMediaFilter = function (filterType, immediate = false) {
   });
   const visibleCountEl = document.getElementById('vaultVisibleFileCount');
   if (visibleCountEl) {
-    visibleCountEl.innerText = `Показано файлов: ${visible}`;
+    visibleCountEl.innerText = `${visible} ${visible === 1 ? 'file' : 'files'} shown`;
   }
 };
 
@@ -8453,7 +11223,7 @@ function renderProjectFiles(proj) {
       mediaPreviewHtml = renderAudioShowcaseHtml(file.id, mediaUrl, file.thumbnail || '', false);
     } else {
       mediaPreviewHtml = `
-        <div class="video-preview-wrapper relative bg-[#09090b] w-full overflow-hidden border-b border-white/[0.06] flex items-center justify-center ${ratioAspectClass(mediaMeta)} ${mediaMeta.kind === 'landscape' ? 'max-h-[520px]' : 'max-h-[500px]'}" style="aspect-ratio: ${ratioAspectStyle(mediaMeta)}" data-file-id="${file.id}">
+        <div class="video-preview-wrapper relative bg-[#0a0a0a] w-full overflow-hidden border-b border-white/[0.06] flex items-center justify-center ${ratioAspectClass(mediaMeta)} ${mediaMeta.kind === 'landscape' ? 'max-h-[520px]' : 'max-h-[500px]'}" style="aspect-ratio: ${ratioAspectStyle(mediaMeta)}" data-file-id="${file.id}">
           <div class="ambient-glow absolute inset-0 opacity-15 pointer-events-none filter blur-2xl scale-125 bg-gradient-to-t from-white/10 via-white/5 to-transparent"></div>
 
           ${renderRatioBadgeHtml(mediaMeta.label)}
@@ -8488,7 +11258,7 @@ function renderProjectFiles(proj) {
           </h4>
           <div class="flex items-center gap-2 text-[11px] text-zinc-400 font-mono">
             <span>${fSize}</span>
-            ${file.quality ? `<span>• ${file.quality}p</span>` : ''}
+            ${file.quality ? `<span>• ${escapeHtml(String(file.quality).replace(/p$/i, ''))}p</span>` : ''}
             ${durStr ? `<span>• ${durStr}</span>` : ''}
           </div>
         </div>
@@ -8687,7 +11457,7 @@ async function submitRenameWorkspace() {
         showNoticeModal('Не удалось переименовать клип', errDetail);
       }
     } catch (e) {
-      showNoticeModal('Ошибка соединения', 'Не удалось подключиться к серверу при переименовании клипа.');
+      showNoticeModal('Ошибка соединения', 'Не удалось связаться с сервером при переименовании клипа.');
     }
     return;
   }
@@ -8729,7 +11499,7 @@ async function submitRenameWorkspace() {
       }
     } catch (e) {
       if (activeProj) renderProjectFiles(activeProj);
-      showNoticeModal('Ошибка соединения', 'Не удалось подключиться к серверу при переименовании файла.');
+      showNoticeModal('Ошибка соединения', 'Не удалось связаться с сервером при переименовании файла.');
     }
     return;
   }
@@ -8753,7 +11523,7 @@ async function submitRenameWorkspace() {
         if (clipperTitleEl) clipperTitleEl.innerText = newName;
         const breadcrumbEl = document.getElementById('detailViewBreadcrumb');
         if (breadcrumbEl) breadcrumbEl.innerText = `${idValue}`;
-        document.title = `${newName} (${idValue}) | Klypix`;
+        document.title = `${newName} (${idValue}) | Luna`;
       }
       await loadVaultItems();
     } else {
@@ -8765,7 +11535,7 @@ async function submitRenameWorkspace() {
       showNoticeModal('Не удалось переименовать', errDetail);
     }
   } catch (e) {
-    showNoticeModal('Ошибка соединения', 'Не удалось подключиться к серверу при обновлении медиатеки.');
+    showNoticeModal('Ошибка соединения', 'Не удалось связаться с сервером при обновлении медиатеки.');
   }
 }
 
@@ -8807,7 +11577,7 @@ function confirmDeleteVaultProject(projectId, wsName, event) {
 
   if (heading) heading.innerText = 'Удалить медиатеку?';
   if (desc) desc.innerText = `Удалить медиатеку "${wsName || 'Медиатека'}"? Все файлы в ней будут удалены без возможности восстановления.`;
-  if (btnText) btnText.innerText = 'Удалить';
+  if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
     confirmBtn.disabled = false;
     confirmBtn.onclick = executeDeleteVaultProject;
@@ -8851,14 +11621,14 @@ async function executeDeleteVaultProject() {
       deletingProjectId = null;
       await loadVaultItems();
     } else {
-      showNoticeModal('Не удалось удалить медиатеку', 'Не удалось удалить эту медиатеку. Попробуйте снова.');
+      showNoticeModal('Не удалось удалить медиатеку', 'Не удалось удалить эту медиатеку. Попробуйте ещё раз.');
     }
   } catch (e) {
     showNoticeModal('Ошибка сервера', 'При удалении медиатеки произошла ошибка.');
   } finally {
     if (confirmBtn) confirmBtn.disabled = false;
     if (btnSpinner) btnSpinner.classList.add('hidden');
-    if (btnText) btnText.innerText = 'Удалить';
+    if (btnText) btnText.innerText = 'Delete';
   }
 }
 
@@ -8870,10 +11640,8 @@ function getPlatformBadgeHtml(plat) {
     return `<span class="px-2 py-0.5 rounded-md bg-pink-500/20 backdrop-blur-md border border-pink-500/30 text-pink-300 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><img src="/assets/instagram-logo.svg?v=3" class="w-3 h-3 object-contain" /> Reels</span>`;
   } else if (p === 'tiktok') {
     return `<span class="px-2 py-0.5 rounded-md bg-zinc-800/80 backdrop-blur-md border border-white/10 text-zinc-200 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><img src="/assets/tiktok-logo.svg?v=3" class="w-3 h-3 object-contain" /> TikTok</span>`;
-  } else if (p === 'twitch') {
-    return `<span class="px-2 py-0.5 rounded-md bg-purple-500/20 backdrop-blur-md border border-purple-500/30 text-purple-300 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><img src="/assets/twitch-logo.svg?v=3" class="w-3 h-3 object-contain" /> Twitch</span>`;
   }
-  return `<span class="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-md border border-white/20 text-zinc-300 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><i data-lucide="film" class="w-3 h-3"></i> Медиа</span>`;
+  return `<span class="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-md border border-white/20 text-zinc-300 text-[10px] font-semibold flex items-center gap-1 shadow-sm"><i data-lucide="film" class="w-3 h-3"></i> Media</span>`;
 }
 
 function formatBytes(bytes) {
@@ -8887,16 +11655,31 @@ function formatSavedDate(ts) {
   if (!ts) return '';
   try {
     const d = new Date(ts * 1000);
-    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch (e) {
     return '';
   }
 }
 
 function formatClipDuration(item) {
-  if (item.start_time !== undefined && item.end_time !== undefined && item.end_time > item.start_time) {
-    const dur = Math.round(item.end_time - item.start_time);
-    return `${dur} с`;
+  const parseTs = (val) => {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    const str = String(val ?? '').trim();
+    if (!str) return NaN;
+    if (/^\d+(?:\.\d+)?$/.test(str)) return Number(str);
+    if (str.includes(':')) return timeToSeconds(str);
+    return NaN;
+  };
+  const s = parseTs(item?.start_time);
+  const e = parseTs(item?.end_time);
+  if (Number.isFinite(s) && Number.isFinite(e) && e > s) {
+    const dur = Math.round(e - s);
+    return dur >= 60 ? `${Math.floor(dur / 60)}m ${dur % 60}s` : `${dur}s`;
+  }
+  const d = Number(item?.duration);
+  if (Number.isFinite(d) && d > 0) {
+    const dur = Math.round(d);
+    return dur >= 60 ? `${Math.floor(dur / 60)}m ${dur % 60}s` : `${dur}s`;
   }
   return '';
 }
@@ -8915,7 +11698,7 @@ async function openVaultFolder() {
   try {
     const res = await fetch('/api/vault/open-folder', { method: 'POST' });
     if (!res.ok) {
-      showNoticeModal('Не удалось открыть папку', 'Папка не найдена или не удалось открыть проводник.');
+      showNoticeModal('Не удалось открыть папку', 'Папка не найдена или проводник не открылся.');
     }
   } catch (err) {
     console.error('Error opening vault folder:', err);
@@ -8950,7 +11733,7 @@ function confirmDeleteVaultItem(id, title, filePath) {
 
   if (heading) heading.innerText = 'Удалить файл?';
   if (desc) desc.innerText = `Удалить "${title || 'этот файл'}"? Действие нельзя отменить.`;
-  if (btnText) btnText.innerText = 'Удалить';
+  if (btnText) btnText.innerText = 'Delete';
   if (confirmBtn) {
     confirmBtn.disabled = false;
     confirmBtn.onclick = executeDeleteVaultItem;
@@ -9025,7 +11808,7 @@ async function executeDeleteVaultItem() {
   } finally {
     if (confirmBtn) confirmBtn.disabled = false;
     if (btnSpinner) btnSpinner.classList.add('hidden');
-    if (btnText) btnText.innerText = 'Удалить';
+    if (btnText) btnText.innerText = 'Delete';
   }
 }
 
@@ -9035,6 +11818,101 @@ updateVaultBadge();
 let __pendingUpdateInfo = null;
 let __lunaUpdateToastId = null;
 let __lunaUpdateInFlight = false;
+let __updateModalDetailsOpen = false;
+
+function _appendSafeInlineMarkdown(parent, text) {
+  const raw = String(text || '');
+  const tokenRe = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+  let lastIdx = 0;
+  let match;
+  while ((match = tokenRe.exec(raw)) !== null) {
+    if (match.index > lastIdx) {
+      parent.appendChild(document.createTextNode(raw.slice(lastIdx, match.index)));
+    }
+    const token = match[0];
+    if (token.startsWith('`') && token.endsWith('`')) {
+      const codeEl = document.createElement('code');
+      codeEl.className = 'update-notes-code';
+      codeEl.textContent = token.slice(1, -1);
+      parent.appendChild(codeEl);
+    } else if (token.startsWith('**') && token.endsWith('**')) {
+      const strongEl = document.createElement('strong');
+      strongEl.className = 'text-zinc-100 font-semibold';
+      strongEl.textContent = token.slice(2, -2);
+      parent.appendChild(strongEl);
+    }
+    lastIdx = tokenRe.lastIndex;
+  }
+  if (lastIdx < raw.length) {
+    parent.appendChild(document.createTextNode(raw.slice(lastIdx)));
+  }
+}
+
+function renderReleaseNotesSafe(container, markdownText) {
+  if (!container) return;
+  container.replaceChildren();
+  const lines = String(markdownText || '').replace(/\r\n/g, '\n').split('\n');
+  let activeList = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      activeList = null;
+      continue;
+    }
+
+    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      activeList = null;
+      const h = document.createElement('h4');
+      h.className = 'update-notes-heading';
+      h.textContent = headingMatch[1].trim();
+      container.appendChild(h);
+      continue;
+    }
+
+    const bulletMatch = line.match(/^[-*]\s+(.+)$/);
+    if (bulletMatch) {
+      if (!activeList) {
+        activeList = document.createElement('ul');
+        activeList.className = 'update-notes-list';
+        container.appendChild(activeList);
+      }
+      const li = document.createElement('li');
+      _appendSafeInlineMarkdown(li, bulletMatch[1].trim());
+      activeList.appendChild(li);
+      continue;
+    }
+
+    activeList = null;
+    const p = document.createElement('p');
+    p.className = 'update-notes-paragraph';
+    _appendSafeInlineMarkdown(p, line);
+    container.appendChild(p);
+  }
+}
+
+function setUpdateModalDetailsExpanded(expanded) {
+  const box = document.getElementById('updateModalBox');
+  const panel = document.getElementById('updateModalDetailsPanel');
+  const toggleBtn = document.getElementById('updateModalToggleDetailsBtn');
+  const toggleText = document.getElementById('updateModalToggleDetailsText');
+  const toggleIcon = document.getElementById('updateModalToggleDetailsIcon');
+
+  __updateModalDetailsOpen = Boolean(expanded);
+  if (panel) panel.classList.toggle('hidden', !__updateModalDetailsOpen);
+  if (box) {
+    box.classList.toggle('max-w-lg', __updateModalDetailsOpen);
+    box.classList.toggle('max-w-sm', !__updateModalDetailsOpen);
+  }
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', __updateModalDetailsOpen ? 'true' : 'false');
+  if (toggleText) toggleText.textContent = __updateModalDetailsOpen ? 'Скрыть подробности' : 'Подробнее';
+  if (toggleIcon) toggleIcon.style.transform = __updateModalDetailsOpen ? 'rotate(180deg)' : '';
+}
+
+function toggleUpdateModalDetails() {
+  setUpdateModalDetailsExpanded(!__updateModalDetailsOpen);
+}
 
 function openUpdateModal(data) {
   const modal = document.getElementById('updateModal');
@@ -9042,26 +11920,62 @@ function openUpdateModal(data) {
   const heading = document.getElementById('updateModalHeading');
   const desc = document.getElementById('updateModalDesc');
   const meta = document.getElementById('updateModalMeta');
+  const verLabel = document.getElementById('updateModalVersionLabel');
   const shaEl = document.getElementById('updateModalSha');
   const msgEl = document.getElementById('updateModalCommitMsg');
+  const toggleRow = document.getElementById('updateModalDetailsToggleRow');
+  const notesBody = document.getElementById('updateModalNotesBody');
+  const releaseLinkWrap = document.getElementById('updateModalReleaseLinkWrap');
+  const releaseLink = document.getElementById('updateModalReleaseLink');
   const laterBtn = document.getElementById('updateModalLaterBtn');
   const actionBtn = document.getElementById('updateModalActionBtn');
   const okBtn = document.getElementById('updateModalOkBtn');
   if (!modal || !box) return;
 
   __pendingUpdateInfo = data || null;
+  setUpdateModalDetailsExpanded(false);
   const available = Boolean(data && data.update_available);
+  const latestVer = (data && data.latest_version) || '';
+  const currentVer = (data && data.current_version) || '';
+  const releaseNotes = String((data && data.release_notes) || '').trim();
+  const releaseUrl = String((data && data.release_url) || '').trim();
 
   if (available) {
-    if (heading) heading.textContent = 'Доступно обновление';
+    if (heading) heading.textContent = latestVer ? `Update ${latestVer} Available` : 'Доступно обновление';
     if (desc) {
       desc.textContent = data.reason === 'untracked_install'
         ? 'Доступно обновление Klypix. Обновление также синхронизирует локальный учёт версии.'
         : 'Готова к установке новая версия Klypix. Настройки и сохранённые медиафайлы не пострадают.';
     }
     if (meta) meta.classList.remove('hidden');
-    if (shaEl) shaEl.textContent = data.latest_short_sha || '-';
-    if (msgEl) msgEl.textContent = data.latest_message || 'Последний релиз в main';
+    if (verLabel) verLabel.textContent = latestVer ? 'Версия обновления' : 'Последняя сборка';
+    if (shaEl) {
+      shaEl.textContent = latestVer
+        ? (currentVer && currentVer !== latestVer ? `${currentVer} -> ${latestVer}` : latestVer)
+        : (data.latest_short_sha || '-');
+    }
+    if (msgEl) {
+      msgEl.textContent = data.release_title || data.latest_message || 'Последний релиз';
+    }
+
+    if (releaseNotes) {
+      renderReleaseNotesSafe(notesBody, releaseNotes);
+      if (toggleRow) toggleRow.classList.remove('hidden');
+    } else {
+      if (notesBody) notesBody.replaceChildren();
+      if (toggleRow) toggleRow.classList.add('hidden');
+    }
+
+    if (releaseLinkWrap && releaseLink) {
+      if (/^https:\/\/github\.com\//i.test(releaseUrl)) {
+        releaseLink.href = releaseUrl;
+        releaseLinkWrap.classList.remove('hidden');
+      } else {
+        releaseLink.href = '#';
+        releaseLinkWrap.classList.add('hidden');
+      }
+    }
+
     if (laterBtn) laterBtn.classList.remove('hidden');
     if (actionBtn) {
       actionBtn.classList.remove('hidden');
@@ -9070,12 +11984,15 @@ function openUpdateModal(data) {
     }
     if (okBtn) okBtn.classList.add('hidden');
   } else {
-    if (heading) heading.textContent = 'Обновлений нет';
+    if (heading) heading.textContent = "У вас последняя версия";
     if (desc) {
-      const shaTag = data && data.current_short_sha ? ` (${data.current_short_sha})` : '';
-      desc.textContent = `Klypix${shaTag}: уже установлена последняя версия.`;
+      const verTag = currentVer || (data && data.current_short_sha ? data.current_short_sha : '');
+      desc.textContent = verTag
+        ? `Luna ${verTag} is already running the latest version.`
+        : 'Klypix уже работает на последней версии.';
     }
     if (meta) meta.classList.add('hidden');
+    if (toggleRow) toggleRow.classList.add('hidden');
     if (laterBtn) laterBtn.classList.add('hidden');
     if (actionBtn) actionBtn.classList.add('hidden');
     if (okBtn) okBtn.classList.remove('hidden');
@@ -9100,7 +12017,68 @@ function closeUpdateModal() {
   }
   setTimeout(() => {
     if (modal) modal.classList.add('hidden');
+    setUpdateModalDetailsExpanded(false);
   }, 150);
+}
+
+function showUpdateAvailableToast(data) {
+  if (!data || !data.update_available) return;
+  const ver = String(data.latest_version || data.latest_short_sha || '').trim();
+  if (!ver) return;
+
+  try {
+    if (localStorage.getItem('luna_dismissed_update_version') === ver) return;
+    if (sessionStorage.getItem('luna_update_toast_shown_version') === ver) return;
+    sessionStorage.setItem('luna_update_toast_shown_version', ver);
+  } catch (e) {}
+
+  const titleText = `Доступно обновление ${ver}`;
+  const rawRelTitle = String(data.release_title || '').trim();
+  const descText = rawRelTitle && rawRelTitle !== ver ? rawRelTitle : 'Готов новый релиз Klypix.';
+
+  lunaToast.add({
+    type: 'info',
+    title: titleText,
+    description: descText,
+    timeout: 5000,
+    closable: false,
+    actions: [
+      {
+        id: 'btnToastUpdateDismiss',
+        label: 'Dismiss',
+        onClick: (id) => {
+          try {
+            localStorage.setItem('luna_dismissed_update_version', ver);
+          } catch (e) {}
+          lunaToast.close(id);
+        },
+      },
+      {
+        id: 'btnToastUpdateNow',
+        label: 'Обновить сейчас',
+        variant: 'primary',
+        onClick: (id) => {
+          lunaToast.close(id);
+          openUpdateModal(data);
+        },
+      },
+    ],
+  });
+}
+
+async function checkForLunaUpdatesAuto() {
+  if (__lunaUpdateInFlight) return;
+  try {
+    const res = await fetch('/api/system/check-update?cached=true');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data) syncSettingsVersionFromData(data);
+    if (data && data.update_available) {
+      showUpdateAvailableToast(data);
+    }
+  } catch (e) {
+    // Silent background check: ignore network/offline errors.
+  }
 }
 
 async function checkForLunaUpdates(btn) {
@@ -9120,9 +12098,10 @@ async function checkForLunaUpdates(btn) {
     if (!res.ok) {
       throw new Error(data.detail || 'Не удалось проверить обновления');
     }
+    syncSettingsVersionFromData(data);
     openUpdateModal(data);
   } catch (err) {
-    showNoticeModal('Проверка обновлений не удалась', err.message || 'Не удалось связаться с GitHub для проверки обновлений.');
+    showNoticeModal('Не удалось проверить обновления', err.message || 'GitHub недоступен для проверки обновлений.');
   } finally {
     if (trigger) trigger.disabled = false;
     const currentIcon = document.getElementById('checkUpdatesIcon');
@@ -9174,13 +12153,14 @@ async function waitForServerRestartAndReload() {
 async function startLunaUpdate() {
   if (__lunaUpdateInFlight) return;
   const targetSha = __pendingUpdateInfo ? __pendingUpdateInfo.latest_sha : null;
+  const targetTag = __pendingUpdateInfo ? __pendingUpdateInfo.target_tag : null;
   closeUpdateModal();
   __lunaUpdateInFlight = true;
 
   __lunaUpdateToastId = lunaToast.add({
     type: 'info',
     title: 'Обновляем Klypix',
-    description: 'Скачиваем обновление...',
+    description: targetTag ? `Скачивание Klypix ${targetTag}...` : 'Скачиваем обновление...',
     timeout: 0,
     closable: false,
     indeterminate: true,
@@ -9190,12 +12170,16 @@ async function startLunaUpdate() {
     const res = await fetch('/api/system/apply-update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ target_sha: targetSha, auto_restart: true }),
+      body: JSON.stringify({ target_sha: targetSha, target_tag: targetTag, auto_restart: true }),
     });
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.detail || 'Не удалось запустить обновление');
     }
+
+    let lastProgressAt = Date.now();
+    let lastSignature = '';
+    const MAX_STALL_MS = 180000;
 
     while (true) {
       await new Promise((resolve) => setTimeout(resolve, 800));
@@ -9218,6 +12202,13 @@ async function startLunaUpdate() {
       }
 
       if (st.status === 'updating') {
+        const sig = `${st.stage || ''}|${st.message || ''}|${st.updated_at || ''}`;
+        if (sig !== lastSignature) {
+          lastSignature = sig;
+          lastProgressAt = Date.now();
+        } else if (Date.now() - lastProgressAt > MAX_STALL_MS) {
+          throw new Error('Обновление зависло без прогресса. Повторите или проверьте сеть.');
+        }
         if (__lunaUpdateToastId && st.message) {
           lunaToast.update(__lunaUpdateToastId, {
             title: 'Обновляем Klypix',
@@ -9282,13 +12273,17 @@ function applyRouteFromHash(rawHash = window.location.hash, options = {}) {
 
   if (
     !isInitial &&
-    currentMainTab === 'settings' &&
+    (settingsModalOpen || currentMainTab === 'settings') &&
     hash !== '#settings' &&
     typeof guardUnsavedSettingsLeave === 'function' &&
     guardUnsavedSettingsLeave()
   ) {
     syncLocationHash('#settings', { replace: true });
     return;
+  }
+
+  if (hash !== '#settings' && settingsModalOpen) {
+    closeSettingsModal({ force: true, updateUrl: false });
   }
 
   if (hash.startsWith('#vault-project/')) {
@@ -9299,6 +12294,9 @@ function applyRouteFromHash(rawHash = window.location.hash, options = {}) {
       openProjectPage(pId);
     } else if (isInitial) {
       document.documentElement.removeAttribute('data-init-route');
+      document.documentElement.removeAttribute('data-init-settings');
+      document.documentElement.removeAttribute('data-init-clipper');
+      document.documentElement.removeAttribute('data-init-clipper-ready');
     }
     return;
   }
@@ -9312,7 +12310,7 @@ function applyRouteFromHash(rawHash = window.location.hash, options = {}) {
   if (hash === '#vault') {
     if (currentMainTab !== 'vault') switchMainTab('vault', { updateUrl: false, immediate: isInitial });
   } else if (hash === '#settings') {
-    if (currentMainTab !== 'settings') switchMainTab('settings', { updateUrl: false, immediate: isInitial });
+    if (!settingsModalOpen) openSettingsModal({ updateUrl: false, immediate: isInitial });
   } else if (hash === '#guide' || hash.startsWith('#guide/')) {
     const subTab = hash.startsWith('#guide/') ? hash.slice('#guide/'.length) : '';
     if (currentMainTab !== 'guide') switchMainTab('guide', { updateUrl: false, immediate: isInitial });
@@ -9320,11 +12318,17 @@ function applyRouteFromHash(rawHash = window.location.hash, options = {}) {
       const targetBtn = document.querySelector(`#guideTabsBar [data-guide-tab="${CSS.escape(subTab)}"]`);
       if (targetBtn) switchGuideTab(subTab, targetBtn, false, { updateUrl: false, immediate: isInitial });
     }
+  } else if (hash === '#clipper') {
+    if (currentMainTab !== 'clipper') switchMainTab('clipper', { updateUrl: false, immediate: isInitial });
+    else if (isInitial) syncHeroModeUI();
   } else if (!isInitial && (hash === '' || hash === '#studio')) {
     if (currentMainTab !== 'studio') switchMainTab('studio', { updateUrl: false });
   }
   if (isInitial) {
     document.documentElement.removeAttribute('data-init-route');
+    document.documentElement.removeAttribute('data-init-settings');
+    document.documentElement.removeAttribute('data-init-clipper');
+    document.documentElement.removeAttribute('data-init-clipper-ready');
   }
 }
 
@@ -9357,7 +12361,7 @@ window.addEventListener('resize', () => {
 });
 // A failed job runs again in its own folder, so a finished or partial download is reused.
 async function offerRetry(jobId, errMsg) {
-  if (!await showConfirmModal('Обработка не удалась', errMsg, 'Повторить')) return;
+  if (!await showConfirmModal('Обработка не удалась', errMsg, 'Retry')) return;
   try {
     const res = await fetch(`/api/retry/${jobId}`, { method: 'POST' });
     if (!res.ok) throw new Error((await res.json()).detail || 'Не удалось повторить задачу');
@@ -9368,35 +12372,55 @@ async function offerRetry(jobId, errMsg) {
   }
 }
 
-async function checkAndResumeSavedJob(savedJobId) {
+async function checkAndResumeSavedJob(savedJobId, savedMeta) {
   try {
     const res = await fetch(`/api/status/${savedJobId}`);
     if (!res.ok) {
-      clearSavedJobStorage();
+      clearSavedJobStorage(savedMeta?.tabKey);
       return;
     }
     const data = await res.json();
+    const savedAction = data.action || savedMeta?.action || localStorage.getItem('luna_active_action') || 'type_yt_video';
+    const jobTabKey = savedMeta?.tabKey || getHeroTabForAction(savedAction);
+    const st = heroTabStates[jobTabKey];
     if (!['completed', 'failed', 'cancelled'].includes(data.status)) {
-      activeJobId = savedJobId;
-      if (jobIdPill) jobIdPill.innerText = `JOB-${activeJobId}`;
-      if (mainActionBtn) {
-        mainActionBtn.disabled = true;
-        mainActionBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      const savedQuality = data.quality || localStorage.getItem('luna_active_quality') || savedMeta?.quality || selectedQuality || '1080';
+      st.jobId = savedJobId;
+      st.jobAction = savedAction;
+      st.jobQuality = savedQuality;
+      st.jobStatus = 'running';
+      st.jobData = data;
+      st.jobWorkspaceName = data.workspace_name || savedMeta?.workspace_name || localStorage.getItem('luna_active_ws') || null;
+      if (data.url && !st.url) st.url = data.url;
+      st.progressVisible = true;
+      st.cancelVisible = true;
+      st.cancelLabel = 'Отмена';
+      st.highestProgress = Number(data.progress || 0);
+
+      if (currentMainTab === jobTabKey) {
+        activeJobId = savedJobId;
+        if (jobIdPill) jobIdPill.innerText = `JOB-${activeJobId}`;
+        if (mainActionBtn) {
+          mainActionBtn.disabled = true;
+          mainActionBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+        if (progressStateCard) progressStateCard.classList.remove('hidden');
+        setCancelButtonVisible(true, 'Отмена');
+        currentJobWorkspaceName = st.jobWorkspaceName;
+        initTaskRows(savedAction, savedQuality, {
+          usePartial: typeof data.use_partial_flow === 'boolean' ? data.use_partial_flow : aiFastMode,
+          analysisMode: data.analysis_mode || getEffectiveAnalysisMode()
+        });
+        updateProgressUI(data.stage || 'queued', data);
       }
-      if (progressStateCard) {
-        progressStateCard.classList.remove('hidden');
-      }
-      setCancelButtonVisible(true, 'Отмена');
-      const savedAction = data.action || localStorage.getItem('luna_active_action') || 'type_yt_ai_clip';
-      const savedQuality = data.quality || localStorage.getItem('luna_active_quality') || selectedQuality || '1080';
-      currentJobWorkspaceName = data.workspace_name || localStorage.getItem('luna_active_ws') || null;
-      initTaskRows(savedAction, savedQuality);
-      updateProgressUI(data.stage || 'queued', data);
-      startPolling(savedJobId);
+      syncTabActivityDots();
+      startPolling(savedJobId, jobTabKey, true);
     } else {
-      clearSavedJobStorage();
+      clearSavedJobStorage(jobTabKey);
       // The server restarted while this job ran; it now reports failed and can be retried.
-      if (data.status === 'failed' && data.retryable) offerRetry(savedJobId, data.error);
+      if (data.status === 'failed' && data.retryable && currentMainTab === jobTabKey) {
+        offerRetry(savedJobId, data.error);
+      }
     }
   } catch (e) {
     console.warn('Failed to resume saved job:', e);
@@ -9406,25 +12430,60 @@ async function checkAndResumeSavedJob(savedJobId) {
 document.addEventListener('DOMContentLoaded', () => {
   applyRouteFromHash(window.location.hash, { isInitial: true });
   updateTabsPill(true);
+  renderNavLayoutSettingsUI();
+  if (typeof renderUiThemeSidebarUI === 'function') renderUiThemeSidebarUI();
+  initLunaSidebarInteractions();
+  initHeroVerticalCenterObserver();
+  syncHeroVerticalCenterState();
+  if (typeof initOptionInfoPopovers === 'function') initOptionInfoPopovers();
+  const settingsScrollEl = document.getElementById('settingsModalScrollPane');
+  if (settingsScrollEl && settingsScrollEl.dataset.menuScrollBound !== '1') {
+    settingsScrollEl.dataset.menuScrollBound = '1';
+    settingsScrollEl.addEventListener('scroll', () => {
+      if (typeof openMenus !== 'undefined' && openMenus.size) closeAllMenus();
+      if (typeof closeAllOptionInfoPopovers === 'function') closeAllOptionInfoPopovers();
+    }, { passive: true });
+  }
+  if (currentMainTab !== 'studio' && currentMainTab !== 'clipper') {
+    applyHeroGreeting(lastHeroInputTab);
+  }
+  syncLunaSidebarNavState();
   syncFaceDetectLockUI();
+  if (typeof updateVaultBadge === 'function' && (!Array.isArray(vaultProjects) || vaultProjects.length === 0)) {
+    updateVaultBadge();
+  }
   fetch('/api/settings')
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
+      if (data) {
+        freeFastModeEnabled = Boolean(data.free_fast_mode);
+        aiFastMode = freeFastModeEnabled
+          ? true
+          : (typeof data.fast_partial_default === 'boolean' ? data.fast_partial_default : true);
+        if (data.llm_provider !== undefined) {
+          const llmEl = document.getElementById('selectLlmProvider');
+          if (llmEl) llmEl.value = data.llm_provider || '';
+          if (typeof syncLlmProviderUI === 'function') syncLlmProviderUI();
+        }
+        if (data.transcribe_provider !== undefined) {
+          const txEl = document.getElementById('selectTranscribeProvider');
+          if (txEl) txEl.value = data.transcribe_provider || '';
+          if (typeof syncTranscribeUI === 'function') syncTranscribeUI();
+        }
+        if (typeof syncFreeFastModeUI === 'function') syncFreeFastModeUI();
+        updateAiOptionsButtonsUI();
+      }
       if (data && data.clip_language) {
         defaultClipLanguage = data.clip_language;
         const hidden = document.getElementById('selectClipLanguage');
         if (hidden) hidden.value = data.clip_language;
         if (typeof syncClipLanguageUI === 'function') syncClipLanguageUI();
       }
-      if (data && data.subtitle_style) {
-        const hiddenStyle = document.getElementById('selectSubtitleStyle');
-        if (hiddenStyle) hiddenStyle.value = data.subtitle_style;
-        if (typeof syncSubtitleStyleUI === 'function') syncSubtitleStyleUI();
+      if (!__navLayoutSaving && data && (data.nav_layout === 'side' || data.nav_layout === 'top')) {
+        applyNavLayout(data.nav_layout);
       }
-      if (data && data.clip_framing) {
-        const hiddenFraming = document.getElementById('selectClipFraming');
-        if (hiddenFraming) hiddenFraming.value = data.clip_framing;
-        if (typeof syncClipFramingUI === 'function') syncClipFramingUI();
+      if (!__uiThemeSaving && data && (data.ui_theme === 'light' || data.ui_theme === 'dark')) {
+        applyUiTheme(data.ui_theme);
       }
       if (data && data.studio_background && typeof window.applyStudioBackground === 'function') {
         window.applyStudioBackground(data.studio_background);
@@ -9439,7 +12498,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Check and resume running background job if page was refreshed
   try {
+    let justUpdated = false;
     if (sessionStorage.getItem('luna_update_just_completed') === '1') {
+      justUpdated = true;
       sessionStorage.removeItem('luna_update_just_completed');
       lunaToast.add({
         type: 'success',
@@ -9448,11 +12509,31 @@ document.addEventListener('DOMContentLoaded', () => {
         timeout: 3000,
       });
     }
-    const savedJobId = localStorage.getItem('luna_active_job_id');
-    if (savedJobId) {
-      checkAndResumeSavedJob(savedJobId);
+    if (!justUpdated) {
+      setTimeout(() => {
+        checkForLunaUpdatesAuto();
+      }, 1200);
+    }
+    const resumedIds = new Set();
+    for (const tabKey of ['studio', 'clipper']) {
+      const raw = localStorage.getItem(`luna_active_job_${tabKey}`);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.job_id) {
+          resumedIds.add(parsed.job_id);
+          checkAndResumeSavedJob(parsed.job_id, { ...parsed, tabKey });
+        }
+      } catch (_) {}
+    }
+    const legacySavedJobId = localStorage.getItem('luna_active_job_id');
+    if (legacySavedJobId && !resumedIds.has(legacySavedJobId)) {
+      checkAndResumeSavedJob(legacySavedJobId);
     }
   } catch (e) {}
+  setTimeout(() => {
+    maybeShowWhatsNewModal();
+  }, 550);
 });
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => {
@@ -9483,7 +12564,54 @@ setTimeout(() => {
     });
   }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeAllDropdowns(null);
+    if (e.key === 'Escape') {
+      if (typeof openMenus !== 'undefined' && openMenus.size > 0) {
+        closeAllMenus();
+        return;
+      }
+      if (aiOptionsPanelOpen) {
+        if (hasOpenOptionInfoPopover()) {
+          closeAllOptionInfoPopovers();
+        } else {
+          closeAiOptionsModal();
+        }
+        return;
+      }
+      const wnModal = document.getElementById('whatsNewModal');
+      if (wnModal && !wnModal.classList.contains('hidden')) {
+        closeWhatsNewModal(true);
+        return;
+      }
+      const blockingModalIds = ['noticeModal', 'confirmModal', 'updateModal', 'deleteModal', 'renameWorkspaceModal', 'workspaceConfirmModal'];
+      const anyBlockingOpen = blockingModalIds.some((id) => {
+        const m = document.getElementById(id);
+        return m && !m.classList.contains('hidden');
+      });
+      if (anyBlockingOpen) return;
+      if (settingsModalOpen) {
+        if (typeof hasOpenOptionInfoPopover === 'function' && hasOpenOptionInfoPopover()) {
+          closeAllOptionInfoPopovers();
+          return;
+        }
+        closeSettingsModal();
+        return;
+      }
+      const sb = document.getElementById('lunaSidebar');
+      if (sb && sb.classList.contains('is-open')) {
+        closeLunaSidebar();
+        return;
+      }
+      closeAllDropdowns(null);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable)) {
+        return;
+      }
+      if (getActiveNavLayout() === 'side' && !document.body.classList.contains('in-workspace')) {
+        e.preventDefault();
+        toggleLunaSidebar();
+      }
+    }
   });
   if (typeof initAllGlidingIndicators === 'function') {
     initAllGlidingIndicators();

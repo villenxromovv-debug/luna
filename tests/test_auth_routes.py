@@ -39,12 +39,9 @@ class AuthRouteTests(unittest.TestCase):
         self.assertIn("text/html", response.headers["content-type"])
         self.assertIn("Klypix", response.text)
         self.assertIn("Medeo", response.text)
-        self.assertIn("landing.js", response.text)
         self.assertIn("Начать бесплатно", response.text)
-        self.assertIn("marketing-menu", response.text)
-        self.assertIn("auth-method-email", response.text)
-        self.assertIn("clipper", response.text)
-        self.assertNotIn("в вашем кабинете", response.text)
+        self.assertIn("gate-email", response.text)
+        self.assertIn("Twitch", response.text)
 
     def test_studio_requires_a_session(self):
         response = self.client.get("/app", follow_redirects=False)

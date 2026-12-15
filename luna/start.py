@@ -148,6 +148,8 @@ def main() -> int:
     except ValueError:
         raise SystemExit(f"LUNA_PORT must be a number, got {raw!r}.")
     desktop = wants_desktop_window()
+    if not 1 <= requested <= 65535:
+        raise SystemExit(f"LUNA_PORT must be between 1 and 65535, got {raw!r}.")
     port, running = choose_port(requested, fixed=bool(raw))
     url = f"http://localhost:{port}"
     no_browser = os.getenv("LUNA_NO_BROWSER", "").strip() == "1" or desktop
@@ -163,6 +165,7 @@ def main() -> int:
         return 0
     if port != requested:
         print(f"Port {requested} is busy, using {port} instead.")
+    print(f"Opening {url}. Press Ctrl+C to stop.")
     os.environ["LUNA_PORT"] = str(port)  # the startup banner reads it
     if desktop:
         from .desktop import describe_error, run_desktop, show_error

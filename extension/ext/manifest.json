@@ -1,0 +1,94 @@
+{
+  "manifest_version": 3,
+  "name": "Klypix: ссылки на видео",
+  "version": "0.1.0",
+  "description": "Скачивает видео по ссылке с вашего устройства и передаёт его в студию Klypix (klypix.ru). Ничего не отправляется на сервер.",
+  "icons": {
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Klypix"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "permissions": [
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://*.youtube.com/*",
+    "https://*.googlevideo.com/*",
+    "https://youtu.be/*",
+    "https://*.tiktok.com/*",
+    "https://*.tiktokcdn.com/*",
+    "https://*.tiktokcdn-us.com/*",
+    "https://*.tiktokv.com/*",
+    "https://*.vk.com/*",
+    "https://*.vkvideo.ru/*",
+    "https://*.vk.ru/*",
+    "https://*.userapi.com/*",
+    "https://*.okcdn.ru/*",
+    "https://*.mycdn.me/*",
+    "https://*.instagram.com/*",
+    "https://*.cdninstagram.com/*",
+    "https://*.fbcdn.net/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "headers",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://klypix.ru/*",
+        "https://www.klypix.ru/*",
+        "https://klypix.khrom.space/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "bridge.html"
+      ],
+      "matches": [
+        "https://klypix.ru/*",
+        "https://www.klypix.ru/*",
+        "https://klypix.khrom.space/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ]
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "klypix@klypix.ru",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "homepage_url": "https://klypix.ru/extension/",
+  "author": "Klypix"
+}

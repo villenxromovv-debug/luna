@@ -4,14 +4,15 @@ import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
 import './styles.css';
 
+import { authToken, logout, me, ownerKey, providerLabel, session, siteConfig, usesAuthApi } from './auth.js';
 import { decodeAudioFile } from './audio.js';
 import { drawCrop, seekVideo, targetSize } from './crop.js';
-import { deleteProject, listProjects, loadMedia, saveProject } from './db.js';
+import { adoptLegacyProjects, deleteProject, listProjects, loadMedia, saveProject } from './db.js';
 import { exportMp4 } from './export.js';
 import { detectFace } from './face.js';
 import { getHighlights } from './highlights.js';
+import { extensionReady, fetchLink } from './link.js';
 import { callLlm } from './llm.js';
-import { fetchYouTubePreview } from './oembed.js';
 import { loadSettings, PROVIDERS, saveSettings } from './settings.js';
 import { buildScreens, drawScreen, screenAt, STYLE_LABELS } from './subtitles.js';
 import { formatTimecode, parseTimecode } from './time.js';
@@ -167,6 +168,7 @@ function renderHighlights() {
 
 async function loadFile(file) {
   if (!file) return;
+  linkState('');
   if (state.url) URL.revokeObjectURL(state.url);
   state.file = file;
   state.name = file.name.replace(/\.[^.]+$/, '') || 'Клип';
@@ -196,6 +198,7 @@ async function loadFile(file) {
 function projectRecord() {
   return {
     id: state.projectId,
+    owner: ownerKey(),
     name: state.name,
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -220,7 +223,7 @@ async function persist() {
 async function renderProjects() {
   const root = document.getElementById('projects');
   root.innerHTML = '';
-  const rows = await listProjects();
+  const rows = await listProjects(ownerKey());
   if (!rows.length) {
     root.textContent = 'Пока пусто. Откройте видео в студии и нажмите «Сохранить проект».';
     return;
@@ -431,7 +434,60 @@ async function sampleFace() {
   }
 }
 
+function linkState(text, failed = false) {
+  const box = document.getElementById('link-state');
+  box.hidden = !text;
+  box.dataset.state = failed ? 'error' : 'progress';
+  document.getElementById('link-msg').textContent = text;
+  document.getElementById('link-fallback').hidden = !failed;
+}
+
+/** Ссылка -> видео: расширение качает с устройства, без него — сервер ссылок Klypix. */
+async function openLink(url) {
+  if (!url || state.busy) return;
+  state.busy = true;
+  linkState('Открываю видео по ссылке…');
+  try {
+    const { file, via } = await fetchLink(url, {
+      server: siteConfig().linkServer,
+      token: authToken(),
+      onProgress: (progress) => {
+        if (progress.stage === 'download' && progress.total) {
+          linkState(`Скачиваю видео: ${Math.round((progress.loaded / progress.total) * 100)}%`);
+        }
+        if (progress.stage === 'mux') linkState('Склеиваю видео и звук…');
+      },
+    });
+    await loadFile(file);
+    log(via === 'extension'
+      ? 'Видео скачано расширением с этого устройства.'
+      : via === 'twitch'
+        ? 'Клип Twitch скачан напрямую с серверов Twitch.'
+        : 'Видео скачано через сервер ссылок Klypix.');
+  } catch (error) {
+    if (error.code === 'auth') {
+      logout();
+      window.location.replace('/?auth=1');
+      return;
+    }
+    linkState(`Не получилось открыть ссылку: ${error.message}.`, true);
+  } finally {
+    state.busy = false;
+  }
+}
+
 function bind() {
+  document.getElementById('logout').onclick = () => {
+    logout();
+    window.location.replace('/');
+  };
+  showWho();
+  const link = document.getElementById('link');
+  const pending = sessionStorage.getItem('klypix_pending_link');
+  if (pending) {
+    link.value = pending;
+    sessionStorage.removeItem('klypix_pending_link');
+  }
   document.getElementById('tab-studio').onclick = () => show('studio');
   document.getElementById('tab-projects').onclick = () => show('projects');
   document.getElementById('tab-settings').onclick = () => show('settings');
@@ -452,25 +508,16 @@ function bind() {
   els.file.addEventListener('change', () => {
     loadFile(els.file.files?.[0]).catch((error) => setStatus(error.message, 'error'));
   });
-  document.getElementById('link-btn').onclick = async () => {
-    const box = document.getElementById('oembed');
-    const preview = await fetchYouTubePreview(document.getElementById('link').value);
-    box.hidden = false;
-    if (preview.error) {
-      box.textContent = preview.error;
-      return;
-    }
-    box.innerHTML = '';
-    if (preview.thumbnail) {
-      const img = document.createElement('img');
-      img.alt = '';
-      img.src = preview.thumbnail;
-      box.append(img);
-    }
-    const text = document.createElement('div');
-    text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong><div>${escapeHtml(preview.author)}</div><div>Это только превью. Загрузите файл, чтобы монтировать.</div>`;
-    box.append(text);
-  };
+  document.getElementById('link-btn').onclick = () => openLink(link.value.trim());
+  link.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') openLink(link.value.trim());
+  });
+  document.getElementById('file-fallback').onclick = () => els.file.click();
+  // Ссылка, вставленная на лендинге, открывается сама; расширению даём время объявить о себе.
+  extensionReady(1200).then((version) => {
+    document.getElementById('ext-notice').hidden = Boolean(version);
+    if (link.value.trim()) openLink(link.value.trim());
+  });
   document.getElementById('play').onclick = async () => {
     if (!state.file) return;
     if (!els.video.paused) {
@@ -559,6 +606,29 @@ function bind() {
   document.getElementById('whisper').value = state.settings.whisperModel || 'tiny';
 }
 
-bind();
-requestAnimationFrame(loop);
-setStatus('Загрузите видео с устройства.', 'idle');
+/** Шапка кабинета: кто вошёл и как. */
+function showWho() {
+  const current = session();
+  const el = document.getElementById('who');
+  if (!el || !current) return;
+  const label = current.name || current.email || 'Аккаунт';
+  el.textContent = label;
+  const how = providerLabel(current);
+  el.title = how ? `${label} · вход: ${how}` : label;
+}
+
+if (!session()) {
+  window.location.replace('/?auth=1');
+} else {
+  bind();
+  requestAnimationFrame(loop);
+  // Сервер входа проверяет сессию в фоне; протухшая — обратно на вход.
+  if (usesAuthApi()) {
+    me().then((user) => {
+      if (user === false) window.location.replace('/?auth=1');
+    }).catch(() => {});
+  }
+  // Проекты, сохранённые до появления аккаунтов, прикрепляются к этому входу.
+  adoptLegacyProjects(ownerKey()).catch(() => {});
+  setStatus('Вставьте ссылку на видео или загрузите файл с устройства.', 'idle');
+}

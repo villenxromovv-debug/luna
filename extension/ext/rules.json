@@ -1,0 +1,126 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "action": {
+   "type": "modifyHeaders",
+   "requestHeaders": [
+    {
+     "header": "origin",
+     "operation": "set",
+     "value": "https://www.youtube.com"
+    },
+    {
+     "header": "referer",
+     "operation": "set",
+     "value": "https://www.youtube.com/"
+    }
+   ]
+  },
+  "condition": {
+   "requestDomains": [
+    "youtube.com",
+    "googlevideo.com"
+   ],
+   "resourceTypes": [
+    "xmlhttprequest",
+    "other"
+   ],
+   "excludedInitiatorDomains": [
+    "youtube.com"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "priority": 1,
+  "action": {
+   "type": "modifyHeaders",
+   "requestHeaders": [
+    {
+     "header": "referer",
+     "operation": "set",
+     "value": "https://www.tiktok.com/"
+    }
+   ]
+  },
+  "condition": {
+   "requestDomains": [
+    "tiktok.com",
+    "tiktokcdn.com",
+    "tiktokcdn-us.com",
+    "tiktokv.com"
+   ],
+   "resourceTypes": [
+    "xmlhttprequest",
+    "other"
+   ],
+   "excludedInitiatorDomains": [
+    "tiktok.com"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "priority": 2,
+  "action": {
+   "type": "modifyHeaders",
+   "requestHeaders": [
+    {
+     "header": "user-agent",
+     "operation": "set",
+     "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+    },
+    {
+     "header": "origin",
+     "operation": "set",
+     "value": "https://www.youtube.com"
+    },
+    {
+     "header": "referer",
+     "operation": "set",
+     "value": "https://www.youtube.com/"
+    }
+   ]
+  },
+  "condition": {
+   "urlFilter": "||youtube.com/youtubei/v1/player",
+   "resourceTypes": [
+    "xmlhttprequest",
+    "other"
+   ],
+   "excludedInitiatorDomains": [
+    "youtube.com"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "priority": 1,
+  "action": {
+   "type": "modifyHeaders",
+   "requestHeaders": [
+    {
+     "header": "origin",
+     "operation": "set",
+     "value": "https://vk.com"
+    },
+    {
+     "header": "referer",
+     "operation": "set",
+     "value": "https://vk.com/al_video.php"
+    }
+   ]
+  },
+  "condition": {
+   "urlFilter": "||vk.com/al_video.php",
+   "resourceTypes": [
+    "xmlhttprequest",
+    "other"
+   ],
+   "excludedInitiatorDomains": [
+    "vk.com"
+   ]
+  }
+ }
+]

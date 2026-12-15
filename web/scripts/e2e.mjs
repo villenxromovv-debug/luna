@@ -106,6 +106,12 @@ try {
   if (!landingHtml.includes('href="/studio/"')) throw new Error('landing does not link to /studio/');
   if (!landingHtml.includes('src="/assets/')) throw new Error('landing assets are not rooted at /');
   await page.screenshot({ path: path.join(artifacts, 'landing.png'), fullPage: true });
+  await page.goto(`http://127.0.0.1:${port}/register/`, { waitUntil: 'domcontentloaded' });
+  await page.type('#email', 'clip@example.com');
+  await page.type('#password', 'longpassword');
+  await page.type('#password_confirm', 'longpassword');
+  await page.click('#register-form button[type="submit"]');
+  await page.waitForFunction(() => location.pathname.startsWith('/studio'), { timeout: 20_000 });
   await page.goto(`http://127.0.0.1:${port}/studio/`, { waitUntil: 'domcontentloaded' });
   const moduleSrc = await page.$eval('script[type="module"]', (el) => el.src);
   const coiSrc = await page.$eval('script[src*="coi-serviceworker"]', (el) => el.src);

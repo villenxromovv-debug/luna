@@ -5,8 +5,8 @@ const LUNA_DEFAULT_STUDIO_BG = 'obsidian';
 const LUNA_STUDIO_BACKGROUNDS = [
   {
     id: 'obsidian',
-    name: 'Obsidian',
-    badge: 'По умолчанию',
+    name: 'Тёмная по умолчанию',
+    badge: 'Default',
     type: 'obsidian',
     css: '#0d0d0d',
     preview: '#0d0d0d',
@@ -14,7 +14,7 @@ const LUNA_STUDIO_BACKGROUNDS = [
   {
     id: 'lunar-waves',
     name: 'Lunar Waves',
-    badge: 'Анимированный',
+    badge: 'Animated',
     type: 'webgl',
     css: '#000000',
     preview: 'radial-gradient(circle at 50% 95%, rgba(160, 160, 160, 0.28), transparent 48%), linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 34%, transparent 52%, rgba(255, 255, 255, 0.11) 70%, transparent 88%), #050505',
@@ -22,77 +22,77 @@ const LUNA_STUDIO_BACKGROUNDS = [
   {
     id: 'crimson-horizon',
     name: 'Crimson Horizon',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(125% 125% at 50% 100%, #000000 40%, #2b0707 100%)',
   },
   {
     id: 'emerald-horizon',
     name: 'Emerald Horizon',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(125% 125% at 50% 90%, #000000 40%, #072607 100%)',
   },
   {
     id: 'dark-horizon',
-    name: 'Dark Horizon',
-    badge: 'Статичный',
+    name: 'Тёмная Horizon',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(125% 125% at 50% 90%, #000000 40%, #0d1a36 100%)',
   },
   {
     id: 'crimson-abyss',
     name: 'Crimson Abyss',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(125% 125% at 50% 10%, #000000 40%, #2b0707 100%)',
   },
   {
     id: 'emerald-abyss',
     name: 'Emerald Abyss',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(125% 125% at 50% 10%, #000000 40%, #072607 100%)',
   },
   {
     id: 'violet-abyss',
     name: 'Violet Abyss',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(125% 125% at 50% 10%, #000000 40%, #2b092b 100%)',
   },
   {
     id: 'ocean-glow',
     name: 'Ocean Glow',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(6, 182, 212, 0.25), transparent 70%), #000000',
   },
   {
     id: 'copper-forge',
     name: 'Copper Forge',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(249, 115, 22, 0.25), transparent 70%), #000000',
   },
   {
     id: 'stellar-mist',
     name: 'Stellar Mist',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(ellipse 140% 50% at 15% 60%, rgba(124, 58, 237, 0.11), transparent 48%), radial-gradient(ellipse 90% 80% at 85% 25%, rgba(245, 101, 101, 0.09), transparent 58%), radial-gradient(ellipse 120% 65% at 40% 90%, rgba(34, 197, 94, 0.13), transparent 52%), radial-gradient(ellipse 100% 45% at 70% 5%, rgba(251, 191, 36, 0.07), transparent 42%), radial-gradient(ellipse 80% 75% at 90% 80%, rgba(168, 85, 247, 0.10), transparent 55%), #000000',
   },
   {
     id: 'cosmic-nebula',
     name: 'Cosmic Nebula',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(ellipse 110% 70% at 25% 80%, rgba(147, 51, 234, 0.12), transparent 55%), radial-gradient(ellipse 130% 60% at 75% 15%, rgba(59, 130, 246, 0.10), transparent 65%), radial-gradient(ellipse 80% 90% at 20% 30%, rgba(236, 72, 153, 0.14), transparent 50%), radial-gradient(ellipse 100% 40% at 60% 70%, rgba(16, 185, 129, 0.08), transparent 45%), #000000',
   },
   {
     id: 'prismatic-aurora',
     name: 'Prismatic Aurora',
-    badge: 'Статичный',
+    badge: 'Static',
     type: 'css',
     css: 'radial-gradient(ellipse 120% 80% at 70% 20%, rgba(255, 20, 147, 0.15), transparent 50%), radial-gradient(ellipse 100% 60% at 30% 10%, rgba(0, 255, 255, 0.12), transparent 60%), radial-gradient(ellipse 90% 70% at 50% 0%, rgba(138, 43, 226, 0.18), transparent 65%), radial-gradient(ellipse 110% 50% at 80% 30%, rgba(255, 215, 0, 0.08), transparent 40%), #000000',
   },
@@ -132,8 +132,12 @@ window.getActiveStudioBackground = function () {
   return __activeStudioBackgroundId;
 };
 
+function __isLightThemeActive() {
+  return document.documentElement.getAttribute('data-theme') === 'light';
+}
+
 function __isWebGLBackgroundActive() {
-  return __activeStudioBackgroundId === 'lunar-waves';
+  return !__isLightThemeActive() && __activeStudioBackgroundId === 'lunar-waves';
 }
 
 (function installUnicornWebGLShim() {
@@ -172,7 +176,7 @@ function __isStudioTabActive() {
     return false;
   }
   if (typeof currentMainTab !== 'undefined') {
-    return currentMainTab === 'studio';
+    return currentMainTab === 'studio' || currentMainTab === 'clipper';
   }
   return true;
 }
@@ -398,6 +402,23 @@ window.applyStudioBackground = function (bgId, options) {
     bgContainer.setAttribute('data-bg-type', preset.type);
   }
 
+  if (__isLightThemeActive()) {
+    window.pauseUnicornStudio();
+    if (usNode) {
+      usNode.style.display = 'none';
+    }
+    if (curtainsCanvas) {
+      curtainsCanvas.style.opacity = '0';
+      curtainsCanvas.style.visibility = 'hidden';
+      curtainsCanvas.style.display = 'none';
+    }
+    if (cssLayer) {
+      cssLayer.style.background = '#f5f5f5';
+      cssLayer.style.opacity = '1';
+    }
+    return preset;
+  }
+
   if (preset.type === 'webgl') {
     if (cssLayer) {
       cssLayer.style.background = '#000000';
@@ -432,6 +453,10 @@ window.applyStudioBackground = function (bgId, options) {
   }
 
   return preset;
+};
+
+window.syncStudioBackgroundForTheme = function () {
+  return window.applyStudioBackground(__activeStudioBackgroundId, { persistCache: false });
 };
 
 window.addEventListener('resize', function () {
@@ -490,7 +515,7 @@ const GUIDE_DOCS_ORDER = [
     id: 'wf-instagram',
     label: 'Instagram Reels',
     title: 'Сценарии работы с Instagram Reels',
-    subtitle: 'Как Luna проверяет и скачивает Instagram Reels прямо в вашу локальную медиатеку.',
+    subtitle: 'Выберите режим «Видео MP4» или «Аудио MP3», чтобы изучить каждый этап обработки от ссылки до сохранённого файла.',
   },
   {
     id: 'wf-tiktok',
@@ -505,24 +530,116 @@ const GUIDE_DOCS_ORDER = [
     subtitle: 'Сравните четыре режима скачивания, нарезки и ИИ-клипов и выберите подходящий для вашего контента.',
   },
   {
+    id: 'studio',
+    label: 'Студия Klypix',
+    title: 'Студия Klypix',
+    subtitle: 'Неразрушающие Студия полного видео и Студия ИИ-клипов: нарезка на таймлинии, кривые скорости, перекадрирование, цветокоррекция, многослойное аудио и экспорт с GPU-ускорением.',
+  },
+  {
     id: 'setup',
     label: 'Установка и требования',
     title: 'Установка и требования',
-    subtitle: 'Что Luna настраивает автоматически через install.ps1, install.sh или Docker, а что можно настроить по желанию.',
+    subtitle: 'Что Klypix настраивает автоматически через install.ps1, install.sh или Docker, а что — по желанию.',
   },
   {
     id: 'vault',
     label: 'Медиатека',
     title: 'Медиатека',
-    subtitle: 'Luna раскладывает вывод по папкам категорий; их можно в любой момент изменить через «Перенести папку» в Настройках.',
+    subtitle: 'Klypix раскладывает вывод по папкам категорий; их можно в любой момент изменить через «Перенести папку» в Настройках.',
   },
   {
     id: 'faq',
-    label: 'Вопросы и ответы',
+    label: 'FAQ',
     title: 'Вопросы и ответы',
     subtitle: 'Быстрые ответы на частые вопросы по установке, загрузке и настройке.',
   },
 ];
+
+function createSocialMp3Workflow(platformName, urlLabel) {
+  return {
+    summary: `Извлечение аудиодорожки или саундтрека ${platformName} сразу в MP3 320 кбит/с. Без API-ключей.`,
+    phases: ['1. Ссылка', '2. Извлечение аудио', '3. Результат'],
+    studio: [
+      {
+        align: 'bottom',
+        nodes: [
+          { id: 'u-url', kind: 'box', label: urlLabel, step: 0 },
+          { id: 'u-cfg', kind: 'pill', label: 'Режим Аудио MP3', step: 0 },
+        ],
+      },
+      { align: 'bottom', nodes: [] },
+      {
+        align: 'bottom',
+        nodes: [
+          { id: 'u-open', kind: 'pill', label: 'Открыть папку', step: 2 },
+          { id: 'u-play', kind: 'pill', label: 'Слушать аудио', step: 2 },
+          { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
+        ],
+      },
+    ],
+    pipeline: [
+      {
+        align: 'top',
+        nodes: [
+          { id: 'p-dlp', kind: 'box', label: 'Аудио yt-dlp', step: 0 },
+          { id: 'p-trk', kind: 'pill', label: 'Получение аудиодорожки', step: 0 },
+        ],
+      },
+      {
+        align: 'top',
+        nodes: [
+          { id: 'p-ff', kind: 'box', label: 'Перекодирование FFmpeg', step: 1 },
+          { id: 'p-br', kind: 'pill', label: '320 kbps MP3', step: 1 },
+        ],
+      },
+      {
+        align: 'top',
+        nodes: [
+          { id: 'p-out', kind: 'box', label: '05-Audio-MP3', step: 2 },
+          { id: 'p-meta', kind: 'pill', label: 'MP3 + meta.json', step: 2 },
+        ],
+      },
+    ],
+    edges: [
+      { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
+      { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
+      { from: 'p-dlp', to: 'p-trk', route: 'left-branch', style: 'green' },
+      { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
+      { from: 'p-ff', to: 'p-br', route: 'left-branch', style: 'green' },
+      { from: 'p-ff', to: 'p-out', route: 'h', style: 'green' },
+      { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
+      { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
+      { from: 'u-vault', to: 'u-play', route: 'right-up', style: 'green' },
+      { from: 'u-vault', to: 'u-open', route: 'right-up', style: 'green' },
+    ],
+    steps: [
+      {
+        tag: 'Студия + yt-dlp',
+        title: 'Проверка ссылки и извлечение исходной аудиодорожки',
+        detail: `Вставьте любую ссылку ${platformName} и выберите режим «Аудио MP3». ИИ-ключи не нужны.`,
+        points: [
+          `<strong>Только аудио:</strong> проверяет ссылку ${platformName} и вытягивает чистую аудиодорожку через yt-dlp, не создавая лишние копии видео.`,
+        ],
+      },
+      {
+        tag: 'FFmpeg',
+        title: 'Перекодирование в MP3 320 kbps с высоким битрейтом',
+        detail: 'FFmpeg обрабатывает полученную аудиодорожку через FFmpegExtractAudio и кодирует качественный MP3.',
+        points: [
+          '<strong>Единое качество:</strong> чистый стерео MP3 320 кбит/с, совместимый с редакторами, DAW и мобильными плеерами.',
+        ],
+      },
+      {
+        tag: 'Storage + UI',
+        title: 'Сохранение в 05-Audio-MP3 и медиатеку',
+        detail: 'Готовые MP3 лежат в общей папке аудио для всех платформ и аккуратно разделены по медиатекам.',
+        points: [
+          '<strong>Где лежит результат:</strong> .mp3 и meta.json сохраняются в 05-Audio-MP3\\{Имя_медиатеки} как медиатека «Аудио MP3», отдельно от видео.',
+        ],
+      },
+    ],
+  };
+}
 
 const GUIDE_WORKFLOWS = {
   youtube: {
@@ -531,14 +648,14 @@ const GUIDE_WORKFLOWS = {
     summaryId: 'wfYoutubeSummary',
     modes: {
       ai_clip: {
-        summary: 'Конвейер ИИ-клипов: нужен ключ LLM (а также ключ Groq или Gemini, если у видео нет субтитров).',
-        phases: ['1. Ввод', '2. Речь и кэш', '3. ИИ и рендер', '4. Вывод'],
+        summary: 'Отдельный конвейер вкладки ИИ-клипов: работает с LLM-ключом или полностью офлайн — «Локально (без API-ключа)» + «Авто (сначала субтитры YouTube)».',
+        phases: ['1. Ссылка', '2. Речь и кэш', '3. ИИ и рендер', '4. Результат'],
         studio: [
           {
             align: 'bottom',
             nodes: [
               { id: 'u-url', kind: 'box', label: 'Ссылка YouTube', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: 'Настройка и запуск', step: 0 },
+              { id: 'u-cfg', kind: 'pill', label: 'Кадрирование и параметры', step: 0 },
             ],
           },
           { align: 'bottom', nodes: [] },
@@ -546,8 +663,8 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'bottom',
             nodes: [
+              { id: 'u-studio', kind: 'pill', label: 'ИИ Студия', step: 3 },
               { id: 'u-zip', kind: 'pill', label: 'Скачать .ZIP', step: 3 },
-              { id: 'u-prev', kind: 'pill', label: 'Просмотр клипов', step: 3 },
               { id: 'u-canv', kind: 'box', label: 'Холст нарезки', step: 3 },
             ],
           },
@@ -556,37 +673,37 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp + Deno', step: 1 },
-              { id: 'p-h264', kind: 'pill', label: '1080p H.264', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'yt-dlp + Fast Partial', step: 1 },
+              { id: 'p-h264', kind: 'pill', label: '1080p H.264 / MKV', step: 1 },
             ],
           },
           {
             align: 'top',
             nodes: [
               { id: 'p-stt', kind: 'box', label: 'Транскрипция', step: 1 },
-              { id: 'p-srt', kind: 'pill', label: 'Субтитры / .SRT', step: 1 },
-              { id: 'p-asr', kind: 'pill', label: 'Groq · Gemini · Whisper', step: 1 },
+              { id: 'p-srt', kind: 'pill', label: 'Субтитры YouTube / .SRT', step: 1 },
+              { id: 'p-asr', kind: 'pill', label: 'Groq · Gemini · ElevenLabs · Whisper', step: 1 },
             ],
           },
           {
             align: 'top',
             nodes: [
-              { id: 'p-ai', kind: 'box', label: 'Вирусность + FFmpeg', step: 2 },
-              { id: 'p-llm', kind: 'pill', label: 'Оценка вирусности (LLM)', step: 2 },
-              { id: 'p-crop', kind: 'pill', label: 'Обрезка / слежение за лицом', step: 2 },
+              { id: 'p-ai', kind: 'box', label: 'Рейтинг + FFmpeg', step: 2 },
+              { id: 'p-llm', kind: 'pill', label: 'LLM или локально офлайн', step: 2 },
+              { id: 'p-crop', kind: 'pill', label: 'Центр · Лицо · Двойной · Игровой', step: 2 },
             ],
           },
           {
             align: 'top',
             nodes: [
               { id: 'p-vault', kind: 'box', label: '01-AI-Clips', step: 3 },
-              { id: 'p-meta', kind: 'pill', label: 'Клипы + meta.json', step: 3 },
+              { id: 'p-meta', kind: 'pill', label: 'Чистые клипы + сайдкары', step: 3 },
             ],
           },
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Отправить' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-h264', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-stt', route: 'h', style: 'green' },
           { from: 'p-stt', to: 'p-srt', route: 'left-branch', style: 'green' },
@@ -597,52 +714,52 @@ const GUIDE_WORKFLOWS = {
           { from: 'p-ai', to: 'p-vault', route: 'h', style: 'green' },
           { from: 'p-vault', to: 'p-meta', route: 'left-branch', style: 'green' },
           { from: 'p-vault', to: 'u-canv', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
-          { from: 'u-canv', to: 'u-prev', route: 'right-up', style: 'green' },
           { from: 'u-canv', to: 'u-zip', route: 'right-up', style: 'green' },
+          { from: 'u-canv', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
-            tag: 'Студия',
-            title: 'Ввод URL и настройка',
-            detail: 'Вставьте ссылку на видео YouTube в Студии. Перед запуском задачи Luna проверяет формат URL и безопасность публичного хоста, быстро получает метаданные и фиксирует ваши настройки рендера.',
+            tag: 'ИИ-клипы',
+            title: 'Ссылка и настройка кадрирования',
+            detail: 'Откройте вкладку ИИ-клипы и вставьте ссылку YouTube. Klypix проверит ссылку, получит метаданные и зафиксирует соотношение, число клипов, режим кадрирования и необязательный «Фокус момента».',
             points: [
-              '<strong>Целевое соотношение сторон:</strong> выберите 9:16 (вертикальные Reels/Shorts/TikTok), 16:9, 1:1 или 3:4.',
-              '<strong>Количество клипов и кадрирование:</strong> выберите от 3 до 7 клипов и быструю обрезку по центру или слежение за лицом через OpenCV.',
-              '<strong>Папка медиатеки:</strong> вывод попадает в подпапку активной медиатеки, чтобы параллельные каналы и проекты не смешивались.',
+              '<strong>Целевое соотношение:</strong> выбирайте 9:16 (вертикальные Reels/Shorts/TikTok), 16:9, 1:1 или 3:4.',
+              '<strong>Режимы кадрирования:</strong> обрезка по центру, слежение за лицом (один спикер), двойной сплит (два спикера сверху и снизу, 9:16) или игровой сплит (фейскам сверху, геймплей снизу, 9:16).',
+              '<strong>Чистый результат:</strong> клипы генерируются без вшитых субтитров — Студия ИИ-клипов применяет стили неразрушающе.',
             ],
           },
           {
             tag: 'yt-dlp + речь',
-            title: 'Загрузка источника и получение транскрипта',
-            detail: 'Luna загружает чистый поток источника в высоком разрешении через yt-dlp на среде Deno, затем строит синхронизированный по времени транскрипт, прежде чем расходовать квоту LLM.',
+            title: 'Частичная загрузка и транскрипт',
+            detail: 'Для длинных видео (>10 мин) Fast Partial сначала берёт субтитры и скачивает только выбранные фрагменты клипов с точностью до таймкодов PTS.',
             points: [
-              '<strong>Поток 1080p H.264 и cookies:</strong> скачивает видео и звук и автоматически подставляет cookies.txt, если он загружен в Настройках, чтобы обойти вход в YouTube или ошибки 403.',
-              '<strong>Порядок поиска транскрипта:</strong> сначала проверяет локальный кэш .srt, затем официальные субтитры YouTube и только потом переходит к Groq Cloud Whisper, транскрипции Gemini или локальному Faster-Whisper.',
+              '<strong>Авто (сначала субтитры YouTube):</strong> бесплатно читает встроенные субтитры YouTube (json3/VTT), а если их нет — Groq Whisper, ElevenLabs Scribe, Gemini или локальный Faster-Whisper.',
+              '<strong>Поддержка cookies:</strong> автоматически подставляет cookies.txt из настроек, чтобы обойти вход YouTube или ошибки 403.',
             ],
           },
           {
-            tag: 'LLM + FFmpeg',
-            title: 'Оценка вирусности, перекадрирование и рендер',
-            detail: 'Настроенная вами LLM просматривает транскрипт с таймкодами и находит самостоятельные хуки, затем FFmpeg чисто нарезает и перекадрирует выбранные моменты.',
+            tag: 'Рейтинг + FFmpeg',
+            title: 'Оценка моментов, кадрирование и рендер',
+            detail: 'Отбирает самостоятельные хуки через Gemini, модели OpenAI-compatible или локальный офлайн-отбор, затем рендерит клипы параллельно с аппаратным ускорением.',
             points: [
-              '<strong>Оценка вирусности (0–100):</strong> ранжирует самостоятельные фрагменты с непересекающимися таймкодами через совместимую с OpenAI конечную точку или модель Gemini.',
-              '<strong>Перекадрирование и кодирование:</strong> точно режет видео по таймкодам и применяет обрезку по центру или центрирование по лицу через OpenCV, сохраняя готовые к загрузке MP4 (без вшитых субтитров).',
+              '<strong>Оценка хуков (0–100):</strong> отбирает самостоятельные сюжетные арки с полными границами начала и конца в отдельные непересекающиеся клипы.',
+              '<strong>Чистый рендер за один проход:</strong> режет и кадрирует каждый момент точно по границам фраз и пауз, сохраняя естественный ритм.',
             ],
           },
           {
-            tag: 'Хранилище + интерфейс',
-            title: 'Сохранение в медиатеку и на холст нарезки',
-            detail: 'Готовые клипы атомарно индексируются и передаются в интерфейс Студии, чтобы вы сразу могли посмотреть результат.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в медиатеку и Студию ИИ-клипов',
+            detail: 'Готовые клипы и синхронизированные субтитры попадают в отдельную медиатеку в 01-AI-Clips.',
             points: [
-              '<strong>Структура папок:</strong> сохраняет каждый отрендеренный MP4 вместе с meta.json (оценка, таймкоды, краткое описание и метаданные провайдера) в 01-AI-Clips\\{Медиатека}.',
-              '<strong>Просмотр и экспорт:</strong> открывает клипы на холсте нарезки для мгновенного просмотра, скачивания по одному или пакетного архива .ZIP в один клик.',
+              '<strong>Структура папок:</strong> чистые MP4-клипы, транскрипты и meta.json сохраняются в 01-AI-Clips\\{Имя_медиатеки}.',
+              '<strong>Студия ИИ-клипов:</strong> 6 стилей субтитров, проверка кадра, перевод подписей, наложение фоновой музыки или пакетный экспорт в нескольких соотношениях.',
             ],
           },
         ],
       },
       video: {
-        summary: 'Обычная загрузка видео YouTube с выбором разрешения, обрезкой по соотношению сторон и сменой FPS. API-ключ не нужен.',
-        phases: ['1. Ввод', '2. Загрузка и формат', '3. Вывод'],
+        summary: 'Режим YouTube по умолчанию: прямое скачивание Full HD с опциональным кропом, нативным FPS и монтажом в Студии полного видео. Без API-ключей.',
+        phases: ['1. Ссылка', '2. Скачивание и формат', '3. Результат'],
         studio: [
           {
             align: 'bottom',
@@ -655,8 +772,8 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-open', kind: 'pill', label: 'Открыть папку', step: 2 },
-              { id: 'u-prev', kind: 'pill', label: 'Просмотр MP4', step: 2 },
+              { id: 'u-studio', kind: 'pill', label: 'Студия полного видео', step: 2 },
+              { id: 'u-prev', kind: 'pill', label: 'Просмотр и папка', step: 2 },
               { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
@@ -666,7 +783,7 @@ const GUIDE_WORKFLOWS = {
             align: 'top',
             nodes: [
               { id: 'p-dlp', kind: 'box', label: 'Сборка yt-dlp', step: 1 },
-              { id: 'p-res', kind: 'pill', label: '1080p / 720p / 480p', step: 1 },
+              { id: 'p-res', kind: 'pill', label: '1080p / 720p', step: 1 },
             ],
           },
           {
@@ -674,7 +791,6 @@ const GUIDE_WORKFLOWS = {
             nodes: [
               { id: 'p-ff', kind: 'box', label: 'Формат FFmpeg', step: 1 },
               { id: 'p-ratio', kind: 'pill', label: 'Обрезка по соотношению', step: 1 },
-              { id: 'p-fps', kind: 'pill', label: 'Авто / 60 / 30 FPS', step: 1 },
             ],
           },
           {
@@ -687,50 +803,50 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Отправить' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-res', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
           { from: 'p-ff', to: 'p-ratio', route: 'left-branch', style: 'green' },
-          { from: 'p-ff', to: 'p-fps', route: 'left-branch', style: 'green' },
           { from: 'p-ff', to: 'p-out', route: 'h', style: 'green' },
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
           { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-prev', route: 'right-up', style: 'green' },
-          { from: 'u-vault', to: 'u-open', route: 'right-up', style: 'green' },
+          { from: 'u-vault', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
-            tag: 'Студия',
+            tag: 'Studio',
             title: 'Ввод URL и параметров формата',
-            detail: 'Вставьте обычную ссылку YouTube или Shorts в Студии и выберите разрешение, соотношение сторон и частоту кадров без настройки ключей ИИ.',
+            detail: 'Вставьте обычную ссылку YouTube или Shorts и выберите разрешение и соотношение сторон — без настройки ИИ-ключей.',
             points: [
-              '<strong>Качество видео:</strong> выберите 1080p, 720p или 480p в зависимости от требований к скорости и размеру файла.',
-              '<strong>Соотношение и частота кадров:</strong> оставьте «Оригинал» и «Авто FPS» для максимальной скорости или задайте обрезку 9:16 / 3:4 / 1:1 и вывод 60 или 30 FPS.',
+              '<strong>Качество видео:</strong> выберите 1080p или 720p. Klypix автоматически берёт максимальный нативный FPS (60, если доступно, иначе 30/24).',
+              '<strong>Соотношение сторон:</strong> «Исходное» сохраняет нативные размеры без перекодирования, либо принудительный кроп: 9:16 вертикальный, 3:4 вертикальный или 1:1 квадратный.',
+              '<strong>Тип медиатеки:</strong> создавайте новую медиатеку или добавляйте только в существующую медиатеку полного видео YouTube (смешивание типов заблокировано).',
             ],
           },
           {
             tag: 'yt-dlp + FFmpeg',
-            title: 'Загрузка, сборка и при необходимости перекодирование',
-            detail: 'Luna вытягивает отдельные лучшие потоки видео и звука через yt-dlp на среде Deno и объединяет их в обычный контейнер H.264 MP4.',
+            title: 'Скачивание, муксинг и условный кроп',
+            detail: 'Klypix получает лучшие отдельные потоки видео и аудио через yt-dlp + Deno и собирает их в стандартный контейнер H.264 MP4.',
             points: [
-              '<strong>Копирование потока или перекодирование:</strong> при выборе «Оригинал» и «Авто FPS» сборка проходит быстро, без повторного кодирования пикселей.',
-              '<strong>Своё преобразование формата:</strong> если выбрана обрезка по соотношению или фиксированный FPS (60/30), FFmpeg сам кадрирует по центру и приводит частоту кадров к нужной.',
+              '<strong>Копирование потока или перекодирование с кропом:</strong> если выбрано «Исходное», муксинг завершается быстро, без перекодирования пикселей и с точным нативным FPS.',
+              '<strong>Своё соотношение:</strong> при выборе кропа 9:16, 3:4 или 1:1 FFmpeg делает чистое центрирование, сохраняя нативную частоту кадров.',
             ],
           },
           {
-            tag: 'Хранилище + интерфейс',
-            title: 'Сохранение в 02-YouTube-Full и медиатеку',
-            detail: 'Готовые файлы раскладываются в корне хранилища и сразу появляются в Студии и медиатеке.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в медиатеку и монтаж в Студии полного видео',
+            detail: 'Готовые файлы упорядочены в хранилище и сразу готовы к воспроизведению или неразрушающему монтажу.',
             points: [
-              '<strong>Папка и метаданные:</strong> сохраняет итоговый MP4 и meta.json в 02-YouTube-Full\\{Медиатека}.',
-              '<strong>Быстрые действия:</strong> воспроизводите прямо в медиатеке, запускайте скачивание в браузере или сразу открывайте локальную папку.',
+              '<strong>Где лежит результат и метаданные:</strong> итоговые MP4 и meta.json сохраняются в 02-YouTube-Full\\{Имя_медиатеки}.',
+              '<strong>Открыть в Студии полного видео:</strong> запускайте редактор прямо из медиатеки: нарезка на таймлинии, авто-обрезка тишины, 2D-кривые скорости, перекадрирование, стили коррекции, умное аудио и многослойная музыка.',
             ],
           },
         ],
       },
       mp3: {
         summary: 'Быстрое извлечение только звука сразу в MP3 с высоким битрейтом. API-ключ не нужен.',
-        phases: ['1. Ввод', '2. Извлечение звука', '3. Вывод'],
+        phases: ['1. Ссылка', '2. Извлечение аудио', '3. Результат'],
         studio: [
           {
             align: 'bottom',
@@ -753,7 +869,7 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp: аудио', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Аудио yt-dlp', step: 1 },
               { id: 'p-trk', kind: 'pill', label: 'Лучшая аудиодорожка', step: 1 },
             ],
           },
@@ -774,7 +890,7 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Отправить' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-trk', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
           { from: 'p-ff', to: 'p-br', route: 'left-branch', style: 'green' },
@@ -786,11 +902,11 @@ const GUIDE_WORKFLOWS = {
         ],
         steps: [
           {
-            tag: 'Студия',
+            tag: 'Studio',
             title: 'Ввод ссылки YouTube',
             detail: 'Вставьте ссылку YouTube (музыка, подкаст, интервью или видео) и выберите режим «Аудио MP3». Токены ИИ и API-ключи не нужны.',
             points: [
-              '<strong>Быстрая проверка метаданных:</strong> проверяет хост URL и получает название и обложку до начала извлечения.',
+              '<strong>Быстрая проверка метаданных:</strong> проверяет хост ссылки и получает название и обложку до начала извлечения.',
             ],
           },
           {
@@ -798,23 +914,23 @@ const GUIDE_WORKFLOWS = {
             title: 'Получение аудиопотока и перекодирование в MP3 320 kbps',
             detail: 'Вместо загрузки больших видео 1080p yt-dlp берёт только аудиодорожку с максимальным битрейтом и передаёт её в FFmpeg.',
             points: [
-              '<strong>Высокий битрейт:</strong> FFmpeg запускает FFmpegExtractAudio с кодеком mp3 и качеством 320 kbps.',
-              '<strong>Поддержка cookies:</strong> автоматически использует cookies.txt из Настроек, если YouTube требует подтвердить вход.',
+              '<strong>Высокий битрейт:</strong> FFmpeg запускает FFmpegExtractAudio с кодеком mp3 и качеством 320 кбит/с.',
+              '<strong>Поддержка cookies:</strong> автоматически использует cookies.txt из настроек, если YouTube требует подтверждение входа.',
             ],
           },
           {
-            tag: 'Хранилище + интерфейс',
+            tag: 'Storage + UI',
             title: 'Сохранение в 05-Audio-MP3 и медиатеку',
             detail: 'Когда преобразование закончено, аудиофайл регистрируется в вашей медиатеке.',
             points: [
-              '<strong>Папка и воспроизведение:</strong> сохраняет .mp3 вместе с meta.json в 05-Audio-MP3\\{Медиатека} для мгновенного прослушивания или доступа к папке.',
+              '<strong>Где лежит результат:</strong> .mp3 и meta.json сохраняются в 05-Audio-MP3\\{Имя_медиатеки} как медиатека «Аудио MP3», отдельно от видео.',
             ],
           },
         ],
       },
       trim: {
         summary: 'Точная нарезка нескольких фрагментов (до 20 диапазонов за задачу) с кадрированием по соотношению сторон. Лимиты ИИ не расходуются.',
-        phases: ['1. Ввод и отрезки', '2. Нарезка и кадрирование', '3. Вывод'],
+        phases: ['1. Ссылка и диапазоны', '2. Нарезка и кадрирование', '3. Результат'],
         studio: [
           {
             align: 'bottom',
@@ -853,13 +969,13 @@ const GUIDE_WORKFLOWS = {
             align: 'top',
             nodes: [
               { id: 'p-out', kind: 'box', label: '02-YouTube-Full', step: 2 },
-              { id: 'p-meta', kind: 'pill', label: 'Клипы + meta.json', step: 2 },
+              { id: 'p-meta', kind: 'pill', label: 'Clips + meta.json', step: 2 },
             ],
           },
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Отправить' } },
+          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-dlp', to: 'p-src', route: 'left-branch', style: 'green' },
           { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
           { from: 'p-ff', to: 'p-rng', route: 'left-branch', style: 'green' },
@@ -872,29 +988,29 @@ const GUIDE_WORKFLOWS = {
         ],
         steps: [
           {
-            tag: 'Студия',
+            tag: 'Studio',
             title: 'Ввод ссылки и точных диапазонов',
-            detail: 'Выберите режим «Нарезка видео», если уже знаете точные таймкоды для извлечения. Лимиты ИИ не расходуются, API-ключи не нужны.',
+            detail: 'Выбирайте режим «Нарезка видео», когда таймкоды известны точно: нулевой расход ИИ-квоты и без ключей.',
             points: [
               '<strong>Очередь из нескольких фрагментов:</strong> добавьте от 1 до 20 диапазонов начала и конца в одну задачу.',
-              '<strong>Кадрирование по соотношению:</strong> выберите «Оригинал», 9:16, 3:4 или 1:1, чтобы применить обрезку ко всем фрагментам одинаково.',
+              '<strong>Кадрирование по соотношению:</strong> выберите «Оригинал», 9:16, 3:4 или 1:1 — обрезка применится одинаково ко всем фрагментам.',
             ],
           },
           {
             tag: 'yt-dlp + FFmpeg',
             title: 'Однократная загрузка источника и нарезка всех фрагментов',
-            detail: 'Luna один раз скачивает исходное видео до 1080p локально, затем последовательно прогоняет список таймкодов через FFmpeg для покадровой точности.',
+            detail: 'Klypix один раз скачивает исходное видео до 1080p локально, затем последовательно прогоняет список таймкодов через FFmpeg для покадровой точности.',
             points: [
-              '<strong>Точная перемотка:</strong> чисто вырезает каждый диапазон от начала до конца с синхронным звуком и видео.',
+              '<strong>Точная перемотка:</strong> чисто вырезает каждый диапазон от начала до конца с синхронными звуком и видео.',
               '<strong>Необязательное перекадрирование:</strong> применяет выбранный фильтр соотношения сторон к каждому фрагменту при рендере.',
             ],
           },
           {
-            tag: 'Хранилище + интерфейс',
+            tag: 'Storage + UI',
             title: 'Сохранение нарезанных клипов в 02-YouTube-Full и .ZIP',
             detail: 'Все фрагменты пакета сохраняются вместе и упаковываются для удобной выдачи.',
             points: [
-              '<strong>Папка и пакетный экспорт:</strong> записывает пронумерованные клипы и meta.json в 02-YouTube-Full\\{Медиатека}, с просмотром прямо в интерфейсе и одним архивом .ZIP для всех фрагментов.',
+              '<strong>Результат и пакетный экспорт:</strong> нумерованные клипы и meta.json записываются в 02-YouTube-Full\\{Имя_медиатеки} как отдельная медиатека «Нарезка видео», с встроенным превью и одним .ZIP-архивом для всех фрагментов.',
             ],
           },
         ],
@@ -908,7 +1024,7 @@ const GUIDE_WORKFLOWS = {
     modes: {
       reels: {
         summary: 'Прямое скачивание видео Instagram Reels в доступном качестве. API-ключ не нужен.',
-        phases: ['1. Ввод', '2. Загрузка Reel', '3. Вывод'],
+        phases: ['1. Ссылка', '2. Загрузка Reels', '3. Результат'],
         studio: [
           {
             align: 'bottom',
@@ -921,8 +1037,8 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-open', kind: 'pill', label: 'Открыть папку', step: 2 },
-              { id: 'u-prev', kind: 'pill', label: 'Просмотр Reel', step: 2 },
+              { id: 'u-studio', kind: 'pill', label: 'Студия полного видео', step: 2 },
+              { id: 'u-prev', kind: 'pill', label: 'Просмотр и папка', step: 2 },
               { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
@@ -938,7 +1054,7 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp: Reels', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Reels через yt-dlp', step: 1 },
               { id: 'p-mp4', kind: 'pill', label: 'MP4 в полном качестве', step: 1 },
             ],
           },
@@ -952,7 +1068,7 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Отправить' } },
+          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-val', to: 'p-sec', route: 'left-branch', style: 'green' },
           { from: 'p-val', to: 'p-dlp', route: 'h', style: 'green' },
           { from: 'p-dlp', to: 'p-mp4', route: 'left-branch', style: 'green' },
@@ -960,36 +1076,37 @@ const GUIDE_WORKFLOWS = {
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
           { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-prev', route: 'right-up', style: 'green' },
-          { from: 'u-vault', to: 'u-open', route: 'right-up', style: 'green' },
+          { from: 'u-vault', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
-            tag: 'Студия + проверка',
+            tag: 'Студия + защита',
             title: 'Ввод и проверка ссылки Instagram Reels',
             detail: 'Вставьте любую публичную ссылку Instagram Reels в Студии. Для скачивания Reels API-ключ ИИ не нужен.',
             points: [
-              '<strong>Проверка хоста и безопасности:</strong> проверяет схему HTTPS и допустимые публичные домены Instagram, прежде чем поставить запрос в очередь.',
-              '<strong>Мгновенная обратная связь:</strong> сразу отклоняет некорректные, приватные или локальные адреса с понятным окном предупреждения.',
+              '<strong>Проверка хоста и безопасности:</strong> проверяет схему HTTPS и допустимые публичные домены Instagram до постановки задачи в очередь.',
+              '<strong>Мгновенная реакция:</strong> сразу отклоняет некорректные, приватные или локальные адреса с понятным окном предупреждения.',
             ],
           },
           {
             tag: 'yt-dlp',
             title: 'Загрузка MP4 Reels в полном качестве',
-            detail: 'Luna передаёт проверенный URL в yt-dlp, чтобы получить доступный видеопоток MP4 с аудио в максимальном качестве для этого Reel.',
+            detail: 'Klypix передаёт проверенную ссылку в yt-dlp, чтобы получить лучший доступный MP4-поток видео и аудио этого Reels.',
             points: [
-              '<strong>Готовность к cookies:</strong> если Instagram ограничивает частоту запросов или требует авторизацию, автоматически используются cookies, загруженные в Настройках.',
+              '<strong>Запасной вариант с cookies:</strong> если Instagram ограничивает частоту запросов или требует авторизацию, используются cookies, загруженные в настройках.',
             ],
           },
           {
-            tag: 'Хранилище + интерфейс',
-            title: 'Сохранение в 03-Instagram-Reels и медиатеку',
-            detail: 'Готовые Reels попадают в отдельную папку платформы и не смешиваются с загрузками из YouTube или TikTok.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в 03-Instagram-Reels и монтаж в Студии',
+            detail: 'Загруженные Reels изолированы в отдельных медиатеках Instagram и никогда не смешиваются с загрузками YouTube или TikTok.',
             points: [
-              '<strong>Папка и доступ:</strong> записывает MP4 вместе с meta.json в 03-Instagram-Reels\\{Медиатека}, сразу с просмотром в медиатеке, скачиванием и кнопкой «Открыть папку».',
+              '<strong>Где лежит результат:</strong> MP4 и meta.json записываются в 03-Instagram-Reels\\{Имя_медиатеки} — с мгновенным превью в медиатеке, открытием папки и прямым входом в Студию полного видео.',
             ],
           },
         ],
       },
+      mp3: createSocialMp3Workflow('Instagram Reels', 'Ссылка Reels'),
     },
   },
   tiktok: {
@@ -999,7 +1116,7 @@ const GUIDE_WORKFLOWS = {
     modes: {
       video: {
         summary: 'Чистая загрузка MP4 из TikTok без водяного знака. API-ключ не нужен.',
-        phases: ['1. Ввод', '2. Чистая загрузка', '3. Вывод'],
+        phases: ['1. Ссылка', '2. Чистая загрузка', '3. Результат'],
         studio: [
           {
             align: 'bottom',
@@ -1012,8 +1129,8 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'bottom',
             nodes: [
-              { id: 'u-open', kind: 'pill', label: 'Открыть папку', step: 2 },
-              { id: 'u-prev', kind: 'pill', label: 'Просмотр видео', step: 2 },
+              { id: 'u-studio', kind: 'pill', label: 'Студия полного видео', step: 2 },
+              { id: 'u-prev', kind: 'pill', label: 'Просмотр и папка', step: 2 },
               { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
             ],
           },
@@ -1029,7 +1146,7 @@ const GUIDE_WORKFLOWS = {
           {
             align: 'top',
             nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp: без водяного знака', step: 1 },
+              { id: 'p-dlp', kind: 'box', label: 'Чистый yt-dlp', step: 1 },
               { id: 'p-mp4', kind: 'pill', label: 'MP4 без водяного знака', step: 1 },
             ],
           },
@@ -1043,7 +1160,7 @@ const GUIDE_WORKFLOWS = {
         ],
         edges: [
           { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Отправить' } },
+          { from: 'u-cfg', to: 'p-val', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Старт' } },
           { from: 'p-val', to: 'p-sec', route: 'left-branch', style: 'green' },
           { from: 'p-val', to: 'p-dlp', route: 'h', style: 'green' },
           { from: 'p-dlp', to: 'p-mp4', route: 'left-branch', style: 'green' },
@@ -1051,124 +1168,42 @@ const GUIDE_WORKFLOWS = {
           { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
           { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
           { from: 'u-vault', to: 'u-prev', route: 'right-up', style: 'green' },
-          { from: 'u-vault', to: 'u-open', route: 'right-up', style: 'green' },
+          { from: 'u-vault', to: 'u-studio', route: 'right-up', style: 'green' },
         ],
         steps: [
           {
-            tag: 'Студия + проверка',
+            tag: 'Студия + защита',
             title: 'Ввод ссылки, проверка и предпросмотр метаданных',
             detail: 'Вставьте полную или сокращённую ссылку на видео TikTok в Студии. API-ключ ИИ не нужен.',
             points: [
-              '<strong>Предпросмотр и проверка безопасности:</strong> получает название видео, автора и обложку через TikTok oEmbed (с запасным вариантом через yt-dlp) и проверяет, что URL публичный и использует HTTPS.',
+              '<strong>Предпросмотр и проверка безопасности:</strong> получает название, автора и обложку через oEmbed TikTok (с фолбэком на yt-dlp), проверяя публичность HTTPS-ссылки.',
             ],
           },
           {
             tag: 'yt-dlp',
             title: 'Загрузка чистого MP4 без водяного знака',
-            detail: 'Luna напрямую извлекает исходный видеопоток через yt-dlp, без наложенного водяного знака TikTok.',
+            detail: 'Klypix напрямую извлекает исходный видеопоток через yt-dlp, без наложенного водяного знака TikTok.',
             points: [
               '<strong>Исходное качество:</strong> сохраняет вертикальное разрешение источника и синхронизацию звука в чистом контейнере MP4.',
             ],
           },
           {
-            tag: 'Хранилище + интерфейс',
-            title: 'Сохранение в 04-TikTok-Clean и медиатеку',
-            detail: 'Завершённые загрузки автоматически индексируются в вашей локальной медиатеке TikTok.',
+            tag: 'Хранилище + Студия',
+            title: 'Сохранение в 04-TikTok-Clean и монтаж в Студии',
+            detail: 'Загруженные файлы изолированы в отдельных медиатеках TikTok и сразу готовы к монтажу.',
             points: [
-              '<strong>Папка и быстрые действия:</strong> сохраняет чистый MP4 и meta.json в 04-TikTok-Clean\\{Медиатека}, чтобы сразу посмотреть видео, скачать его или открыть папку.',
+              '<strong>Где лежит результат:</strong> чистый MP4 и meta.json сохраняются в 04-TikTok-Clean\\{Имя_медиатеки} — можно смотреть, открывать папку или монтировать прямо в Студии полного видео.',
             ],
           },
         ],
       },
-      mp3: {
-        summary: 'Извлечение аудиодорожки или песни из TikTok сразу в MP3 320 kbps. API-ключ не нужен.',
-        phases: ['1. Ввод', '2. Извлечение звука', '3. Вывод'],
-        studio: [
-          {
-            align: 'bottom',
-            nodes: [
-              { id: 'u-url', kind: 'box', label: 'Ссылка TikTok', step: 0 },
-              { id: 'u-cfg', kind: 'pill', label: 'Режим Аудио MP3', step: 0 },
-            ],
-          },
-          { align: 'bottom', nodes: [] },
-          {
-            align: 'bottom',
-            nodes: [
-              { id: 'u-open', kind: 'pill', label: 'Открыть папку', step: 2 },
-              { id: 'u-play', kind: 'pill', label: 'Слушать аудио', step: 2 },
-              { id: 'u-vault', kind: 'box', label: 'Медиатека', step: 2 },
-            ],
-          },
-        ],
-        pipeline: [
-          {
-            align: 'top',
-            nodes: [
-              { id: 'p-dlp', kind: 'box', label: 'yt-dlp: аудио', step: 0 },
-              { id: 'p-trk', kind: 'pill', label: 'Получение аудиодорожки', step: 0 },
-            ],
-          },
-          {
-            align: 'top',
-            nodes: [
-              { id: 'p-ff', kind: 'box', label: 'Перекодирование FFmpeg', step: 1 },
-              { id: 'p-br', kind: 'pill', label: '320 kbps MP3', step: 1 },
-            ],
-          },
-          {
-            align: 'top',
-            nodes: [
-              { id: 'p-out', kind: 'box', label: '05-Audio-MP3', step: 2 },
-              { id: 'p-meta', kind: 'pill', label: 'MP3 + meta.json', step: 2 },
-            ],
-          },
-        ],
-        edges: [
-          { from: 'u-url', to: 'u-cfg', route: 'v', style: 'green' },
-          { from: 'u-cfg', to: 'p-dlp', route: 'v', style: 'dashed', badge: { color: '#a855f7', text: 'Отправить' } },
-          { from: 'p-dlp', to: 'p-trk', route: 'left-branch', style: 'green' },
-          { from: 'p-dlp', to: 'p-ff', route: 'h', style: 'green' },
-          { from: 'p-ff', to: 'p-br', route: 'left-branch', style: 'green' },
-          { from: 'p-ff', to: 'p-out', route: 'h', style: 'green' },
-          { from: 'p-out', to: 'p-meta', route: 'left-branch', style: 'green' },
-          { from: 'p-out', to: 'u-vault', route: 'v-up', style: 'dashed', badge: { color: '#22c55e', text: 'Готово' } },
-          { from: 'u-vault', to: 'u-play', route: 'right-up', style: 'green' },
-          { from: 'u-vault', to: 'u-open', route: 'right-up', style: 'green' },
-        ],
-        steps: [
-          {
-            tag: 'Студия + yt-dlp',
-            title: 'Проверка ссылки и извлечение исходной аудиодорожки',
-            detail: 'Вставьте ссылку на видео или звук TikTok и выберите режим «Аудио MP3». Ключи ИИ не нужны.',
-            points: [
-              '<strong>Загрузка только звука:</strong> проверяет URL TikTok и забирает чистую аудиодорожку через yt-dlp без лишних видеокопий.',
-            ],
-          },
-          {
-            tag: 'FFmpeg',
-            title: 'Перекодирование в MP3 320 kbps с высоким битрейтом',
-            detail: 'FFmpeg обрабатывает полученную аудиодорожку через FFmpegExtractAudio и делает стандартный MP3 высокого качества.',
-            points: [
-              '<strong>Единое качество:</strong> выдаёт чистый стерео MP3 320 kbps, совместимый с редакторами, DAW и мобильными плеерами.',
-            ],
-          },
-          {
-            tag: 'Хранилище + интерфейс',
-            title: 'Сохранение в 05-Audio-MP3 и медиатеку',
-            detail: 'Готовые MP3 лежат в общей папке аудио для всех платформ и аккуратно разделены по медиатекам.',
-            points: [
-              '<strong>Папка и воспроизведение:</strong> сохраняет .mp3 и meta.json в 05-Audio-MP3\\{Медиатека} для встроенного проигрывания и мгновенного доступа к папке.',
-            ],
-          },
-        ],
-      },
+      mp3: createSocialMp3Workflow('TikTok', 'Ссылка TikTok'),
     },
   },
 };
 
 const activeWorkflowModes = {
-  youtube: 'ai_clip',
+  youtube: 'video',
   instagram: 'reels',
   tiktok: 'video',
 };
@@ -1320,7 +1355,8 @@ function drawGuideFlowConnectors(canvas) {
     path.setAttribute('stroke-linecap', 'round');
 
     if (edge.style === 'dashed') {
-      path.setAttribute('stroke', 'rgba(163, 163, 163, 0.85)');
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      path.setAttribute('stroke', isLight ? 'rgba(115, 115, 115, 0.8)' : 'rgba(163, 163, 163, 0.85)');
       path.setAttribute('stroke-dasharray', '4 3');
       path.setAttribute('marker-end', `url(#${dashedId})`);
       svg.appendChild(path);
@@ -1329,8 +1365,8 @@ function drawGuideFlowConnectors(canvas) {
       dot.setAttribute('cx', pts[0][0]);
       dot.setAttribute('cy', pts[0][1]);
       dot.setAttribute('r', '2.5');
-      dot.setAttribute('fill', '#0b0b0b');
-      dot.setAttribute('stroke', '#a3a3a3');
+      dot.setAttribute('fill', isLight ? '#ffffff' : '#0b0b0b');
+      dot.setAttribute('stroke', isLight ? '#737373' : '#a3a3a3');
       dot.setAttribute('stroke-width', '1.3');
       svg.appendChild(dot);
     } else {
@@ -1459,8 +1495,26 @@ function initGuideWorkflows() {
   Object.keys(GUIDE_WORKFLOWS).forEach(plat => renderGuideWorkflow(plat));
 }
 
+window.syncGuideAsidePosition = function () {
+  const section = document.getElementById('section-guide');
+  const aside = document.getElementById('lunaGuideAside');
+  const spacer = document.getElementById('lunaGuideSpacer');
+  if (!section || !aside || !spacer || section.classList.contains('hidden')) return;
+  const spacerStyle = window.getComputedStyle(spacer);
+  if (spacerStyle.display === 'none') {
+    aside.style.left = '';
+    aside.style.width = '';
+    return;
+  }
+  const scale = typeof window.__getLunaUiScale === 'function' ? window.__getLunaUiScale() : 1;
+  const sr = spacer.getBoundingClientRect();
+  aside.style.left = `${(sr.left / (scale || 1)).toFixed(2)}px`;
+  aside.style.width = `${(sr.width / (scale || 1)).toFixed(2)}px`;
+};
+
 window.addEventListener('resize', () => {
   requestAnimationFrame(redrawVisibleGuideFlows);
+  requestAnimationFrame(() => window.syncGuideAsidePosition());
 });
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1555,6 +1609,9 @@ function switchGuideTab(tabId, btn, shouldScroll = false, options = {}) {
   }
   updateGuidePager(tabId);
   requestAnimationFrame(redrawVisibleGuideFlows);
+  requestAnimationFrame(() => {
+    if (typeof window.syncGuideAsidePosition === 'function') window.syncGuideAsidePosition();
+  });
   if (shouldScroll) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -1583,6 +1640,9 @@ function initGuidePill() {
     }
   }
   requestAnimationFrame(redrawVisibleGuideFlows);
+  requestAnimationFrame(() => {
+    if (typeof window.syncGuideAsidePosition === 'function') window.syncGuideAsidePosition();
+  });
 }
 
 function toggleTaskRow(btn) {

@@ -50,6 +50,15 @@ button { cursor: pointer; }
   text-decoration: none;
 }
 .nav-pill button[aria-selected="true"] { background: #3f3f46; color: white; }
+.who {
+  max-width: 220px;
+  padding: 0 10px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .wrap { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
 .hero { text-align: center; margin: 18px 0 22px; }
@@ -164,8 +173,20 @@ button { cursor: pointer; }
   border: 1px solid var(--line);
   border-radius: 14px;
 }
-.oembed { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
-.oembed img { width: 120px; height: 68px; object-fit: cover; border-radius: 8px; background: #222; }
+.link-state { margin-top: 4px; }
+.link-state p, .ext-notice { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.link-state #link-msg { color: var(--soft); }
+.link-state[data-state="error"] #link-msg { color: #ffb4ab; }
+.link-fallback button, .link-fallback a, .ext-notice a {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .field { display: grid; gap: 6px; margin-bottom: 12px; }
 .field span { color: var(--muted); font-size: 13px; }
 .foot {

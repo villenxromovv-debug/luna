@@ -44,17 +44,17 @@
       <h1 id="auth-title">Вход</h1>
       <p class="auth-intro">Та же студия: ссылка в капсуле, очередь задач, медиатека.</p>
 
-      <form class="auth-form" action="/login" method="post">
+      <form class="auth-form" action="/login" method="post" novalidate>
         <input type="hidden" name="next" value="{{next}}">
 
         <div class="field">
           <label for="email">Электронная почта</label>
-          <input id="email" name="email" type="email" value="{{email}}" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
+          <input id="email" name="email" type="email" value="{{email}}" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254">
         </div>
 
         <div class="field">
           <label for="password">Пароль</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024">
         </div>
 
         <button class="btn btn-primary btn-block" type="submit">Войти в студию</button>

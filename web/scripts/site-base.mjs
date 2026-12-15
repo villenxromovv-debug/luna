@@ -20,11 +20,13 @@ export function studioBase(env = process.env) {
 export function applySiteBase(html, base = siteBase()) {
   const home = base;
   const studio = joinBase(base, 'studio/');
+  const login = joinBase(base, 'login/');
+  const register = joinBase(base, 'register/');
   const assets = joinBase(base, 'assets/');
   let out = html;
-  out = out.replaceAll('href="/login"', `href="${studio}"`);
-  out = out.replaceAll('href="/register"', `href="${studio}"`);
-  out = out.replaceAll('action="/register"', `action="${studio}"`);
+  out = out.replaceAll('href="/login"', `href="${login}"`);
+  out = out.replaceAll('href="/register"', `href="${register}"`);
+  out = out.replaceAll('action="/register"', `action="${register}"`);
   out = out.replaceAll('src="/assets/', `src="${assets}`);
   out = out.replaceAll('href="/assets/', `href="${assets}`);
   out = out.replace(/href="\/"(?=[\s>])/g, `href="${home}"`);

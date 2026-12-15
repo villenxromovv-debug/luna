@@ -1,0 +1,17 @@
+{
+  "name": "klypix-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Расширение Клипикс: скачивает видео по ссылке с устройства пользователя и передаёт его в студию.",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "esbuild src/bridge.js --bundle --format=iife --target=chrome120,firefox128 --minify --outfile=ext/bridge.js",
+    "build:firefox": "npm run build && node scripts/firefox.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "mediabunny": "1.66.5",
+    "youtubei.js": "18.3.0"
+  }
+}

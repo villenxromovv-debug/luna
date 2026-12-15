@@ -24,16 +24,22 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Test the auth Worker
+        working-directory: auth-server
+        run: npm test
       - name: Test and build the static site
         working-directory: web
         env:
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
           SITE_BASE: '/'
+          KLYPIX_AMO_URL: 'https://addons.mozilla.org/firefox/addon/klypix/'
+          # Каталог Edge: пусто, пока расширение не опубликовано (кнопка Edge скрыта)
+          KLYPIX_EDGE_URL: ''
         run: |
           npm ci
           npm test
           npm run build:site
-          test "$(tr -d '\r\n' < site-dist/CNAME)" = "klypix.khrom.space"
+          test "$(tr -d '\r\n' < site-dist/CNAME)" = "klypix.ru"
           test -f site-dist/index.html
           test -f site-dist/studio/index.html
           grep -q '/studio/assets/' site-dist/studio/index.html
@@ -60,6 +66,6 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./site
-          cname: klypix.khrom.space
+          cname: klypix.ru
           force_orphan: true
           commit_message: "Publish Klypix static site"

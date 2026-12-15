@@ -609,9 +609,19 @@ def _wrap(text: str, font: ImageFont.ImageFont, max_width: int) -> List[str]:
         candidate = f"{current} {word}".strip()
         if current and font.getlength(candidate) > max_width:
             lines.append(current)
-            current = word
+            current = ""
+        if font.getlength(word) > max_width:
+            # Character-level fallback wrap for CJK / unbroken long tokens
+            buf = ""
+            for ch in word:
+                if buf and font.getlength(buf + ch) > max_width:
+                    lines.append(buf)
+                    buf = ch
+                else:
+                    buf += ch
+            current = buf
         else:
-            current = candidate
+            current = f"{current} {word}".strip()
     return lines + [current] if current else lines
 
 
@@ -650,7 +660,7 @@ def _overlay_y(screen: Tuple) -> str:
 def overlay_args(rendered: List[Tuple[float, float, str]], base_filter: str) -> List[str]:
     """Build the FFmpeg inputs and filter graph, with the video source already as input 0."""
     inputs: List[str] = []
-    graph = [f"[0:v]{base_filter or 'null'}[v0]"]
+    graph = [f"[0:v]{base_filter or 'null'}[v0]"] if base_filter else ["[0:v]setpts=PTS-STARTPTS[v0]"]
     for i, screen in enumerate(rendered, 1):
         start, end, path = screen
         inputs += ["-i", path]
