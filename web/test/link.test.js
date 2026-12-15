@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fetchLink, linkHost, rangesFor, requestViaServer, safeName } from '../src/link.js';
+import { fetchLink, fetchTwitchClip, linkHost, rangesFor, requestViaServer, safeName } from '../src/link.js';
 
 const YOUTUBE = 'https://youtu.be/BaW_jenozKc';
 
@@ -10,6 +10,11 @@ test('links are recognised by site', () => {
   assert.equal(linkHost('https://youtube.com/shorts/BaW_jenozKc').site, 'youtube');
   assert.equal(linkHost('https://m.youtube.com/live/BaW_jenozKc').site, 'youtube');
   assert.equal(linkHost('https://www.tiktok.com/@scout2015/video/6718335390845095173').site, 'tiktok');
+  assert.equal(linkHost('https://clips.twitch.tv/FaintLightGullWholeWheat').site, 'twitch');
+  assert.equal(linkHost('https://www.twitch.tv/rossbroadcast/clip/ConfidentBravehumanChefFrank').site, 'twitch');
+  assert.equal(linkHost('https://clips.twitch.tv/embed?clip=InquisitiveBreakableYogurtJebaited').site, 'twitch');
+  assert.equal(linkHost('https://www.twitch.tv/rossbroadcast').site, null);
+  assert.equal(linkHost('https://www.twitch.tv/videos/123456').site, null);
   assert.equal(linkHost('https://vk.com/video-123456_789012').site, 'vk');
   assert.equal(linkHost('https://www.instagram.com/reel/abc/').site, 'instagram');
   assert.equal(linkHost('https://example.com/watch?v=1').site, null);
@@ -110,6 +115,51 @@ test('a final refusal from the server is shown at once; only a bot check is retr
   // Два отказа, удачный разбор и по одному куску на дорожку (две дорожки), остановленных чужой сессией.
   assert.equal(bot.calls, 5);
   assert.equal(bot.error.code, 'auth');
+});
+
+test('a Twitch clip is downloaded by the browser itself, straight from Twitch', async () => {
+  const seen = [];
+  const clip = {
+    data: {
+      clip: {
+        title: 'Grand Final',
+        playbackAccessToken: { signature: 'sig', value: 'tok' },
+        assets: [{ videoQualities: [{ quality: '1080', sourceURL: 'https://d1ndex63qxojbr.cloudfront.net/land.mp4' }] }],
+      },
+    },
+  };
+  const fetchImpl = async (url, init = {}) => {
+    seen.push([String(url), init]);
+    if (String(url) === 'https://gql.twitch.tv/gql') return new Response(JSON.stringify([clip]), { headers: { 'content-type': 'application/json' } });
+    if (init.headers.range === 'bytes=0-0') return new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/1000' } });
+    return new Response(new Uint8Array(1000), { status: 206, headers: { 'content-type': 'binary/octet-stream' } });
+  };
+  const file = await fetchTwitchClip('https://clips.twitch.tv/FaintLightGullWholeWheat', { fetchImpl });
+  assert.equal(file.name, 'Grand Final.mp4');
+  assert.equal(file.size, 1000);
+  // API зовётся с ключом сайта Twitch, байты — с подписью клипа.
+  assert.equal(seen[0][1].headers['client-id'], 'ue6666qo983tsx6so1t0vnawi233wa');
+  assert.equal(new URL(seen[1][0]).searchParams.get('sig'), 'sig');
+  assert.equal(new URL(seen[1][0]).searchParams.get('token'), 'tok');
+});
+
+test('a Twitch link never calls the extension or our server', async () => {
+  const calls = [];
+  const file = { name: 'clip.mp4' };
+  const result = await fetchLink('https://clips.twitch.tv/FaintLightGullWholeWheat', {
+    hasExtension: true,
+    viaExtension: async () => { calls.push('extension'); throw new Error('не должен зваться'); },
+    viaServer: async () => { calls.push('server'); throw new Error('не должен зваться'); },
+    viaTwitch: async (url) => { calls.push(['twitch', url]); return file; },
+  });
+  assert.equal(result.via, 'twitch');
+  assert.equal(result.file, file);
+  assert.deepEqual(calls, [['twitch', 'https://clips.twitch.tv/FaintLightGullWholeWheat']]);
+  // Ссылка не на клип (канал, запись) честно говорит «не клип» и предлагает файл.
+  await assert.rejects(
+    () => fetchLink('https://www.twitch.tv/videos/123456', { hasExtension: true, viaExtension: async () => { throw new Error('не должен зваться'); } }),
+    (error) => error.needsFile === true && /поддерживаются YouTube, Twitch/.test(error.message),
+  );
 });
 
 test('when both ways fail the error lists both and offers the file', async () => {

@@ -461,7 +461,9 @@ async function openLink(url) {
     await loadFile(file);
     log(via === 'extension'
       ? 'Видео скачано расширением с этого устройства.'
-      : 'Видео скачано через сервер ссылок Klypix.');
+      : via === 'twitch'
+        ? 'Клип Twitch скачан напрямую с серверов Twitch.'
+        : 'Видео скачано через сервер ссылок Klypix.');
   } catch (error) {
     if (error.code === 'auth') {
       logout();

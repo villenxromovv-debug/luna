@@ -494,7 +494,7 @@
 
   <script>
     (function () {
-      var SUPPORTED = /(?:youtube\.com|youtu\.be|instagram\.com|tiktok\.com|vk\.com|vk\.ru|vkvideo\.ru)/i;
+      var SUPPORTED = /(?:youtube\.com|youtu\.be|twitch\.tv|instagram\.com|tiktok\.com|vk\.com|vk\.ru|vkvideo\.ru)/i;
       function all(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
 
       var form = document.getElementById("linkbar");
@@ -518,8 +518,8 @@
       form.addEventListener("submit", function (event) {
         event.preventDefault();
         var value = input.value.trim();
-        if (!value) { fail("Вставьте ссылку на видео, например с YouTube, TikTok или VK."); return; }
-        if (!SUPPORTED.test(value)) { fail("Пока берём ссылки с YouTube, TikTok, VK и Reels."); return; }
+        if (!value) { fail("Вставьте ссылку на видео, например с YouTube, Twitch, TikTok или VK."); return; }
+        if (!SUPPORTED.test(value)) { fail("Пока берём ссылки с YouTube, Twitch, TikTok, VK и Reels."); return; }
         clearError();
         try { window.sessionStorage.setItem("klypix_pending_link", value); } catch (e) {}
         if (gate.hidden) {

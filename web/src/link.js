@@ -1,9 +1,24 @@
 // Модуль студии (web/src/link.js): ссылка -> расширение -> сервер -> файл.
 
-/** Что умеет сервер ссылок. Остальные сайты скачивает только расширение браузера. */
+/** Что умеет сервер ссылок. Клипы Twitch качает сам браузер, остальные сайты — расширение. */
 export const SERVER_SITES = new Set(['youtube']);
 
-const SITE_NAMES = { youtube: 'YouTube', tiktok: 'TikTok', vk: 'VK', instagram: 'Instagram' };
+const SITE_NAMES = { youtube: 'YouTube', twitch: 'Twitch', tiktok: 'TikTok', vk: 'VK', instagram: 'Instagram' };
+
+/** Слаг клипа из ссылки: clips.twitch.tv/<slug>, ?clip=<slug> или twitch.tv/<канал>/clip/<slug>. */
+export function twitchClipSlug(input) {
+  try {
+    const url = new URL(String(input || '').trim());
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    if (host === 'clips.twitch.tv') return url.searchParams.get('clip') || url.pathname.split('/').filter(Boolean)[0] || '';
+    if (host === 'twitch.tv') {
+      const parts = url.pathname.split('/').filter(Boolean);
+      const at = parts.indexOf('clip');
+      return at >= 0 ? parts[at + 1] || '' : '';
+    }
+  } catch { /* не ссылка */ }
+  return '';
+}
 
 /** Разбирает ссылку: сайт и нормализованный адрес. Не ссылка на видео — site: null. */
 export function linkHost(input) {
@@ -17,6 +32,7 @@ export function linkHost(input) {
   const host = url.hostname.replace(/^(www|m|music)\./, '').toLowerCase();
   let site = null;
   if (host === 'youtu.be' || host === 'youtube.com') site = 'youtube';
+  else if (host === 'clips.twitch.tv' || host === 'twitch.tv') site = twitchClipSlug(url.href) ? 'twitch' : null;
   else if (host.endsWith('tiktok.com')) site = 'tiktok';
   else if (host.endsWith('vk.com') || host.endsWith('vkvideo.ru') || host.endsWith('vk.ru')) site = 'vk';
   else if (host.endsWith('instagram.com')) site = 'instagram';
@@ -174,24 +190,79 @@ export async function requestViaServer(url, server, { token, onProgress = () => 
   return new File([blob], `${safeName(info.title, 'video')}.mp4`, { type: 'video/mp4' });
 }
 
+/* ---------- Клипы Twitch: качает сам браузер, сервер и расширение не нужны ---------- */
+
+// Публичный ключ сайта Twitch (тем же ключом пользуется сам twitch.tv), API открыт браузеру:
+// проверено пробой 15.12 — префлайт разрешает client-id, байты клипа отдаются любому источнику.
+const TWITCH_CLIENT = 'ue6666qo983tsx6so1t0vnawi233wa';
+const TWITCH_CLIP_QUERY = '2db6a3b20eabf510bd3cf465ae2408834b59eb6b8af89ca73ab1486cacecfb63';
+
+function downloadError(message) {
+  const error = new Error(message);
+  error.needsFile = true;
+  return error;
+}
+
+export async function fetchTwitchClip(url, { onProgress = () => {}, fetchImpl = (...args) => fetch(...args) } = {}) {
+  const slug = twitchClipSlug(url);
+  if (!slug) throw downloadError('Это не ссылка на клип Twitch');
+  const response = await fetchImpl('https://gql.twitch.tv/gql', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'client-id': TWITCH_CLIENT },
+    body: JSON.stringify([{ operationName: 'ShareClipRenderStatus', variables: { slug }, extensions: { persistedQuery: { version: 1, sha256Hash: TWITCH_CLIP_QUERY } } }]),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const data = await response.json().catch(() => ({}));
+  const clip = data?.[0]?.data?.clip;
+  const quality = clip?.assets?.[0]?.videoQualities?.find((one) => one.sourceURL);
+  const access = clip?.playbackAccessToken;
+  if (!clip || !quality || !access?.signature) throw downloadError('Клип недоступен: возможно, он удалён или ссылка не на клип');
+  const address = new URL(quality.sourceURL);
+  address.searchParams.set('sig', access.signature);
+  address.searchParams.set('token', access.value || '');
+  // Клип — уже готовый MP4 со звуком: качаем кусками прямо с серверов Amazon CloudFront.
+  const probe = await fetchImpl(address, { headers: { range: 'bytes=0-0' }, signal: AbortSignal.timeout(30_000) });
+  if (!probe.ok && probe.status !== 206) throw downloadError(`Twitch ответил ${probe.status}`);
+  const size = Number((probe.headers.get('content-range') || '').split('/')[1]) || 0;
+  const parts = [];
+  let loaded = 0;
+  for (const [start, end] of rangesFor(size || 64 * 1024 * 1024, 8 * 1024 * 1024)) {
+    const part = await fetchImpl(address, { headers: { range: `bytes=${start}-${end}` }, signal: AbortSignal.timeout(120_000) });
+    if (!part.ok && part.status !== 206) throw downloadError(`Кусок клипа не скачался (${part.status})`);
+    parts.push(await part.arrayBuffer());
+    loaded += parts[parts.length - 1].byteLength;
+    onProgress({ stage: 'download', loaded, total: size || loaded });
+  }
+  return new File(parts, `${safeName(clip.title, 'twitch')}.mp4`, { type: 'video/mp4' });
+}
+
 /* ---------- Единая точка: расширение -> сервер -> ошибка (тогда студия предлагает файл) ---------- */
 
 /**
  * @param {string} url ссылка на видео
  * @param {{server?: string, token?: string, onProgress?: Function, hasExtension?: boolean,
- *          viaExtension?: Function, viaServer?: Function}} options
- *   hasExtension/viaExtension/viaServer можно подставить в тестах.
- * @returns {{file: File, via: 'extension'|'server'}}
+ *          viaExtension?: Function, viaServer?: Function, viaTwitch?: Function}} options
+ *   hasExtension/viaExtension/viaServer/viaTwitch можно подставить в тестах.
+ * @returns {{file: File, via: 'extension'|'server'|'twitch'}}
  */
-export async function fetchLink(url, { server, token, onProgress, hasExtension, viaExtension = requestLink, viaServer = requestViaServer } = {}) {
+export async function fetchLink(url, { server, token, onProgress, hasExtension, viaExtension = requestLink, viaServer = requestViaServer, viaTwitch = fetchTwitchClip } = {}) {
   const target = linkHost(url);
   const fail = (reasons) => {
     const error = new Error(reasons.filter(Boolean).join('; ') || 'не получилось скачать видео');
     error.needsFile = true;
     throw error;
   };
-  if (!target.site) return fail(['это не ссылка на видео: поддерживаются YouTube, TikTok, VK и Instagram']);
+  if (!target.site) return fail(['это не ссылка на видео: поддерживаются YouTube, Twitch, TikTok, VK и Instagram']);
   const errors = [];
+  // Клипы Twitch идут напрямую: расширение прав на Twitch не имеет, сервер ссылок не нужен.
+  if (target.site === 'twitch') {
+    try {
+      return { file: await viaTwitch(target.url, { onProgress }), via: 'twitch' };
+    } catch (error) {
+      errors.push(`${error.message}`);
+      return fail(errors);
+    }
+  }
   const withExtension = hasExtension === undefined ? Boolean(extensionVersion()) : hasExtension;
   if (withExtension) {
     try {
