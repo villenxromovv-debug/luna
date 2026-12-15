@@ -152,6 +152,8 @@ export async function requestViaServer(url, server, { token, onProgress = () => 
   const partUrl = (track, start, end) => (info.id && track.itag
     ? `${server}/part?id=${info.id}&itag=${track.itag}&visitor=${encodeURIComponent(info.visitor || '')}&start=${start}&end=${end}`
     : `${server}/chunk?u=${encodeURIComponent(track.url)}&start=${start}&end=${end}`);
+  // Кусками по 10 МБ: большие диапазоны googlevideo с облачных адресов душит
+  // (8 МБ — секунда, 32 МБ — виснет), а мелкие идёт стабильно.
   const grab = async (track) => {
     const ranges = rangesFor(Number(track.size), CHUNK);
     const parts = new Array(ranges.length);

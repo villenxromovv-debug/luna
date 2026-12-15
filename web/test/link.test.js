@@ -113,7 +113,7 @@ test('a final refusal from the server is shown at once; only a bot check is retr
   assert.equal(closed.calls, 1);
   assert.equal(closed.error.message, 'Видео недоступно');
   const bot = await attempts([refused(503, 'подтвердите, что вы не бот', true), refused(503, 'подтвердите, что вы не бот', true), resolved, dead]);
-  // Два отказа, удачный разбор и по одному куску на дорожку (две дорожки), остановленных чужой сессией.
+  // Два отказа, удачный разбор и по одному куску на дорожку (две дорожки), остановленных сессией.
   assert.equal(bot.calls, 5);
   assert.equal(bot.error.code, 'auth');
 });

@@ -86,7 +86,8 @@ test('a video YouTube has closed is a final answer; only the bot check is worth 
   const first = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(first.status, 502);
   assert.equal(first.body.retry, false);
-  assert.equal(closed.player, 1);
+  // Закрытое видео спрашивают у каждого клиента по разу (без повторов): пробуем всех подряд.
+  assert.equal(closed.player, 3);
 
   // Закрытое видео помечено так же, как проверка на бота, но с другого адреса оно не откроется.
   const own = fakeYouTube({ status: 'LOGIN_REQUIRED', reason: 'Private video' });
@@ -94,16 +95,17 @@ test('a video YouTube has closed is a final answer; only the bot check is worth 
   const second = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(second.status, 502);
   assert.equal(second.body.retry, false);
-  assert.equal(own.player, 1);
+  assert.equal(own.player, 3);
 
   const bot = fakeYouTube({ status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' });
   resetPlayerCache();
   const third = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(third.status, 503);
   assert.equal(third.body.retry, true);
-  // Оба клиента по три попытки: телефонный, затем VISIONOS с данными посетителя.
-  assert.equal(bot.player, 6);
-  assert.equal(bot.page, 1);
+  // Три клиента по три попытки: телефонный, VISIONOS и встроенный плеер.
+  assert.equal(bot.player, 9);
+  // Данные посетителя грузят клиенты, которым они нужны: VISIONOS и встроенный.
+  assert.equal(bot.page, 2);
 });
 
 test('the phone client is asked first; VISIONOS is the spare wheel', async () => {

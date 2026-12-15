@@ -18,8 +18,19 @@ const CLIENTS = [
     userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
     fields: { deviceMake: 'Apple', deviceModel: 'RealityDevice17,1', osName: 'visionOS', osVersion: '26.5.23O471' },
   },
+  // Плеер «страницы с роликом внутри чужого сайта»: отдельная очередь у YouTube,
+  // у встраиваемых видео часто проходит даже когда остальным адрес не пропускают.
+  {
+    name: 'WEB_EMBEDDED_PLAYER', number: '56', version: '1.20250310.01.00', visitor: true,
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
+    fields: {},
+    embed: true,
+  },
 ];
 const CHUNK = 10 * 1024 * 1024;
+// Один /part может тянуть весь трек сплошным потоком: чем меньше запросов к плееру,
+// тем дольше YouTube терпит наш адрес. Поток идёт через Worker без буферизации.
+const PART_MAX = 512 * 1024 * 1024;
 const DAY = 24 * 3600_000;
 // Суточные лимиты. Бесплатный план — 100 000 запросов и 100 000 записей в D1 в сутки.
 const LIMITS = { userVideos: 60, allVideos: 1500, allParts: 60_000 };
@@ -83,7 +94,7 @@ async function player(vid, client, visitor) {
   const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'user-agent': client.userAgent, 'x-youtube-client-name': client.number, 'x-youtube-client-version': client.version, ...(visitor ? { 'x-goog-visitor-id': visitor } : {}), origin: 'https://www.youtube.com' },
-    body: JSON.stringify({ context: { client: { clientName: client.name, clientVersion: client.version, userAgent: client.userAgent, hl: 'ru', gl: 'RU', ...client.fields, ...(visitor ? { visitorData: visitor } : {}) } }, videoId: vid, contentCheckOk: true, racyCheckOk: true }),
+    body: JSON.stringify({ context: { client: { clientName: client.name, clientVersion: client.version, userAgent: client.userAgent, hl: 'ru', gl: 'RU', ...client.fields, ...(visitor ? { visitorData: visitor } : {}) } }, videoId: vid, contentCheckOk: true, racyCheckOk: true, ...(client.embed ? { thirdParty: { embedUrl: 'https://klypix.ru/' } } : {}) }),
   });
   const j = await r.json();
   if (j.playabilityStatus?.status !== 'OK') {
@@ -149,12 +160,13 @@ function tracks(vid, visitor, j) {
 
 async function resolve(vid) {
   let last;
-  // Клиенты идут по порядку: сначала тот, что не попадает в проверку на бота.
+  // Клиенты идут по порядку; на отказе пробуем следующего: у YouTube разное отношение
+  // к разным клиентам, и «окончательный» для одного — не значит окончательный для всех.
   for (const client of CLIENTS) {
     const visitor = client.visitor ? await visitorData(vid).catch(() => '') : '';
     try {
       return tracks(vid, visitor, await cachedPlayer(vid, client, visitor));
-    } catch (e) { last = e; if (!e.retry) throw e; }
+    } catch (e) { last = e; }
   }
   throw last;
 }
@@ -193,11 +205,16 @@ export default {
       }
       if (url.pathname === '/preview') {
         // Название для превью в студии: обложка у браузера своя (i.ytimg.com без API).
-        // Лимит свой и щедрый: превью не должно съедать норму видео.
+        // Сначала пробуем дешёвый oEmbed — он не трогает плеер и не тратит его репутацию.
         const vid = youtubeId(url.searchParams.get('url') || '');
         if (!vid) return json({ error: 'Сервер пока понимает только YouTube' }, 400, h);
         if (!(await bump(env, `link:preview:${claims.sub}`, 300, DAY))) {
           return json({ error: 'Слишком много превью за сутки. Продолжите завтра.', code: 'limit' }, 429, h);
+        }
+        const oembed = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${vid}`)}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+        if (oembed?.ok) {
+          const data = await oembed.json().catch(() => ({}));
+          if (data.title) return json({ title: String(data.title).slice(0, 200), author: data.author_name || '', thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` }, 200, h);
         }
         const info = await resolve(vid);
         return json({ title: info.title, thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` }, 200, h);
@@ -215,7 +232,7 @@ export default {
         const itag = Number(url.searchParams.get('itag'));
         if (!/^[\w-]{11}$/.test(vid) || !itag) return json({ error: 'bad params' }, 400, h);
         const start = Math.max(0, Number(url.searchParams.get('start')) || 0);
-        const end = Math.min(start + CHUNK - 1, Number(url.searchParams.get('end')) || start + CHUNK - 1);
+        const end = Math.min(start + PART_MAX - 1, Number(url.searchParams.get('end')) || start + CHUNK - 1);
         // Ищем дорожку теми же клиентами, каким она находилась: наборы itag'ов у них разные.
         // Плеер кэшируется: на видео уходит один вызов плеера, а не один на каждый кусок.
         // Падение куска лечится так: свежий URL плеера, затем другой вид запроса диапазона.
