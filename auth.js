@@ -20,6 +20,10 @@ export function siteConfig() {
     url: String(raw.SUPABASE_URL || '').trim().replace(/\/$/, ''),
     anonKey: String(raw.SUPABASE_ANON_KEY || '').trim(),
     authApi: String(raw.AUTH_API || '').trim().replace(/\/$/, ''),
+    studioUrl: String(raw.STUDIO_URL || '').trim().replace(/\/$/, ''),
+    linkServer: String(raw.LINK_SERVER || '').trim().replace(/\/$/, ''),
+    amoUrl: String(raw.AMO_URL || '').trim(),
+    edgeUrl: String(raw.EDGE_URL || '').trim(),
   };
 }
 
@@ -194,12 +198,12 @@ export async function login({ email, password }) {
 }
 
 export function studioPath() {
-  return '/studio/';
+  const studioUrl = siteConfig().studioUrl;
+  return studioUrl ? studioUrl + '/' : '/studio/';
 }
 
-function goStudio(mode) {
-  // После регистрации студия один раз предложит поставить расширение (если его нет).
-  window.location.assign(mode === 'register' ? `${studioPath()}?welcome=1` : studioPath());
+function goStudio() {
+  window.location.assign(studioPath());
 }
 
 /* ---------- Вход через Worker klypix-auth ---------- */
@@ -216,6 +220,8 @@ async function apiFetch(path, body) {
       method: body ? 'POST' : 'GET',
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
+      // Сервис входа может быть недоступен целиком: страница не должна ждать его минутами.
+      signal: AbortSignal.timeout(body ? 20_000 : 6_000),
     });
   } catch {
     throw new Error('Нет связи с сервером входа. Проверьте интернет и попробуйте ещё раз.');
@@ -232,9 +238,56 @@ async function apiFetch(path, body) {
 let configPromise = null;
 export function authConfig() {
   if (!configPromise) {
-    configPromise = apiFetch('/config').catch(() => ({ turnstileSitekey: '', googleClientId: '', telegramBotId: '', email: true }));
+    configPromise = apiFetch('/config').catch(() => ({
+      turnstileSitekey: '', googleClientId: '', telegramBotId: '', email: true, unreachable: true,
+    }));
   }
   return configPromise;
+}
+
+/** Токен сессии для наших Worker'ов: сервер ссылок пускает только вошедших. */
+export function authToken() {
+  const current = session();
+  return current?.accessToken && current.provider !== 'local' && current.provider !== 'supabase'
+    ? current.accessToken
+    : '';
+}
+
+/** Кто вошёл, по данным сервера. Сессия недействительна — false (и стёрта), сервер не ответил — null. */
+export async function me() {
+  const token = authToken();
+  if (!token) return false;
+  const response = await fetch(`${siteConfig().authApi}/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
+  if (!response) return null;
+  if (response.status === 401) {
+    logout();
+    return false;
+  }
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => ({}));
+  return data.user || false;
+}
+
+/** Ключ владельца проектов в IndexedDB: у каждого аккаунта своя медиатека на этом устройстве. */
+export function ownerKey(current = session()) {
+  if (!current) return 'anonymous';
+  if (current.id) return `user:${current.id}`;
+  const mail = String(current.email || '').trim().toLowerCase();
+  return mail ? `email:${mail}` : 'anonymous';
+}
+
+/** Как вошёл человек — подпись в шапке студии. */
+export function providerLabel(current = session()) {
+  return {
+    google: 'Google',
+    telegram: 'Telegram',
+    email: 'по почте',
+    supabase: 'Supabase',
+    local: 'в этом браузере',
+  }[current?.provider] || '';
 }
 
 export function saveApiSession(data) {
@@ -250,7 +303,7 @@ export function saveApiSession(data) {
 
 function finish(data) {
   saveApiSession(data);
-  goStudio(data.created ? 'register' : 'login');
+  goStudio();
 }
 
 export async function startEmail(email, turnstile) {
@@ -364,7 +417,7 @@ async function finishTelegramLink(status) {
     if (data.token) {
       finish(data);
     } else if (session()) {
-      goStudio('login');
+      goStudio();
     } else {
       setStatus(status, 'Эта ссылка уже использована. Нажмите «Продолжить с Telegram» ещё раз.', true);
     }
@@ -660,7 +713,7 @@ export function mountAuth(root, options = {}) {
         clearInterval(pollTimer);
         finish(data);
       } else if (data.status === 'used') {
-        if (session()) goStudio('login');
+        if (session()) goStudio();
         else stopTelegram('Вход уже выполнен в другом окне. Обновите страницу.', true);
       } else if (data.status === 'expired' || data.status === 'unknown') {
         stopTelegram('Время на подтверждение вышло. Нажмите «Продолжить с Telegram» ещё раз.', true);
@@ -715,7 +768,7 @@ export function mountAuth(root, options = {}) {
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('focus', wake);
   window.addEventListener('storage', (event) => {
-    if (event.key === SESSION_KEY && event.newValue && tg) goStudio('login');
+    if (event.key === SESSION_KEY && event.newValue && tg) goStudio();
   });
   try {
     const saved = JSON.parse(sessionStorage.getItem(TG_PENDING_KEY) || 'null');
@@ -733,6 +786,9 @@ export function mountAuth(root, options = {}) {
   }
   authConfig().then((config) => {
     loadedConfig = config;
+    if (config.unreachable) {
+      setStatus(status, 'Сервис входа не отвечает. Проверьте интернет и попробуйте ещё раз.', true);
+    }
     googleBtn.removeAttribute('aria-busy');
     googleBtn.disabled = !config.googleClientId;
     if (!config.googleClientId) googleBtn.title = 'Временно недоступно, войдите по почте';
@@ -824,6 +880,13 @@ function bootApi() {
     }
     box.style.marginTop = '24px';
     mountAuth(box);
+    // Кто уже вошёл и вставил ссылку — сразу в студию: ссылка лежит в sessionStorage, там её откроют.
+    const linkbar = document.getElementById('linkbar');
+    if (linkbar) {
+      linkbar.addEventListener('submit', () => {
+        if (session()) goStudio();
+      });
+    }
   }
   // Карточка внизу лендинга: быстрые кнопки Google и Telegram, почта по ссылке «Создать аккаунт»
   document.querySelectorAll('.auth-card').forEach((card) => {
