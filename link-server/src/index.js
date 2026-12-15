@@ -109,6 +109,10 @@ async function playerWithRetry(vid, client, visitor, tries = 3) {
 // каждый кусок дёргал плеер заново — по 80+ вызовов на длинное видео, за это YouTube и флагает IP.
 const PLAYER_TTL = 60_000;
 const playerCache = new Map();
+/** Для тестов: между сценариями с одним и тем же видео кэш должен быть пуст. */
+export function resetPlayerCache() {
+  playerCache.clear();
+}
 function cachedPlayer(vid, client, visitor, fresh = false) {
   const key = `${vid}|${client.name}|${visitor}`;
   if (!fresh) {
@@ -149,7 +153,7 @@ async function resolve(vid) {
   for (const client of CLIENTS) {
     const visitor = client.visitor ? await visitorData(vid).catch(() => '') : '';
     try {
-      return tracks(vid, visitor, await playerWithRetry(vid, client, visitor));
+      return tracks(vid, visitor, await cachedPlayer(vid, client, visitor));
     } catch (e) { last = e; if (!e.retry) throw e; }
   }
   throw last;
@@ -186,6 +190,17 @@ export default {
           }
         }
         return json(info, 200, h);
+      }
+      if (url.pathname === '/preview') {
+        // Название для превью в студии: обложка у браузера своя (i.ytimg.com без API).
+        // Лимит свой и щедрый: превью не должно съедать норму видео.
+        const vid = youtubeId(url.searchParams.get('url') || '');
+        if (!vid) return json({ error: 'Сервер пока понимает только YouTube' }, 400, h);
+        if (!(await bump(env, `link:preview:${claims.sub}`, 300, DAY))) {
+          return json({ error: 'Слишком много превью за сутки. Продолжите завтра.', code: 'limit' }, 429, h);
+        }
+        const info = await resolve(vid);
+        return json({ title: info.title, thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` }, 200, h);
       }
       if (url.pathname === '/part' || url.pathname === '/chunk') {
         if (!(await bump(env, 'link:parts', LIMITS.allParts, DAY))) {

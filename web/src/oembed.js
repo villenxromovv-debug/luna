@@ -1,4 +1,6 @@
-/** Превью YouTube: обложка и название, как в локальной программе. */
+/** Превью YouTube: обложка и название, как в локальной программе.
+ *  Обложка — прямая ссылка на i.ytimg.com (без API и CORS), название — наш сервер ссылок:
+ *  свой oEmbed YouTube у браузеров закрыл (401), noembed умер вместе с ним. */
 
 export function youtubeId(pageUrl) {
   try {
@@ -16,28 +18,25 @@ export function youtubeId(pageUrl) {
   return null;
 }
 
-async function readPreview(response) {
-  if (!response.ok) throw new Error(String(response.status));
-  const data = await response.json();
-  if (data.error) throw new Error(String(data.error));
-  return {
-    title: data.title || '',
-    author: data.author_name || '',
-    thumbnail: data.thumbnail_url || '',
-  };
-}
+/** Обложка доступна всегда, название — если сервер ответил. */
+export const youtubeThumb = (pageUrl) => {
+  const id = youtubeId(pageUrl);
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '';
+};
 
-export async function fetchYouTubePreview(pageUrl) {
-  const value = String(pageUrl || '').trim();
-  if (!youtubeId(value)) return { error: 'not a youtube link' };
-  const watch = `https://www.youtube.com/watch?v=${youtubeId(value)}`;
+export async function fetchYouTubePreview(pageUrl, { server, token } = {}) {
+  if (!youtubeId(pageUrl)) return { error: 'not a youtube link' };
+  const thumbnail = youtubeThumb(pageUrl);
+  if (!server || !token) return { title: '', author: '', thumbnail };
   try {
-    return await readPreview(await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, { signal: AbortSignal.timeout(8_000) }));
+    const response = await fetch(`${server}/preview?url=${encodeURIComponent(pageUrl)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.title) return { error: data.error || 'Названия не получилось получить' };
+    return { title: data.title, author: data.author || '', thumbnail: data.thumbnail || thumbnail };
   } catch {
-    try {
-      return await readPreview(await fetch(`https://noembed.com/embed?url=${encodeURIComponent(watch)}`, { signal: AbortSignal.timeout(8_000) }));
-    } catch {
-      return { error: 'Обложку получить не удалось: YouTube не отдал oEmbed. Скачивание это не блокирует.' };
-    }
+    return { error: 'Названия не получилось получить' };
   }
 }

@@ -13,7 +13,7 @@ import { detectFace } from './face.js';
 import { getHighlights } from './highlights.js';
 import { extensionReady, fetchLink } from './link.js';
 import { callLlm } from './llm.js';
-import { fetchYouTubePreview } from './oembed.js';
+import { fetchYouTubePreview, youtubeThumb } from './oembed.js';
 import { loadSettings, PROVIDERS, saveSettings } from './settings.js';
 import { buildScreens, drawScreen, screenAt, STYLE_LABELS } from './subtitles.js';
 import { formatTimecode, parseTimecode } from './time.js';
@@ -443,19 +443,33 @@ function linkState(text, failed = false) {
   document.getElementById('link-fallback').hidden = !failed;
 }
 
-// Превью YouTube, как в локальной программе: обложка и название появляются сразу, как вставлена ссылка.
+// Превью YouTube, как в локальной программе: обложка появляется сразу при вставке ссылки,
+// название подтягивается с сервера ссылок.
 let previewTimer = null;
 let previewToken = 0;
 async function showPreview(url) {
   const box = document.getElementById('oembed');
   const token = ++previewToken;
-  const preview = await fetchYouTubePreview(url).catch(() => ({ error: 'preview failed' }));
+  // Обложка — мгновенно, она не требует ни API, ни сервера.
+  const thumb = youtubeThumb(url);
+  if (thumb) {
+    box.innerHTML = '';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = thumb;
+    const text = document.createElement('div');
+    text.innerHTML = '<strong>Читаю название…</strong>';
+    box.append(img, text);
+    box.hidden = false;
+  }
+  const preview = await fetchYouTubePreview(url, { server: siteConfig().linkServer, token: authToken() }).catch(() => ({ error: 'title failed' }));
   if (token !== previewToken) return;
-  if (preview.error || !preview.title) {
+  if (preview.error || (!preview.title && !thumb)) {
     box.hidden = true;
     box.innerHTML = '';
     return;
   }
+  if (!preview.title && thumb) return; // обложку оставили, названия нет
   box.innerHTML = '';
   if (preview.thumbnail) {
     const img = document.createElement('img');
@@ -464,7 +478,7 @@ async function showPreview(url) {
     box.append(img);
   }
   const text = document.createElement('div');
-  text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong>${escapeHtml(preview.author)}`;
+  text.innerHTML = `<strong>${escapeHtml(preview.title)}</strong>${escapeHtml(preview.author || '')}`;
   box.append(text);
   box.hidden = false;
 }

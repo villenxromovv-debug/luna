@@ -163,24 +163,31 @@ test('a Twitch link never calls the extension or our server', async () => {
   );
 });
 
-test('the preview comes straight from YouTube oEmbed, like in the desktop app', async () => {
-  assert.equal(youtubeId('https://www.youtube.com/watch?v=jQeYcWMDm0Q'), 'jQeYcWMDm0Q');
-  assert.equal(youtubeId('https://youtu.be/jNQXAC9IVRw?t=3'), 'jNQXAC9IVRw');
-  assert.equal(youtubeId('https://www.youtube.com/shorts/abc123XYZ_-'), 'abc123XYZ_-');
-  assert.equal(youtubeId('https://clips.twitch.tv/x'), null);
-  const good = { ok: true, json: async () => ({ title: 'Моё видео', author_name: 'Канал', thumbnail_url: 'https://i.ytimg.com/vi/x/hq.jpg' }) };
-  const preview = await fetchYouTubePreview('https://www.youtube.com/watch?v=jQeYcWMDm0Q');
+test('the preview takes the title from our link server; the thumbnail is always there', async () => {
   const saved = globalThis.fetch;
-  globalThis.fetch = async () => good;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).includes('/preview?')) {
+      assert.equal(init.headers.Authorization, 'Bearer jwt');
+      const ok = !String(url).includes('aaaaaaaaaaa');
+      return { ok, status: ok ? 200 : 404, json: async () => (ok ? { title: 'Моё видео', thumbnail: 'https://i.ytimg.com/vi/jQeYcWMDm0Q/hqdefault.jpg' } : { error: 'нет такого видео' }) };
+    }
+    throw new Error('лишний запрос: ' + String(url).slice(0, 60));
+  };
   try {
-    const found = await fetchYouTubePreview('https://www.youtube.com/watch?v=jQeYcWMDm0Q');
-    assert.deepEqual(found, { title: 'Моё видео', author: 'Канал', thumbnail: 'https://i.ytimg.com/vi/x/hq.jpg' });
-    const other = await fetchYouTubePreview('https://www.tiktok.com/@a/video/1');
+    const found = await fetchYouTubePreview('https://www.youtube.com/watch?v=jQeYcWMDm0Q', { server: 'https://link.example', token: 'jwt' });
+    assert.equal(found.title, 'Моё видео');
+    assert.equal(found.thumbnail, 'https://i.ytimg.com/vi/jQeYcWMDm0Q/hqdefault.jpg');
+    // Без сервера и токена обложка всё равно есть: она не требует ни API, ни входа.
+    const bare = await fetchYouTubePreview('https://youtu.be/jNQXAC9IVRw', {});
+    assert.match(bare.thumbnail, /i\.ytimg\.com\/vi\/jNQXAC9IVRw\//);
+    assert.equal(bare.title, '');
+    const other = await fetchYouTubePreview('https://www.tiktok.com/@a/video/1', {});
     assert.equal(other.error, 'not a youtube link');
+    const dead = await fetchYouTubePreview('https://www.youtube.com/watch?v=aaaaaaaaaaa', { server: 'https://link.example', token: 'jwt' });
+    assert.ok(dead.error);
   } finally {
     globalThis.fetch = saved;
   }
-  assert.ok(preview);
 });
 
 test('when both ways fail the error lists both and offers the file', async () => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { signSession } from '../../auth-server/src/lib.js';
+import { resetPlayerCache } from '../src/index.js';
 
 const SECRET = 'shared-secret';
 const DAY = 24 * 3600_000;
@@ -81,6 +82,7 @@ async function call(db, url) {
 
 test('a video YouTube has closed is a final answer; only the bot check is worth another try', async () => {
   const closed = fakeYouTube({ status: 'UNPLAYABLE', reason: 'Video unavailable' });
+  resetPlayerCache();
   const first = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(first.status, 502);
   assert.equal(first.body.retry, false);
@@ -88,12 +90,14 @@ test('a video YouTube has closed is a final answer; only the bot check is worth 
 
   // Закрытое видео помечено так же, как проверка на бота, но с другого адреса оно не откроется.
   const own = fakeYouTube({ status: 'LOGIN_REQUIRED', reason: 'Private video' });
+  resetPlayerCache();
   const second = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(second.status, 502);
   assert.equal(second.body.retry, false);
   assert.equal(own.player, 1);
 
   const bot = fakeYouTube({ status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' });
+  resetPlayerCache();
   const third = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(third.status, 503);
   assert.equal(third.body.retry, true);
@@ -106,6 +110,7 @@ test('the phone client is asked first; VISIONOS is the spare wheel', async () =>
   const calls = fakeYouTube((client) => (client === 'ANDROID'
     ? { status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' }
     : { status: 'OK' }));
+  resetPlayerCache();
   const done = await call(fakeDb(), '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(done.status, 200);
   assert.equal(done.body.video.itag, 137);
@@ -118,6 +123,7 @@ test('the phone client is asked first; VISIONOS is the spare wheel', async () =>
 test('the daily norm counts the videos that were found, once each, and not the attempts', async () => {
   const OK = { status: 'OK' };
   fakeYouTube(OK);
+  resetPlayerCache();
   const db = fakeDb();
   const watch = (id) => `/resolve?url=https://www.youtube.com/watch?v=${id}`;
 
@@ -130,16 +136,19 @@ test('the daily norm counts the videos that were found, once each, and not the a
   // То же видео ещё раз, пусть даже с проверкой на бота, — норма не растёт.
   assert.equal((await call(db, watch('jNQXAC9IVRw'))).status, 200);
   fakeYouTube({ status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' });
+  resetPlayerCache();
   assert.equal((await call(db, watch('jNQXAC9IVRw'))).status, 503);
   assert.equal(db.rows.get('link:u1').count, 1);
 
   // Не найденное видео норму не расходует.
   fakeYouTube({ status: 'UNPLAYABLE', reason: 'Video unavailable' });
+  resetPlayerCache();
   assert.equal((await call(db, watch('BaW_jenozKc'))).status, 502);
   assert.equal(db.rows.get('link:u1').count, 1);
 
   // Как только оно нашлось — посчиталось один раз.
   fakeYouTube(OK);
+  resetPlayerCache();
   assert.equal((await call(db, watch('BaW_jenozKc'))).status, 200);
   assert.equal(db.rows.get('link:u1').count, 2);
 });
@@ -148,6 +157,7 @@ test('past the norm a new video is refused before any work; an old one is still 
   const db = fakeDb();
   db.rows.set('link:u1', { count: 60, reset_at: Date.now() + DAY });
   const yt = fakeYouTube({ status: 'OK' });
+  resetPlayerCache();
   const refused = await call(db, '/resolve?url=https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(refused.status, 429);
   assert.equal(refused.body.code, 'limit');
